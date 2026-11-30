@@ -46,7 +46,7 @@ const EASE_OUT = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 시작해서 부�
 const CONTENT_OUT_MS = 120; // 닫을 때 내용이 사라지는 시간
 const SHRINK_DELAY_MS = 100; // 내용이 거의 사라진 뒤 원이 줄어들기 시작
 const SHRINK_MS = 350; // 원이 버튼 크기로 줄어드는 시간
-const EASE_IN = Easing.bezier(0.32, 0, 0.67, 0); // 천천히 시작해서 점점 빨라짐 (버튼으로 빨려 들어가는 느낌)
+const SHRINK_EASE = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 줄어들다가 버튼에 가까워질수록 천천히 멈춤
 
 /**
  * 홈의 러닝 시작 버튼이 "원을 받았다"는 표시 (0 → 1 → 0). 버튼(app-tabs.tsx)이 이 값을 보고 살짝 작아졌다 돌아와요.
@@ -86,7 +86,7 @@ export function CircleReveal({
       progress.set(
         withDelay(
           SHRINK_DELAY_MS,
-          withTiming(0, { duration: SHRINK_MS, easing: EASE_IN }, (finished) => {
+          withTiming(0, { duration: SHRINK_MS, easing: SHRINK_EASE }, (finished) => {
             if (!finished) return;
             // 원이 버튼에 닿은 순간: 버튼을 살짝 눌러 주고, 홈으로 돌아가요
             runButtonPulse.set(withSequence(withTiming(1, { duration: 90 }), withTiming(0, { duration: 180, easing: EASE_OUT })));
