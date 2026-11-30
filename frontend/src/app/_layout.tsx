@@ -50,6 +50,9 @@ export default function RootLayout() {
             </Stack.Protected>
             <Stack.Protected guard={!signedIn}>
               <Stack.Screen name="(auth)/login" />
+              <Stack.Screen name="(auth)/signup" />
+              {/* 회원가입 중 약관 "보기" (설정의 약관 화면과 같은 화면) */}
+              <Stack.Screen name="(auth)/terms/[type]" />
             </Stack.Protected>
           </Stack>
         </SettingsProvider>

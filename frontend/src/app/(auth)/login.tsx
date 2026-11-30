@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -6,9 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
-
-// 이메일 모양 검사: "글자@글자.글자" (빈칸 없이)
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { EMAIL_PATTERN } from '@/utils/auth-rules';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -116,8 +115,7 @@ export default function LoginScreen() {
           <Text style={styles.loginLabel}>로그인</Text>
         </Pressable>
 
-        {/* TODO: 회원가입 화면이 생기면 연결 */}
-        <Pressable style={styles.signUpRow} accessibilityRole="button">
+        <Pressable style={styles.signUpRow} onPress={() => router.push('/signup')} accessibilityRole="button">
           <Text style={styles.signUpHint}>아직 계정이 없나요?</Text>
           <Text style={styles.signUpLink}>회원가입</Text>
         </Pressable>
