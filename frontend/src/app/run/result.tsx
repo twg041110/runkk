@@ -3,7 +3,7 @@
  *
  * - 지나온 경로, 날짜, 거리 · 시간 · 페이스 · 칼로리를 보여줘요.
  * - 공유하기: 폰의 공유 창(카카오톡, 메시지 등)을 열어요.
- * - 완료: 기록을 비우고 홈으로 가요.
+ * - 완료: 러닝 화면 전체가 흐려지며 홈으로 가요 (RunFadeProvider). 기록은 다 흐려진 뒤에 비워요.
  * - 이번 러닝으로 이번 주 목표를 넘기면 "이번 주 목표 달성!" 팝업이 떠요.
  * - 목표 러닝이면 (Figma: 목표 정하고 달리기 - 러닝 결과 성공/실패/중간 종료)
  *   "목표 달성 / 목표 미달성" 배지, 결과 제목(예: "5km 30분 도전 성공!"), 큰 기록 옆에 달성률이나
@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckIcon, ShareIcon, TrophyIcon } from '@/components/common/icons';
 import { Toast } from '@/components/common/toast';
+import { useRunFade } from '@/components/run/run-fade';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
 import { Palette } from '@/constants/theme';
@@ -66,9 +67,13 @@ export default function RunResultScreen() {
     return () => sub.remove();
   }, []);
 
+  const fadeOut = useRunFade();
   const done = () => {
-    reset();
-    router.dismissTo('/'); // 러닝 화면들을 모두 닫고 홈으로
+    // 먼저 비우면 흐려지는 동안 숫자가 0으로 바뀌어 보여서, 다 흐려진 뒤에 비우고 홈으로 가요
+    fadeOut(() => {
+      reset();
+      router.dismissTo('/'); // 러닝 화면들을 모두 닫고 홈으로
+    });
   };
 
   const share = async () => {

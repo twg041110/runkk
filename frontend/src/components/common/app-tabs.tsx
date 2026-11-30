@@ -8,11 +8,13 @@ import {
 } from 'expo-router/ui';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import type { ComponentRef, ComponentType, Ref } from 'react';
+import { useRef, type ComponentRef, type ComponentType, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CommunityIcon, CourseIcon, FlagIcon, FriendsIcon, PlayIcon } from '@/components/common/icons';
+import { runButtonPulse } from '@/components/run/circle-reveal';
 import { Palette } from '@/constants/theme';
 
 export default function AppTabs() {
@@ -73,24 +75,39 @@ function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
   );
 }
 
+// 크기를 움직일 수 있는 Pressable (러닝 화면을 닫을 때 버튼이 살짝 작아졌다 돌아와요)
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 // 가운데 버튼: 다른 탭에서 누르면 홈으로 오고, 홈에서 누르면 러닝 시작 화면을 열어요
+// 러닝 시작 화면은 이 버튼의 검은 원 자리에서부터 원이 커지면서 나타나요 (components/run/circle-reveal.tsx)
+// 러닝 시작 화면을 닫으면 원이 이 버튼으로 줄어들어 오고, 닿는 순간 버튼이 0.92배로 작아졌다 돌아와요
 function RunButton({ isFocused, onPress, ...props }: TriggerProps) {
+  const cellRef = useRef<ComponentRef<typeof View>>(null);
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.08 * runButtonPulse.get() }] }));
+
+  const openRun = () => {
+    // 버튼 칸의 화면 위치를 재서 검은 원의 가운데를 구해요 (원은 칸 위쪽으로 25 튀어나와 있고 지름 80)
+    cellRef.current?.measureInWindow((x, y, width) => {
+      router.push({ pathname: '/run', params: { rx: String(x + width / 2), ry: String(y - 25 + 40) } });
+    });
+  };
+
   return (
-    <View style={styles.cell}>
-      <Pressable
+    <View ref={cellRef} style={styles.cell}>
+      <AnimatedPressable
         {...props}
         onPress={
           isFocused
             ? (e) => {
                 e.preventDefault(); // 웹에서 버튼이 홈 링크라서, 링크로 이동하지 않게 막아요
-                router.push('/run');
+                openRun();
               }
             : onPress
         }
-        style={[styles.runButton, !isFocused && styles.runButtonIdle]}>
+        style={[styles.runButton, !isFocused && styles.runButtonIdle, pulseStyle]}>
         <PlayIcon color={Palette.background} />
         <Text style={styles.runLabel}>러닝 시작</Text>
-      </Pressable>
+      </AnimatedPressable>
     </View>
   );
 }
