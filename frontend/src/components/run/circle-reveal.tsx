@@ -8,8 +8,9 @@
  *
  * 닫기 (ref.close(): X 버튼 · 안드로이드 뒤로가기) — 열 때의 반대
  * 1. 내용이 한꺼번에 빠르게 사라지고 (0.12초)
- * 2. 원이 다시 버튼 크기로 줄어들며 바탕색 → 검정이 돼요 (0.35초)
- * 3. 원이 버튼에 닿으면 onClosed(홈으로 돌아가기)를 부르고, 홈의 러닝 시작 버튼이 살짝 작아졌다 돌아와요 (runButtonPulse)
+ * 2. 원이 다시 버튼 크기로 줄어들며 바탕색 → 검정이 돼요 (0.35초, 빠르게 줄다가 버튼 근처에서 천천히)
+ * 3. 버튼 근처에서는 원이 서서히 투명해져서 아래의 진짜 버튼(아이콘 · 글자)이 비쳐 보여요. 툭 바뀌지 않게요.
+ * 4. 원이 닿기 직전부터 홈의 러닝 시작 버튼이 살짝 작아졌다 돌아오고(runButtonPulse), 다 줄면 onClosed(홈으로)
  *
  * 쓰는 법: 화면 전체를 <CircleReveal origin={...}>로 감싸고, 화면 바탕은 투명하게 둬요(원이 바탕이 돼요).
  *          나타날 덩어리마다 <RevealItem index={0} active={origin !== null}>로 감싸요.
@@ -20,6 +21,7 @@ import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
+  interpolate,
   interpolateColor,
   makeMutable,
   useAnimatedStyle,
@@ -47,6 +49,8 @@ const CONTENT_OUT_MS = 120; // 닫을 때 내용이 사라지는 시간
 const SHRINK_DELAY_MS = 100; // 내용이 거의 사라진 뒤 원이 줄어들기 시작
 const SHRINK_MS = 350; // 원이 버튼 크기로 줄어드는 시간
 const SHRINK_EASE = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 줄어들다가 버튼에 가까워질수록 천천히 멈춤
+const FADE_BELOW = 0.08; // 닫을 때 원이 이 크기(전체의 8%) 아래로 줄면 투명해지기 시작해요
+const PULSE_LEAD_MS = 100; // 원이 다 줄기 이만큼 전에 버튼 반응을 시작해요 (닿는 순간과 이어지게)
 
 /**
  * 홈의 러닝 시작 버튼이 "원을 받았다"는 표시 (0 → 1 → 0). 버튼(app-tabs.tsx)이 이 값을 보고 살짝 작아졌다 돌아와요.
@@ -72,6 +76,7 @@ export function CircleReveal({
   const hasOrigin = origin !== null;
   const progress = useSharedValue(hasOrigin ? 0 : 1); // 0: 버튼 크기, 1: 화면 전체
   const contentOpacity = useSharedValue(1); // 닫을 때 내용 전체를 한꺼번에 흐리게
+  const closing = useSharedValue(0); // 1이면 닫는 중 (원이 버튼 근처에서 투명해져요. 열 때는 그대로)
   const closingRef = useRef(false); // X를 여러 번 눌러도 한 번만 닫혀요
 
   useImperativeHandle(ref, () => ({
@@ -82,16 +87,21 @@ export function CircleReveal({
         onClosed(); // 원 효과 없이 열린 화면은 그냥 닫아요
         return;
       }
+      closing.set(1);
       contentOpacity.set(withTiming(0, { duration: CONTENT_OUT_MS }));
       progress.set(
         withDelay(
           SHRINK_DELAY_MS,
           withTiming(0, { duration: SHRINK_MS, easing: SHRINK_EASE }, (finished) => {
-            if (!finished) return;
-            // 원이 버튼에 닿은 순간: 버튼을 살짝 눌러 주고, 홈으로 돌아가요
-            runButtonPulse.set(withSequence(withTiming(1, { duration: 90 }), withTiming(0, { duration: 180, easing: EASE_OUT })));
-            scheduleOnRN(onClosed);
+            if (finished) scheduleOnRN(onClosed); // 다 줄었으면 홈으로 돌아가요
           }),
+        ),
+      );
+      // 원이 버튼에 닿기 직전: 홈의 버튼이 살짝 작아졌다 돌아와요
+      runButtonPulse.set(
+        withDelay(
+          SHRINK_DELAY_MS + SHRINK_MS - PULSE_LEAD_MS,
+          withSequence(withTiming(1, { duration: 90 }), withTiming(0, { duration: 180, easing: EASE_OUT })),
         ),
       );
     },
@@ -117,6 +127,8 @@ export function CircleReveal({
       height: r * 2,
       borderRadius: r,
       backgroundColor: interpolateColor(progress.get(), [0, 0.6], [Palette.ink, Palette.background]),
+      // 닫는 중에만: 버튼 근처에서 서서히 투명해져요
+      opacity: closing.get() ? interpolate(progress.get(), [0, FADE_BELOW], [0, 1], 'clamp') : 1,
     };
   });
 
