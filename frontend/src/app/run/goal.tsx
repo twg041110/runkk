@@ -40,6 +40,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { CheckIcon, ChevronLeftIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
 import { WheelPicker } from '@/components/common/wheel-picker';
+import { useRunFade } from '@/components/run/run-fade';
 import { Palette } from '@/constants/theme';
 import { useLocationCheck } from '@/hooks/use-location-check';
 import { useRunSession } from '@/hooks/use-run-session';
@@ -79,6 +80,9 @@ const TIME_CHIPS = [
 
 export default function RunGoalScreen() {
   const insets = useSafeAreaInsets();
+  // X: 러닝 화면 전체가 흐려지며 홈으로 (러닝 결과의 완료와 같은 모션)
+  const fadeOut = useRunFade();
+  const closeToHome = () => fadeOut(() => router.dismissTo('/'));
   const { setGoal, setCourse } = useRunSession();
   const blurTarget = useRef<ComponentRef<typeof View>>(null); // 안드로이드 블러가 흐리게 할 대상(스크롤 내용)
   // 가림막 높이 = 버튼 아래 여백 + 버튼 + 버튼 위 서서히 가려지는 구간
@@ -126,7 +130,7 @@ export default function RunGoalScreen() {
         <Pressable style={styles.iconButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="뒤로 가기">
           <ChevronLeftIcon color={Palette.ink} size={24} />
         </Pressable>
-        <Pressable style={styles.iconButton} onPress={() => router.dismissTo('/')} accessibilityRole="button" accessibilityLabel="닫기">
+        <Pressable style={styles.iconButton} onPress={closeToHome} accessibilityRole="button" accessibilityLabel="닫기">
           <CloseIcon color={Palette.ink} size={22} />
         </Pressable>
       </View>

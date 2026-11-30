@@ -11,6 +11,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
+import { useRunFade } from '@/components/run/run-fade';
 import { RunMap } from '@/components/run/run-map';
 import { findCourse } from '@/constants/courses';
 import { Palette } from '@/constants/theme';
@@ -20,6 +21,9 @@ import { useRunSession } from '@/hooks/use-run-session';
 
 export default function CourseDetailScreen() {
   const insets = useSafeAreaInsets();
+  // X: 러닝 화면 전체가 흐려지며 홈으로 (러닝 결과의 완료와 같은 모션)
+  const fadeOut = useRunFade();
+  const closeToHome = () => fadeOut(() => router.dismissTo('/'));
   const { id } = useLocalSearchParams<{ id: string }>();
   const course = findCourse(id);
   const me = useMyPosition();
@@ -43,7 +47,7 @@ export default function CourseDetailScreen() {
         <Pressable style={styles.iconButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="뒤로 가기">
           <ChevronLeftIcon color={Palette.ink} size={24} />
         </Pressable>
-        <Pressable style={styles.iconButton} onPress={() => router.dismissTo('/')} accessibilityRole="button" accessibilityLabel="닫기">
+        <Pressable style={styles.iconButton} onPress={closeToHome} accessibilityRole="button" accessibilityLabel="닫기">
           <CloseIcon color={Palette.ink} size={22} />
         </Pressable>
       </View>

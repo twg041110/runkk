@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@/components/common/icons';
 import { RouteThumb } from '@/components/run/route-thumb';
+import { useRunFade } from '@/components/run/run-fade';
 import { COURSES, type Course } from '@/constants/courses';
 import { Palette } from '@/constants/theme';
 import { formatFromMe, useMyPosition } from '@/hooks/use-my-position';
@@ -27,6 +28,9 @@ const FILTERS = [
 
 export default function CourseListScreen() {
   const insets = useSafeAreaInsets();
+  // X: 러닝 화면 전체가 흐려지며 홈으로 (러닝 결과의 완료와 같은 모션)
+  const fadeOut = useRunFade();
+  const closeToHome = () => fadeOut(() => router.dismissTo('/'));
   const [filter, setFilter] = useState(0);
   const me = useMyPosition();
   const shown = COURSES.filter((c) => FILTERS[filter].test(c.distanceM / 1000));
@@ -37,7 +41,7 @@ export default function CourseListScreen() {
         <Pressable style={styles.iconButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="뒤로 가기">
           <ChevronLeftIcon color={Palette.ink} size={24} />
         </Pressable>
-        <Pressable style={styles.iconButton} onPress={() => router.dismissTo('/')} accessibilityRole="button" accessibilityLabel="닫기">
+        <Pressable style={styles.iconButton} onPress={closeToHome} accessibilityRole="button" accessibilityLabel="닫기">
           <CloseIcon color={Palette.ink} size={22} />
         </Pressable>
       </View>
