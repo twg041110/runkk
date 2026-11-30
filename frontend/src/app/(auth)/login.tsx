@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { api, errorMessage, setToken, type TokenResponse } from '@/lib/api';
 import { EMAIL_PATTERN } from '@/utils/auth-rules';
 
 export default function LoginScreen() {
@@ -18,8 +19,10 @@ export default function LoginScreen() {
   // 칸마다 따로 보여 주는 안내 문장 (빈 글자면 안 보여요)
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
+  const [busy, setBusy] = useState(false); // 서버에 보내는 중
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
+    if (busy) return;
     // 위 칸부터 하나씩 확인해서, 처음 걸린 칸 밑에만 안내를 보여 줘요
     // (둘 다 비어 있으면 이메일 안내만 나와요). 문장은 서버의 안내와 같아요.
     const trimmed = email.trim();
@@ -35,9 +38,17 @@ export default function LoginScreen() {
       setPasswordError('비밀번호를 입력해 주세요.');
       return;
     }
-    // TODO: 서버 로그인 API가 생기면 여기서 요청하고, 실패하면
-    // '이메일 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.'를 보여준다
-    signIn();
+    setBusy(true);
+    try {
+      const res = await api<TokenResponse>('POST', '/api/auth/login', { email: trimmed, password });
+      setToken(res.accessToken); // 이후 요청에 이 토큰이 붙어요
+      signIn();
+    } catch (e) {
+      // 서버 안내(예: "이메일 또는 비밀번호가 맞지 않아요.")를 비밀번호 칸 밑에 보여 줘요
+      setPasswordError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -111,8 +122,8 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.bottom}>
-        <Pressable style={styles.loginButton} onPress={handleLogin} accessibilityRole="button">
-          <Text style={styles.loginLabel}>로그인</Text>
+        <Pressable style={styles.loginButton} onPress={handleLogin} accessibilityRole="button" accessibilityLabel="로그인" accessibilityState={{ busy }}>
+          {busy ? <ActivityIndicator color={Palette.background} /> : <Text style={styles.loginLabel}>로그인</Text>}
         </Pressable>
 
         <Pressable style={styles.signUpRow} onPress={() => router.push('/signup')} accessibilityRole="button">

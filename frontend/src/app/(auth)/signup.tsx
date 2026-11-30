@@ -8,18 +8,19 @@
  *   4 주간 목표: 일주일에 달릴 거리 (- / + 버튼, 자주 고르는 목표)
  *   가입 완료: "가입을 환영해요!" → 시작하기 → 홈
  *
- * 아직 서버와 연결하지 않았어요. 서버 연결할 곳은 TODO(API)로 표시했어요.
+ * 서버 연결: 이메일 중복 확인(인증 요청 때), 닉네임 중복 확인(입력할 때), 가입(가입 완료 때) + 주간 목표 저장
  * TODO(API): 이메일 인증 코드를 보내고 확인하는 API가 서버에 아직 없어요. 지금은 6자리 숫자면 무엇이든 인증 완료로 쳐요.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckIcon, ChevronLeftIcon, EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { api, errorMessage, setToken, type AvailableResponse, type TokenResponse } from '@/lib/api';
 import { EMAIL_PATTERN, passwordRules } from '@/utils/auth-rules';
 
 const CODE_SECONDS = 5 * 60; // 인증 코드 유효 시간 5분
@@ -42,6 +43,8 @@ export default function SignupScreen() {
   // 1 이메일
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [emailTaken, setEmailTaken] = useState(false); // 이미 가입된 이메일 (안내 옆에 "로그인하기")
+  const [checkingEmail, setCheckingEmail] = useState(false);
   const [codeSent, setCodeSent] = useState(false); // 인증 요청을 눌렀는지
   const [code, setCode] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -64,9 +67,16 @@ export default function SignupScreen() {
   const [weight, setWeight] = useState('');
   const nick = nickname.trim();
   const nicknameOk = nick.length >= 2 && nick.length <= 12;
+  // 닉네임 중복 확인 결과. 지금 칸의 닉네임과 이름이 같을 때만 믿어요 (그 사이 바꿨으면 다시 확인 중)
+  const [nickCheck, setNickCheck] = useState<{ name: string; available: boolean | null; error?: string } | null>(null);
+  const nickResult = nicknameOk && nickCheck?.name === nick ? nickCheck : null;
+  const nickAvailable = nickResult?.available === true;
+  const nickTaken = nickResult?.available === false;
 
   // 4 주간 목표
   const [goalKm, setGoalKm] = useState(15);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   // 인증 코드 남은 시간: 1초마다 1씩 줄여요 (인증이 끝나거나 0이 되면 멈춰요)
   useEffect(() => {
@@ -74,6 +84,24 @@ export default function SignupScreen() {
     const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
     return () => clearTimeout(timer);
   }, [codeSent, verified, secondsLeft]);
+
+  // 닉네임을 입력하면 0.4초 기다렸다가 서버에 쓸 수 있는지 물어봐요 (글자마다 묻지 않게)
+  useEffect(() => {
+    if (!nicknameOk) return;
+    let cancelled = false; // 기다리는 사이 닉네임이 바뀌면 옛 결과는 버려요
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api<AvailableResponse>('GET', `/api/auth/check-nickname?nickname=${encodeURIComponent(nick)}`);
+        if (!cancelled) setNickCheck({ name: nick, available: res.available });
+      } catch (e) {
+        if (!cancelled) setNickCheck({ name: nick, available: null, error: errorMessage(e) });
+      }
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [nick, nicknameOk]);
 
   const goBack = useCallback(() => {
     if (step === 5) return; // 가입이 끝난 뒤에는 앞 단계로 돌아가지 않아요
@@ -92,12 +120,26 @@ export default function SignupScreen() {
     }, [goBack]),
   );
 
-  const requestCode = () => {
+  const requestCode = async () => {
+    if (checkingEmail) return;
     const trimmed = email.trim();
     if (!trimmed) return setEmailError('이메일을 입력해 주세요.');
     if (!EMAIL_PATTERN.test(trimmed)) return setEmailError('이메일 형식을 확인해 주세요.');
-    // TODO(API): GET /api/auth/check-email 로 이미 가입된 이메일인지 확인하고,
-    //   가입돼 있으면 setEmailError('이미 가입된 이메일이에요.') (Figma: 옆에 "로그인하기" 링크)
+    // 이미 가입된 이메일인지 서버에 물어봐요
+    setCheckingEmail(true);
+    try {
+      const res = await api<AvailableResponse>('GET', `/api/auth/check-email?email=${encodeURIComponent(trimmed)}`);
+      if (!res.available) {
+        setEmailTaken(true);
+        setEmailError('이미 가입된 이메일이에요.');
+        return;
+      }
+    } catch (e) {
+      setEmailError(errorMessage(e));
+      return;
+    } finally {
+      setCheckingEmail(false);
+    }
     // TODO(API): 인증 코드 메일 보내기 (서버에 아직 없음)
     setCodeSent(true);
     setCode('');
@@ -117,13 +159,40 @@ export default function SignupScreen() {
   };
 
   // 단계마다 "다음"을 누를 수 있는 조건
-  const canNext = [verified && allAgreed, passwordOk && passwordCheck === password, nicknameOk, goalKm > 0][step - 1];
+  const canNext = [verified && allAgreed, passwordOk && passwordCheck === password, nickAvailable, goalKm > 0][step - 1];
 
   const next = () => {
     if (!canNext) return;
-    // TODO(API): 4단계에서 POST /api/auth/signup (email, password, nickname, agreedTerms, heightCm, weightKg)
-    //   → 받은 토큰으로 로그인 → PATCH /api/members/me { weeklyGoalKm }
-    setStep(step + 1);
+    if (step === 4) signup();
+    else setStep(step + 1);
+  };
+
+  // 가입 완료: 서버에 가입 → 받은 토큰으로 주간 목표 저장 → 환영 화면
+  const signup = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    setSubmitError('');
+    try {
+      const res = await api<TokenResponse>('POST', '/api/auth/signup', {
+        email: email.trim(),
+        password,
+        nickname: nick,
+        agreedTerms: ['SERVICE', 'PRIVACY', 'LOCATION', 'AGE14'],
+        heightCm: height ? Number(height) : null,
+        weightKg: weight ? Number(weight) : null,
+      });
+      setToken(res.accessToken); // 가입하면 바로 로그인된 상태예요
+      try {
+        await api('PATCH', '/api/members/me', { weeklyGoalKm: goalKm });
+      } catch {
+        // 계정은 이미 만들어졌으니 멈추지 않아요. 주간 목표는 나중에 다시 정할 수 있어요
+      }
+      setStep(5);
+    } catch (e) {
+      setSubmitError(errorMessage(e)); // 예: 그 사이 다른 사람이 같은 닉네임으로 가입한 경우
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // ── 가입 완료
@@ -178,13 +247,14 @@ export default function SignupScreen() {
 
         {step === 1 && (
           <>
-            <Field label="이메일" error={emailError}>
+            <Field label="이메일" error={emailError} errorLink={emailTaken ? { label: '로그인하기', onPress: () => router.back() } : undefined}>
               <TextInput
                 style={styles.input}
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
                   setEmailError('');
+                  setEmailTaken(false);
                   setCodeSent(false); // 이메일을 바꾸면 인증을 처음부터 다시 받아요
                   setCode('');
                 }}
@@ -197,8 +267,12 @@ export default function SignupScreen() {
                 textContentType="emailAddress"
               />
               {!verified && (
-                <Pressable style={styles.smallButton} onPress={requestCode} accessibilityRole="button">
-                  <Text style={styles.smallButtonLabel}>{codeSent ? '재전송' : '인증 요청'}</Text>
+                <Pressable style={styles.smallButton} onPress={requestCode} accessibilityRole="button" accessibilityLabel={codeSent ? '재전송' : '인증 요청'}>
+                  {checkingEmail ? (
+                    <ActivityIndicator color={Palette.background} size="small" />
+                  ) : (
+                    <Text style={styles.smallButtonLabel}>{codeSent ? '재전송' : '인증 요청'}</Text>
+                  )}
                 </Pressable>
               )}
             </Field>
@@ -277,9 +351,15 @@ export default function SignupScreen() {
 
         {step === 3 && (
           <>
-            {/* TODO(API): GET /api/auth/check-nickname 으로 확인해서 이미 있으면
-                "사용 중"(빨강) + "이미 사용 중인 닉네임이에요. 다른 이름을 써 주세요." */}
-            <Field label="닉네임" error={nick !== '' && !nicknameOk ? '닉네임은 2~12자로 정해 주세요.' : ''}>
+            <Field
+              label="닉네임"
+              error={
+                nick !== '' && !nicknameOk
+                  ? '닉네임은 2~12자로 정해 주세요.'
+                  : nickTaken
+                    ? '이미 사용 중인 닉네임이에요. 다른 이름을 써 주세요.'
+                    : (nickResult?.error ?? '')
+              }>
               <TextInput
                 style={styles.input}
                 value={nickname}
@@ -288,7 +368,8 @@ export default function SignupScreen() {
                 placeholderTextColor={Palette.hint}
                 maxLength={12}
               />
-              {nicknameOk && <Text style={styles.sideStrong}>사용 가능</Text>}
+              {nickAvailable && <Text style={styles.sideStrong}>사용 가능</Text>}
+              {nickTaken && <Text style={[styles.sideStrong, styles.sideAlert]}>사용 중</Text>}
             </Field>
             <Field label="키 (선택)">
               <TextInput
@@ -353,6 +434,7 @@ export default function SignupScreen() {
 
       {/* 아래쪽: (1단계만) 약관 동의 + 다음 버튼 */}
       <View style={styles.bottom}>
+        {step === 4 && submitError !== '' && <Text style={[styles.error, styles.center]}>{submitError}</Text>}
         {step === 1 && (
           <View style={styles.terms}>
             <CheckRow checked={allAgreed} onPress={toggleAll} label="약관에 모두 동의해요" strong />
@@ -373,8 +455,13 @@ export default function SignupScreen() {
           onPress={next}
           disabled={!canNext}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canNext }}>
-          <Text style={[styles.buttonLabel, !canNext && styles.buttonLabelOff]}>{step === 4 ? '가입 완료' : '다음'}</Text>
+          accessibilityLabel={step === 4 ? '가입 완료' : '다음'}
+          accessibilityState={{ disabled: !canNext, busy: submitting }}>
+          {submitting ? (
+            <ActivityIndicator color={Palette.background} />
+          ) : (
+            <Text style={[styles.buttonLabel, !canNext && styles.buttonLabelOff]}>{step === 4 ? '가입 완료' : '다음'}</Text>
+          )}
         </Pressable>
       </View>
     </View>
@@ -386,13 +473,39 @@ function formatTimer(sec: number) {
   return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 }
 
-/** 이름표 + 입력 칸 + (있으면) 빨간 안내. dim: 아직 못 쓰는 칸(흐리게), focused: 지금 쓸 칸(진한 테두리) */
-function Field({ label, error = '', dim, focused, children }: { label: string; error?: string; dim?: boolean; focused?: boolean; children: ReactNode }) {
+/**
+ * 이름표 + 입력 칸 + (있으면) 빨간 안내. dim: 아직 못 쓰는 칸(흐리게), focused: 지금 쓸 칸(진한 테두리)
+ * errorLink: 안내 옆에 붙는 링크 (예: "이미 가입된 이메일이에요. 로그인하기")
+ */
+function Field({
+  label,
+  error = '',
+  errorLink,
+  dim,
+  focused,
+  children,
+}: {
+  label: string;
+  error?: string;
+  errorLink?: { label: string; onPress: () => void };
+  dim?: boolean;
+  focused?: boolean;
+  children: ReactNode;
+}) {
   return (
     <View style={[styles.field, dim && styles.dim]}>
       <Text style={styles.label}>{label}</Text>
       <View style={[styles.inputBox, focused && styles.inputBoxFocused, error !== '' && styles.inputBoxError]}>{children}</View>
-      {error !== '' && <Text style={styles.error}>{error}</Text>}
+      {error !== '' && (
+        <View style={styles.errorRow}>
+          <Text style={styles.error}>{error}</Text>
+          {errorLink && (
+            <Pressable onPress={errorLink.onPress} hitSlop={8} accessibilityRole="link">
+              <Text style={styles.errorLink}>{errorLink.label}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -552,6 +665,23 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 13,
     fontWeight: '500',
+    color: Palette.alert,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.ink,
+    textDecorationLine: 'underline',
+  },
+  center: {
+    textAlign: 'center',
+  },
+  sideAlert: {
     color: Palette.alert,
   },
   smallButton: {
