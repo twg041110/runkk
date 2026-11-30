@@ -7,17 +7,33 @@ import { EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 
+// 이메일 모양 검사: "글자@글자.글자" (빈칸 없이)
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  // 칸마다 따로 보여 주는 안내 문장 (빈 글자면 안 보여요)
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   const handleLogin = () => {
-    if (!email.trim() || !password) {
-      setError('이메일과 비밀번호를 입력해 주세요.');
+    // 위 칸부터 하나씩 확인해서, 처음 걸린 칸 밑에만 안내를 보여 줘요
+    // (둘 다 비어 있으면 이메일 안내만 나와요). 문장은 서버의 안내와 같아요.
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setEmailError('이메일을 입력해 주세요.');
+      return;
+    }
+    if (!EMAIL_PATTERN.test(trimmed)) {
+      setEmailError('이메일 형식을 확인해 주세요.');
+      return;
+    }
+    if (!password) {
+      setPasswordError('비밀번호를 입력해 주세요.');
       return;
     }
     // TODO: 서버 로그인 API가 생기면 여기서 요청하고, 실패하면
@@ -38,13 +54,13 @@ export default function LoginScreen() {
         <View style={styles.form}>
           <View style={styles.field}>
             <Text style={styles.label}>이메일</Text>
-            <View style={styles.inputBox}>
+            <View style={[styles.inputBox, emailError !== '' && styles.inputBoxError]}>
               <TextInput
                 style={styles.input}
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
-                  setError('');
+                  setEmailError('');
                 }}
                 placeholder="runkk@email.com"
                 placeholderTextColor={Palette.hint}
@@ -55,17 +71,18 @@ export default function LoginScreen() {
                 returnKeyType="next"
               />
             </View>
+            {emailError !== '' && <Text style={styles.error}>{emailError}</Text>}
           </View>
 
           <View style={styles.field}>
             <Text style={styles.label}>비밀번호</Text>
-            <View style={[styles.inputBox, error !== '' && styles.inputBoxError]}>
+            <View style={[styles.inputBox, passwordError !== '' && styles.inputBoxError]}>
               <TextInput
                 style={styles.input}
                 value={password}
                 onChangeText={(text) => {
                   setPassword(text);
-                  setError('');
+                  setPasswordError('');
                 }}
                 placeholder="비밀번호"
                 placeholderTextColor={Palette.hint}
@@ -84,7 +101,7 @@ export default function LoginScreen() {
                 <EyeIcon color={showPassword ? Palette.ink : Palette.hint} size={20} />
               </Pressable>
             </View>
-            {error !== '' && <Text style={styles.error}>{error}</Text>}
+            {passwordError !== '' && <Text style={styles.error}>{passwordError}</Text>}
           </View>
 
           {/* TODO: 비밀번호 찾기 화면이 생기면 연결 */}
