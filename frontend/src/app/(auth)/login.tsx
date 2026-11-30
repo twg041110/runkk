@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BottomSheet } from '@/components/common/bottom-sheet';
 import { EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -20,6 +21,7 @@ export default function LoginScreen() {
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [busy, setBusy] = useState(false); // 서버에 보내는 중
+  const [guestSheet, setGuestSheet] = useState(false); // "계정 없이 시작할까요?" 안내 시트
 
   const handleLogin = async () => {
     if (busy) return;
@@ -131,11 +133,44 @@ export default function LoginScreen() {
           <Text style={styles.signUpLink}>회원가입</Text>
         </Pressable>
 
-        {/* TODO: 계정 없이 시작 안내 팝업이 생기면 연결 (지금은 바로 홈으로) */}
-        <Pressable onPress={signIn} accessibilityRole="button">
+        <Pressable onPress={() => setGuestSheet(true)} accessibilityRole="button">
           <Text style={[styles.linkText, styles.underline]}>계정 없이 시작하기</Text>
         </Pressable>
       </View>
+
+      {/* 계정 없이 시작 안내 (Figma: 로그인 - 계정 없이 시작 안내) */}
+      <BottomSheet visible={guestSheet} onClose={() => setGuestSheet(false)}>
+        <View style={styles.sheetBody}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>계정 없이 시작할까요?</Text>
+            <Text style={styles.sheetSubtitle}>지금 바로 달릴 수 있어요. 대신 이 점이 달라요.</Text>
+          </View>
+          <View style={styles.notice}>
+            <View style={styles.dot} />
+            <Text style={styles.noticeText}>커뮤니티와 친구와 러닝은 가입 후에 쓸 수 있어요</Text>
+          </View>
+          <View style={styles.sheetButtons}>
+            <Pressable
+              style={styles.loginButton}
+              onPress={() => {
+                setGuestSheet(false);
+                signIn(); // 토큰 없이 들어가요
+              }}
+              accessibilityRole="button">
+              <Text style={styles.loginLabel}>계정 없이 시작하기</Text>
+            </Pressable>
+            <Pressable
+              style={styles.outlineButton}
+              onPress={() => {
+                setGuestSheet(false);
+                router.push('/signup');
+              }}
+              accessibilityRole="button">
+              <Text style={styles.outlineLabel}>회원가입하기</Text>
+            </Pressable>
+          </View>
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -227,6 +262,58 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: Palette.background,
+  },
+  sheetBody: {
+    gap: 20,
+    paddingHorizontal: 4, // 시트 안쪽 여백(20)과 합쳐 화면 끝에서 24
+  },
+  sheetHeader: {
+    gap: 8,
+  },
+  sheetTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: Palette.ink,
+  },
+  sheetSubtitle: {
+    fontSize: 14,
+    color: Palette.muted,
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#ECEEF1',
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Palette.ink,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 13,
+    color: Palette.ink,
+  },
+  sheetButtons: {
+    gap: 10,
+  },
+  outlineButton: {
+    height: 62,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.surface,
+  },
+  outlineLabel: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Palette.ink,
   },
   signUpRow: {
     flexDirection: 'row',

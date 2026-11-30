@@ -2,14 +2,15 @@
  * 회원가입 (Figma: 로그인 - 회원가입 1 ~ 4, 가입 완료)
  *
  * 한 화면 안에서 단계(step)만 바꿔 가며 보여 줘요. 뒤로가기(< 또는 안드로이드 뒤로)는 이전 단계로 가요.
- *   1 이메일: 이메일 → 인증 요청 → 6자리 인증 코드 → 약관 동의
+ *   1 이메일: 이메일 + 약관 동의 (다음을 누르면 이미 가입된 이메일인지 확인)
  *   2 비밀번호: 8자 이상 · 영문 포함 · 숫자 포함 + 비밀번호 확인
  *   3 프로필: 닉네임(필수), 키 · 몸무게(선택)
  *   4 주간 목표: 일주일에 달릴 거리 (- / + 버튼, 자주 고르는 목표)
  *   가입 완료: "가입을 환영해요!" → 시작하기 → 홈
  *
- * 서버 연결: 이메일 중복 확인(인증 요청 때), 닉네임 중복 확인(입력할 때), 가입(가입 완료 때) + 주간 목표 저장
- * TODO(API): 이메일 인증 코드를 보내고 확인하는 API가 서버에 아직 없어요. 지금은 6자리 숫자면 무엇이든 인증 완료로 쳐요.
+ * 서버 연결: 이메일 중복 확인(1단계 다음), 닉네임 중복 확인(입력할 때), 가입(가입 완료 때) + 주간 목표 저장
+ * 나중에 할 일: 이메일 인증 코드 (Figma에는 인증 요청 · 6자리 코드 · 5분 타이머가 있어요).
+ *   서버에 인증 메일을 보내는 기능과 메일 계정 설정이 필요해서, 지금은 빼고 이메일만 받아요.
  */
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -23,7 +24,6 @@ import { useAuth } from '@/hooks/use-auth';
 import { api, errorMessage, setToken, type AvailableResponse, type TokenResponse } from '@/lib/api';
 import { EMAIL_PATTERN, passwordRules } from '@/utils/auth-rules';
 
-const CODE_SECONDS = 5 * 60; // 인증 코드 유효 시간 5분
 const GOAL_CHIPS = [5, 10, 15, 20, 30]; // 자주 고르는 주간 목표 (km)
 
 // 약관 4개. view가 있으면 "보기"로 약관 화면을 열 수 있어요 (서버에 보낼 이름: SERVICE, PRIVACY, LOCATION, AGE14)
@@ -45,10 +45,6 @@ export default function SignupScreen() {
   const [emailError, setEmailError] = useState('');
   const [emailTaken, setEmailTaken] = useState(false); // 이미 가입된 이메일 (안내 옆에 "로그인하기")
   const [checkingEmail, setCheckingEmail] = useState(false);
-  const [codeSent, setCodeSent] = useState(false); // 인증 요청을 눌렀는지
-  const [code, setCode] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(0);
-  const [verified, setVerified] = useState(false);
   const [agreed, setAgreed] = useState<Record<TermKey, boolean>>({ service: false, privacy: false, location: false, age14: false });
   const allAgreed = TERMS.every((t) => agreed[t.key]);
 
@@ -77,13 +73,6 @@ export default function SignupScreen() {
   const [goalKm, setGoalKm] = useState(15);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-
-  // 인증 코드 남은 시간: 1초마다 1씩 줄여요 (인증이 끝나거나 0이 되면 멈춰요)
-  useEffect(() => {
-    if (!codeSent || verified || secondsLeft <= 0) return;
-    const timer = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [codeSent, verified, secondsLeft]);
 
   // 닉네임을 입력하면 0.4초 기다렸다가 서버에 쓸 수 있는지 물어봐요 (글자마다 묻지 않게)
   useEffect(() => {
@@ -120,7 +109,8 @@ export default function SignupScreen() {
     }, [goBack]),
   );
 
-  const requestCode = async () => {
+  // 1단계 다음: 이메일 모양을 보고, 이미 가입된 이메일인지 서버에 물어본 뒤 2단계로
+  const checkEmail = async () => {
     if (checkingEmail) return;
     const trimmed = email.trim();
     if (!trimmed) return setEmailError('이메일을 입력해 주세요.');
@@ -140,17 +130,7 @@ export default function SignupScreen() {
     } finally {
       setCheckingEmail(false);
     }
-    // TODO(API): 인증 코드 메일 보내기 (서버에 아직 없음)
-    setCodeSent(true);
-    setCode('');
-    setSecondsLeft(CODE_SECONDS);
-  };
-
-  const changeCode = (text: string) => {
-    const digits = text.replace(/\D/g, '').slice(0, 6); // 숫자만, 6자리까지
-    setCode(digits);
-    // TODO(API): 서버에 코드가 맞는지 물어보고, 틀리면 "인증 코드가 맞지 않아요. (남은 횟수 4회)"
-    if (digits.length === 6 && secondsLeft > 0) setVerified(true);
+    setStep(2);
   };
 
   const toggleAll = () => {
@@ -159,11 +139,12 @@ export default function SignupScreen() {
   };
 
   // 단계마다 "다음"을 누를 수 있는 조건
-  const canNext = [verified && allAgreed, passwordOk && passwordCheck === password, nickAvailable, goalKm > 0][step - 1];
+  const canNext = [email.trim() !== '' && allAgreed, passwordOk && passwordCheck === password, nickAvailable, goalKm > 0][step - 1];
 
   const next = () => {
     if (!canNext) return;
-    if (step === 4) signup();
+    if (step === 1) checkEmail();
+    else if (step === 4) signup();
     else setStep(step + 1);
   };
 
@@ -216,7 +197,7 @@ export default function SignupScreen() {
   }
 
   const titles = [
-    ['이메일로 가입하기', '로그인할 때 쓸 이메일을 인증해 주세요.'],
+    ['이메일로 가입하기', '로그인할 때 쓸 이메일을 입력해 주세요.'],
     ['비밀번호를 정해 주세요', '영문과 숫자를 섞어 8자 이상으로 만들어 주세요.'],
     ['어떻게 불러드릴까요?', '러닝 기록과 커뮤니티에서 쓰는 이름이에요.'],
     ['일주일에 얼마나 달릴까요?', '이번 주 목표로 쓰여요. 나중에 언제든 바꿀 수 있어요.'],
@@ -255,10 +236,7 @@ export default function SignupScreen() {
                   setEmail(text);
                   setEmailError('');
                   setEmailTaken(false);
-                  setCodeSent(false); // 이메일을 바꾸면 인증을 처음부터 다시 받아요
-                  setCode('');
                 }}
-                editable={!verified}
                 placeholder="runkk@email.com"
                 placeholderTextColor={Palette.hint}
                 keyboardType="email-address"
@@ -266,42 +244,6 @@ export default function SignupScreen() {
                 autoComplete="email"
                 textContentType="emailAddress"
               />
-              {!verified && (
-                <Pressable style={styles.smallButton} onPress={requestCode} accessibilityRole="button" accessibilityLabel={codeSent ? '재전송' : '인증 요청'}>
-                  {checkingEmail ? (
-                    <ActivityIndicator color={Palette.background} size="small" />
-                  ) : (
-                    <Text style={styles.smallButtonLabel}>{codeSent ? '재전송' : '인증 요청'}</Text>
-                  )}
-                </Pressable>
-              )}
-            </Field>
-
-            <Field
-              label="인증 코드"
-              dim={!codeSent}
-              focused={codeSent && !verified}
-              error={codeSent && !verified && secondsLeft === 0 ? '인증 시간이 지났어요. 재전송을 눌러 주세요.' : ''}>
-              <TextInput
-                style={styles.input}
-                value={code}
-                onChangeText={changeCode}
-                editable={codeSent && !verified && secondsLeft > 0}
-                placeholder="6자리 숫자"
-                placeholderTextColor={Palette.hint}
-                keyboardType="number-pad"
-                textContentType="oneTimeCode"
-                autoComplete="one-time-code"
-                maxLength={6}
-              />
-              {verified ? (
-                <View style={styles.verified}>
-                  <CheckIcon color={Palette.ink} size={16} />
-                  <Text style={styles.sideStrong}>인증 완료</Text>
-                </View>
-              ) : (
-                codeSent && <Text style={styles.sideStrong}>{formatTimer(secondsLeft)}</Text>
-              )}
             </Field>
           </>
         )}
@@ -456,8 +398,8 @@ export default function SignupScreen() {
           disabled={!canNext}
           accessibilityRole="button"
           accessibilityLabel={step === 4 ? '가입 완료' : '다음'}
-          accessibilityState={{ disabled: !canNext, busy: submitting }}>
-          {submitting ? (
+          accessibilityState={{ disabled: !canNext, busy: submitting || checkingEmail }}>
+          {submitting || checkingEmail ? (
             <ActivityIndicator color={Palette.background} />
           ) : (
             <Text style={[styles.buttonLabel, !canNext && styles.buttonLabelOff]}>{step === 4 ? '가입 완료' : '다음'}</Text>
@@ -468,34 +410,25 @@ export default function SignupScreen() {
   );
 }
 
-/** 4:58 처럼 분:초 */
-function formatTimer(sec: number) {
-  return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-}
-
 /**
- * 이름표 + 입력 칸 + (있으면) 빨간 안내. dim: 아직 못 쓰는 칸(흐리게), focused: 지금 쓸 칸(진한 테두리)
+ * 이름표 + 입력 칸 + (있으면) 빨간 안내
  * errorLink: 안내 옆에 붙는 링크 (예: "이미 가입된 이메일이에요. 로그인하기")
  */
 function Field({
   label,
   error = '',
   errorLink,
-  dim,
-  focused,
   children,
 }: {
   label: string;
   error?: string;
   errorLink?: { label: string; onPress: () => void };
-  dim?: boolean;
-  focused?: boolean;
   children: ReactNode;
 }) {
   return (
-    <View style={[styles.field, dim && styles.dim]}>
+    <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputBox, focused && styles.inputBoxFocused, error !== '' && styles.inputBoxError]}>{children}</View>
+      <View style={[styles.inputBox, error !== '' && styles.inputBoxError]}>{children}</View>
       {error !== '' && (
         <View style={styles.errorRow}>
           <Text style={styles.error}>{error}</Text>
@@ -646,17 +579,13 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
     backgroundColor: Palette.surface,
   },
-  inputBoxFocused: {
-    borderWidth: 1.5,
-    borderColor: Palette.ink,
-  },
   inputBoxError: {
     borderWidth: 1.5,
     borderColor: Palette.alert,
   },
   input: {
     flex: 1,
-    minWidth: 0, // 오른쪽 글자(인증 완료 등)가 잘리지 않게, 입력 칸이 먼저 줄어들어요
+    minWidth: 0, // 오른쪽 글자(사용 가능 등)가 잘리지 않게, 입력 칸이 먼저 줄어들어요
     height: '100%',
     fontSize: 16,
     fontWeight: '500',
@@ -684,26 +613,10 @@ const styles = StyleSheet.create({
   sideAlert: {
     color: Palette.alert,
   },
-  smallButton: {
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: Palette.ink,
-  },
-  smallButtonLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.background,
-  },
   sideStrong: {
     fontSize: 14,
     fontWeight: '700',
     color: Palette.ink,
-  },
-  verified: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
   },
   unit: {
     fontSize: 16,
