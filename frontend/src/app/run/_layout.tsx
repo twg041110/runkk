@@ -16,14 +16,14 @@
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
-import { RunFadeProvider } from '@/components/run/run-fade';
+import { RunCloseProvider } from '@/components/run/run-close';
 import { RunSessionProvider } from '@/hooks/use-run-session';
 
 export default function RunLayout() {
   return (
     <RunSessionProvider>
-      {/* 결과 → 완료를 누르면 러닝 화면 묶음 전체가 흐려지며 홈이 드러나요 */}
-      <RunFadeProvider>
+      {/* 닫기 모션: X는 원이 홈 버튼으로 줄어들고, 결과 → 완료는 흐려지며 홈이 드러나요 (run-close.tsx) */}
+      <RunCloseProvider>
         <Stack screenOptions={{ headerShown: false }}>
           {/* 러닝 시작 화면은 원이 커지는 동안 원 바깥으로 홈이 보이게 바탕을 투명하게 둬요.
               웹은 화면 바탕색이 따로 칠해져서, 웹에서만 투명 화면(transparentModal)으로 표시해요 */}
@@ -42,7 +42,7 @@ export default function RunLayout() {
           <Stack.Screen name="active" options={{ gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="result" options={{ gestureEnabled: false, animation: 'fade' }} />
         </Stack>
-      </RunFadeProvider>
+      </RunCloseProvider>
     </RunSessionProvider>
   );
 }

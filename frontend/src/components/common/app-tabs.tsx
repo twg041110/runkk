@@ -14,7 +14,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CommunityIcon, CourseIcon, FlagIcon, FriendsIcon, PlayIcon } from '@/components/common/icons';
-import { runButtonPulse } from '@/components/run/circle-reveal';
+import { runButtonCenter, runButtonPulse } from '@/components/run/run-close';
 import { Palette } from '@/constants/theme';
 
 export default function AppTabs() {
@@ -88,7 +88,9 @@ function RunButton({ isFocused, onPress, ...props }: TriggerProps) {
   const openRun = () => {
     // 버튼 칸의 화면 위치를 재서 검은 원의 가운데를 구해요 (원은 칸 위쪽으로 25 튀어나와 있고 지름 80)
     cellRef.current?.measureInWindow((x, y, width) => {
-      router.push({ pathname: '/run', params: { rx: String(x + width / 2), ry: String(y - 25 + 40) } });
+      const center = { x: x + width / 2, y: y - 25 + 40 };
+      runButtonCenter.current = center; // 닫을 때 원이 이 자리로 줄어들어요 (run-close.tsx)
+      router.push({ pathname: '/run', params: { rx: String(center.x), ry: String(center.y) } });
     });
   };
 

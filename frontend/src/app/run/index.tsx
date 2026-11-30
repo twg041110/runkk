@@ -7,15 +7,16 @@
  * - 코스 정하기: 코스 목록 화면(/run/course)으로 가요.
  * - 홈 가운데 버튼으로 열면 버튼의 검은 원 자리(rx, ry)에서부터 원이 커지고, 그다음 내용이 위에서부터 차례로 나타나요
  *   (CircleReveal · RevealItem). 원이 바탕이 되므로 이 화면 바탕은 투명해요.
- * - 닫기(X) · 안드로이드 뒤로가기: 내용이 사라지고 원이 다시 버튼으로 줄어든 뒤 홈으로 돌아가요.
+ * - 닫기(X) · 안드로이드 뒤로가기: 내용이 사라지고 원이 다시 버튼으로 줄어든 뒤 홈으로 돌아가요 (run-close.tsx).
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronRightIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
-import { CircleReveal, RevealItem, type CircleRevealHandle } from '@/components/run/circle-reveal';
+import { CircleReveal, RevealItem } from '@/components/run/circle-reveal';
+import { useRunClose } from '@/components/run/run-close';
 import { Palette } from '@/constants/theme';
 import { useLocationCheck } from '@/hooks/use-location-check';
 import { FAKE_WEEK, useRunSession } from '@/hooks/use-run-session';
@@ -29,19 +30,18 @@ export default function RunStartScreen() {
   const { rx, ry } = useLocalSearchParams<{ rx?: string; ry?: string }>();
   const origin = rx && ry ? { x: Number(rx), y: Number(ry) } : null;
   const reveal = origin !== null; // 원 효과로 열렸으면 내용이 차례로 나타나요
-  const revealRef = useRef<CircleRevealHandle>(null);
-  const close = () => revealRef.current?.close();
+  const { closeToButton } = useRunClose();
 
   // 안드로이드 뒤로가기도 X와 같은 모션으로 닫아요.
   // 이 화면이 맨 위에 있을 때만 가로채요 (목표 정하기 등 다음 화면에서는 원래대로 뒤로 가요)
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        revealRef.current?.close();
+        closeToButton();
         return true;
       });
       return () => sub.remove();
-    }, []),
+    }, [closeToButton]),
   );
   // 바로 러닝: 목표 없이(null) 시작해요
   const { check: startQuickRun, dialogs } = useLocationCheck(() => {
@@ -51,12 +51,12 @@ export default function RunStartScreen() {
   });
 
   return (
-    <CircleReveal ref={revealRef} origin={origin} onClosed={() => router.back()}>
+    <CircleReveal origin={origin}>
       <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
           <RevealItem index={0} active={reveal}>
             {/* 홈 위에 펼쳐지는 화면이라 "뒤로" 대신 "닫기"(X)로 둬요. 누르면 홈으로 돌아가요 */}
-            <Pressable style={styles.back} onPress={close} accessibilityRole="button" accessibilityLabel="닫기">
+            <Pressable style={styles.back} onPress={closeToButton} accessibilityRole="button" accessibilityLabel="닫기">
               <CloseIcon color={Palette.ink} size={22} />
             </Pressable>
           </RevealItem>
