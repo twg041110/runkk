@@ -55,8 +55,9 @@ export default function RunStartScreen() {
       <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
           <RevealItem index={0} active={reveal}>
-            {/* 홈 위에 펼쳐지는 화면이라 "뒤로" 대신 "닫기"(X)로 둬요. 누르면 홈으로 돌아가요 */}
-            <Pressable style={styles.back} onPress={closeToButton} accessibilityRole="button" accessibilityLabel="닫기">
+            {/* 홈 위에 펼쳐지는 화면이라 "뒤로" 대신 "닫기"(X)로 둬요. 누르면 홈으로 돌아가요.
+                다른 러닝 화면들처럼 오른쪽 위에 둬요 */}
+            <Pressable style={styles.close} onPress={closeToButton} accessibilityRole="button" accessibilityLabel="닫기">
               <CloseIcon color={Palette.ink} size={22} />
             </Pressable>
           </RevealItem>
@@ -176,10 +177,12 @@ const styles = StyleSheet.create({
     gap: 20,
     paddingHorizontal: 24,
   },
-  back: {
+  // 화면 오른쪽 끝에서 16 떨어진 자리 (목표 정하기 · 코스 화면의 X와 같은 위치)
+  close: {
+    alignSelf: 'flex-end',
     width: 40,
     height: 40,
-    marginLeft: -8,
+    marginRight: -8,
     alignItems: 'center',
     justifyContent: 'center',
   },
