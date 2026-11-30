@@ -6,14 +6,29 @@
  *    처음엔 버튼처럼 검은색이다가, 커지면서 화면 바탕색(연한 회색)으로 바뀌어요. 원 안에는 아직 아무것도 없어요.
  * 2. 내용 나오기: 원이 거의 다 커질 즈음부터 내용이 위에서부터 차례로, 살짝 아래에서 올라오며 나타나요 (RevealItem).
  *
+ * 닫기 (ref.close(): X 버튼 · 안드로이드 뒤로가기) — 열 때의 반대
+ * 1. 내용이 한꺼번에 빠르게 사라지고 (0.12초)
+ * 2. 원이 다시 버튼 크기로 줄어들며 바탕색 → 검정이 돼요 (0.35초)
+ * 3. 원이 버튼에 닿으면 onClosed(홈으로 돌아가기)를 부르고, 홈의 러닝 시작 버튼이 살짝 작아졌다 돌아와요 (runButtonPulse)
+ *
  * 쓰는 법: 화면 전체를 <CircleReveal origin={...}>로 감싸고, 화면 바탕은 투명하게 둬요(원이 바탕이 돼요).
  *          나타날 덩어리마다 <RevealItem index={0} active={origin !== null}>로 감싸요.
  * origin이 없으면(다른 경로로 들어온 경우) 효과 없이 그냥 보여 줘요.
  * 원 바깥에는 뒤 화면(홈)이 보이도록 이 화면은 투명하게 열어요 (app/_layout.tsx의 run 설정).
  */
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  interpolateColor,
+  makeMutable,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Palette } from '@/constants/theme';
 
@@ -28,11 +43,59 @@ const ITEM_MS = 300; // 덩어리 하나가 나타나는 시간
 const ITEM_RISE = 16; // 이만큼 아래에서 올라오며 나타나요
 const EASE_OUT = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 시작해서 부드럽게 멈춤
 
+const CONTENT_OUT_MS = 120; // 닫을 때 내용이 사라지는 시간
+const SHRINK_DELAY_MS = 100; // 내용이 거의 사라진 뒤 원이 줄어들기 시작
+const SHRINK_MS = 350; // 원이 버튼 크기로 줄어드는 시간
+const EASE_IN = Easing.bezier(0.32, 0, 0.67, 0); // 천천히 시작해서 점점 빨라짐 (버튼으로 빨려 들어가는 느낌)
+
+/**
+ * 홈의 러닝 시작 버튼이 "원을 받았다"는 표시 (0 → 1 → 0). 버튼(app-tabs.tsx)이 이 값을 보고 살짝 작아졌다 돌아와요.
+ * 홈과 러닝 화면이 서로 다른 화면이라 화면 밖(모듈)에 하나만 만들어 두고 같이 써요.
+ */
+export const runButtonPulse = makeMutable(0);
+
+export type CircleRevealHandle = { close: () => void };
+
 /** 원이 커지는 바탕. origin이 있으면 바탕이 원이 되고, 없으면 화면 바탕색 그대로예요 */
-export function CircleReveal({ origin, children }: { origin: { x: number; y: number } | null; children: ReactNode }) {
+export function CircleReveal({
+  origin,
+  onClosed,
+  ref,
+  children,
+}: {
+  origin: { x: number; y: number } | null;
+  onClosed: () => void; // 닫기 모션이 끝나면 불러요 (예: router.back())
+  ref?: Ref<CircleRevealHandle>;
+  children: ReactNode;
+}) {
   const { width, height } = useWindowDimensions();
   const hasOrigin = origin !== null;
   const progress = useSharedValue(hasOrigin ? 0 : 1); // 0: 버튼 크기, 1: 화면 전체
+  const contentOpacity = useSharedValue(1); // 닫을 때 내용 전체를 한꺼번에 흐리게
+  const closingRef = useRef(false); // X를 여러 번 눌러도 한 번만 닫혀요
+
+  useImperativeHandle(ref, () => ({
+    close: () => {
+      if (closingRef.current) return;
+      closingRef.current = true;
+      if (!hasOrigin) {
+        onClosed(); // 원 효과 없이 열린 화면은 그냥 닫아요
+        return;
+      }
+      contentOpacity.set(withTiming(0, { duration: CONTENT_OUT_MS }));
+      progress.set(
+        withDelay(
+          SHRINK_DELAY_MS,
+          withTiming(0, { duration: SHRINK_MS, easing: EASE_IN }, (finished) => {
+            if (!finished) return;
+            // 원이 버튼에 닿은 순간: 버튼을 살짝 눌러 주고, 홈으로 돌아가요
+            runButtonPulse.set(withSequence(withTiming(1, { duration: 90 }), withTiming(0, { duration: 180, easing: EASE_OUT })));
+            scheduleOnRN(onClosed);
+          }),
+        ),
+      );
+    },
+  }));
 
   // 화면이 처음 열릴 때 한 번만 커져요 (origin 객체가 새로 만들어져도 다시 시작하지 않게 true/false만 봐요)
   useEffect(() => {
@@ -57,10 +120,12 @@ export function CircleReveal({ origin, children }: { origin: { x: number; y: num
     };
   });
 
+  const contentStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.get() }));
+
   return (
     <View style={[styles.fill, !hasOrigin && styles.plain]}>
       {hasOrigin && <Animated.View style={[styles.circle, circleStyle]} pointerEvents="none" />}
-      {children}
+      <Animated.View style={[styles.fill, contentStyle]}>{children}</Animated.View>
     </View>
   );
 }
