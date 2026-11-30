@@ -6,6 +6,7 @@ import { useColorScheme } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/common/animated-icon';
 import { API_URL } from '@/constants/api';
 import { AuthContext } from '@/hooks/use-auth';
+import { LocalDataProvider } from '@/hooks/use-local-data';
 import { SettingsProvider } from '@/hooks/use-settings';
 
 SplashScreen.preventAutoHideAsync();
@@ -33,6 +34,8 @@ export default function RootLayout() {
       <AuthContext value={{ signIn: () => setSignedIn(true), signOut: () => setSignedIn(false) }}>
         {/* 설정 값(거리 단위, 알림 등)을 모든 화면이 같이 쓰도록 감싼다 */}
         <SettingsProvider>
+          {/* 친구 · 크루 · 코스 추천에서 입력한 값을 탭끼리 함께 쓰도록 감싼다 (hooks/use-local-data.tsx) */}
+          <LocalDataProvider>
           {/* 로그인 전에는 로그인 화면만, 로그인 후에는 탭 화면만 열린다 */}
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={signedIn}>
@@ -52,6 +55,7 @@ export default function RootLayout() {
               <Stack.Screen name="(auth)/login" />
             </Stack.Protected>
           </Stack>
+          </LocalDataProvider>
         </SettingsProvider>
       </AuthContext>
     </ThemeProvider>
