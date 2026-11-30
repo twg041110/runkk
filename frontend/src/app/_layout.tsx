@@ -8,12 +8,13 @@ import { API_URL } from '@/constants/api';
 import { AuthContext } from '@/hooks/use-auth';
 import { LocalDataProvider } from '@/hooks/use-local-data';
 import { SettingsProvider } from '@/hooks/use-settings';
+import { setToken } from '@/lib/api';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  // 서버 로그인 API가 생기기 전까지는 로그인 버튼을 누르면 로그인된 것으로 친다
+  // 로그인 · 회원가입에 성공하거나 "계정 없이 시작하기"를 누르면 true (앱을 다시 켜면 false부터)
   const [signedIn, setSignedIn] = useState(false);
 
   // 앱을 켤 때 서버 연결을 한 번 확인한다 (결과는 expo start 터미널에 표시)
@@ -31,7 +32,15 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-      <AuthContext value={{ signIn: () => setSignedIn(true), signOut: () => setSignedIn(false) }}>
+      {/* signOut: 로그인 토큰도 같이 지워요 (토큰은 로그인 · 회원가입 화면이 setToken으로 넣어요) */}
+      <AuthContext
+        value={{
+          signIn: () => setSignedIn(true),
+          signOut: () => {
+            setToken(null);
+            setSignedIn(false);
+          },
+        }}>
         {/* 설정 값(거리 단위, 알림 등)을 모든 화면이 같이 쓰도록 감싼다 */}
         <SettingsProvider>
           {/* 친구 · 크루 · 코스 추천에서 입력한 값을 탭끼리 함께 쓰도록 감싼다 (hooks/use-local-data.tsx) */}
@@ -53,6 +62,9 @@ export default function RootLayout() {
             </Stack.Protected>
             <Stack.Protected guard={!signedIn}>
               <Stack.Screen name="(auth)/login" />
+              <Stack.Screen name="(auth)/signup" />
+              {/* 회원가입 중 약관 "보기" (설정의 약관 화면과 같은 화면) */}
+              <Stack.Screen name="(auth)/terms/[type]" />
             </Stack.Protected>
           </Stack>
           </LocalDataProvider>

@@ -1,11 +1,15 @@
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BottomSheet } from '@/components/common/bottom-sheet';
 import { EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { api, errorMessage, setToken, type TokenResponse } from '@/lib/api';
+import { EMAIL_PATTERN } from '@/utils/auth-rules';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -13,16 +17,40 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  // 칸마다 따로 보여 주는 안내 문장 (빈 글자면 안 보여요)
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [busy, setBusy] = useState(false); // 서버에 보내는 중
+  const [guestSheet, setGuestSheet] = useState(false); // "계정 없이 시작할까요?" 안내 시트
 
-  const handleLogin = () => {
-    if (!email.trim() || !password) {
-      setError('이메일과 비밀번호를 입력해 주세요.');
+  const handleLogin = async () => {
+    if (busy) return;
+    // 위 칸부터 하나씩 확인해서, 처음 걸린 칸 밑에만 안내를 보여 줘요
+    // (둘 다 비어 있으면 이메일 안내만 나와요). 문장은 서버의 안내와 같아요.
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setEmailError('이메일을 입력해 주세요.');
       return;
     }
-    // TODO: 서버 로그인 API가 생기면 여기서 요청하고, 실패하면
-    // '이메일 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.'를 보여준다
-    signIn();
+    if (!EMAIL_PATTERN.test(trimmed)) {
+      setEmailError('이메일 형식을 확인해 주세요.');
+      return;
+    }
+    if (!password) {
+      setPasswordError('비밀번호를 입력해 주세요.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api<TokenResponse>('POST', '/api/auth/login', { email: trimmed, password });
+      setToken(res.accessToken); // 이후 요청에 이 토큰이 붙어요
+      signIn();
+    } catch (e) {
+      // 서버 안내(예: "이메일 또는 비밀번호가 맞지 않아요.")를 비밀번호 칸 밑에 보여 줘요
+      setPasswordError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -38,13 +66,13 @@ export default function LoginScreen() {
         <View style={styles.form}>
           <View style={styles.field}>
             <Text style={styles.label}>이메일</Text>
-            <View style={styles.inputBox}>
+            <View style={[styles.inputBox, emailError !== '' && styles.inputBoxError]}>
               <TextInput
                 style={styles.input}
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
-                  setError('');
+                  setEmailError('');
                 }}
                 placeholder="runkk@email.com"
                 placeholderTextColor={Palette.hint}
@@ -55,17 +83,18 @@ export default function LoginScreen() {
                 returnKeyType="next"
               />
             </View>
+            {emailError !== '' && <Text style={styles.error}>{emailError}</Text>}
           </View>
 
           <View style={styles.field}>
             <Text style={styles.label}>비밀번호</Text>
-            <View style={[styles.inputBox, error !== '' && styles.inputBoxError]}>
+            <View style={[styles.inputBox, passwordError !== '' && styles.inputBoxError]}>
               <TextInput
                 style={styles.input}
                 value={password}
                 onChangeText={(text) => {
                   setPassword(text);
-                  setError('');
+                  setPasswordError('');
                 }}
                 placeholder="비밀번호"
                 placeholderTextColor={Palette.hint}
@@ -84,7 +113,7 @@ export default function LoginScreen() {
                 <EyeIcon color={showPassword ? Palette.ink : Palette.hint} size={20} />
               </Pressable>
             </View>
-            {error !== '' && <Text style={styles.error}>{error}</Text>}
+            {passwordError !== '' && <Text style={styles.error}>{passwordError}</Text>}
           </View>
 
           {/* TODO: 비밀번호 찾기 화면이 생기면 연결 */}
@@ -95,21 +124,53 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.bottom}>
-        <Pressable style={styles.loginButton} onPress={handleLogin} accessibilityRole="button">
-          <Text style={styles.loginLabel}>로그인</Text>
+        <Pressable style={styles.loginButton} onPress={handleLogin} accessibilityRole="button" accessibilityLabel="로그인" accessibilityState={{ busy }}>
+          {busy ? <ActivityIndicator color={Palette.background} /> : <Text style={styles.loginLabel}>로그인</Text>}
         </Pressable>
 
-        {/* TODO: 회원가입 화면이 생기면 연결 */}
-        <Pressable style={styles.signUpRow} accessibilityRole="button">
+        <Pressable style={styles.signUpRow} onPress={() => router.push('/signup')} accessibilityRole="button">
           <Text style={styles.signUpHint}>아직 계정이 없나요?</Text>
           <Text style={styles.signUpLink}>회원가입</Text>
         </Pressable>
 
-        {/* TODO: 계정 없이 시작 안내 팝업이 생기면 연결 (지금은 바로 홈으로) */}
-        <Pressable onPress={signIn} accessibilityRole="button">
+        <Pressable onPress={() => setGuestSheet(true)} accessibilityRole="button">
           <Text style={[styles.linkText, styles.underline]}>계정 없이 시작하기</Text>
         </Pressable>
       </View>
+
+      {/* 계정 없이 시작 안내 (Figma: 로그인 - 계정 없이 시작 안내) */}
+      <BottomSheet visible={guestSheet} onClose={() => setGuestSheet(false)}>
+        <View style={styles.sheetBody}>
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>계정 없이 시작할까요?</Text>
+            <Text style={styles.sheetSubtitle}>지금 바로 달릴 수 있어요. 대신 이 점이 달라요.</Text>
+          </View>
+          <View style={styles.notice}>
+            <View style={styles.dot} />
+            <Text style={styles.noticeText}>커뮤니티와 친구와 러닝은 가입 후에 쓸 수 있어요</Text>
+          </View>
+          <View style={styles.sheetButtons}>
+            <Pressable
+              style={styles.loginButton}
+              onPress={() => {
+                setGuestSheet(false);
+                signIn(); // 토큰 없이 들어가요
+              }}
+              accessibilityRole="button">
+              <Text style={styles.loginLabel}>계정 없이 시작하기</Text>
+            </Pressable>
+            <Pressable
+              style={styles.outlineButton}
+              onPress={() => {
+                setGuestSheet(false);
+                router.push('/signup');
+              }}
+              accessibilityRole="button">
+              <Text style={styles.outlineLabel}>회원가입하기</Text>
+            </Pressable>
+          </View>
+        </View>
+      </BottomSheet>
     </View>
   );
 }
@@ -201,6 +262,58 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: Palette.background,
+  },
+  sheetBody: {
+    gap: 20,
+    paddingHorizontal: 4, // 시트 안쪽 여백(20)과 합쳐 화면 끝에서 24
+  },
+  sheetHeader: {
+    gap: 8,
+  },
+  sheetTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: Palette.ink,
+  },
+  sheetSubtitle: {
+    fontSize: 14,
+    color: Palette.muted,
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#ECEEF1',
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Palette.ink,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 13,
+    color: Palette.ink,
+  },
+  sheetButtons: {
+    gap: 10,
+  },
+  outlineButton: {
+    height: 62,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.surface,
+  },
+  outlineLabel: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Palette.ink,
   },
   signUpRow: {
     flexDirection: 'row',
