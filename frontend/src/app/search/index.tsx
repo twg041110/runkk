@@ -8,7 +8,7 @@
  * 열리는 모션 (두 단계)
  *   ① 누른 돋보기 자리(주소의 x · y · w · h)에서 검색창이 옆으로 길어지는 동안, 뒤 화면이 천천히 밝은 바탕으로 덮여요.
  *   ② 다 덮인 뒤에 검색 화면 내용이 천천히 나타나고, 그때 키보드가 올라와요.
- *   뒤로가기(< · 안드로이드 뒤로)는 거꾸로: 내용이 사라지고 검색창이 줄어들어 돋보기로 돌아가요.
+ *   뒤로가기(< · 안드로이드 뒤로)는 같은 전환을 거꾸로: ② 내용이 천천히 사라지고 → ① 검색창이 줄어들며 바탕이 걷혀 돋보기로 돌아가요.
  *   (뒤 화면 위에 투명하게 겹쳐 여는 화면이에요: app/_layout.tsx의 search 설정, app/search/_layout.tsx)
  *
  * TODO(API): 검색 GET /api/posts?keyword=. 최근 검색어 · 인기 검색어는 서버에 아직 없어요 (지금은 예시).
@@ -25,10 +25,11 @@ import { PostList } from '@/components/community/parts';
 import { BOARDS, POPULAR_SEARCHES, POSTS, RECENT_SEARCHES, sortPosts } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 
-const EXPAND_MS = 450; // ① 검색창이 길어지며 바탕이 깔리는 시간 (천천히)
-const REVEAL_MS = 350; // ② 내용이 나타나는 시간
-const HIDE_MS = 120; // 닫을 때 내용이 사라지는 시간
-const CLOSE_MS = 280; // 닫을 때 검색창이 줄어드는 시간
+const EXPAND_MS = 320; // ① 검색창이 길어지며 바탕이 깔리는 시간
+const REVEAL_MS = 250; // ② 내용이 나타나는 시간
+// 닫을 때는 열 때와 똑같은 전환을 거꾸로: ② 내용이 같은 빠르기로 사라지고 → ① 검색창이 같은 빠르기로 줄어들며 바탕이 걷혀요
+const HIDE_MS = REVEAL_MS;
+const CLOSE_MS = EXPAND_MS;
 const EASE_OUT = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 시작해서 부드럽게 멈춤
 const BOX_LEFT = 60; // 검색창 왼쪽 끝 (뒤로가기 버튼 12 + 40 + 간격 8)
 const BOX_RIGHT = 20;
@@ -69,7 +70,7 @@ export default function SearchScreen() {
   const close = useCallback(() => {
     Keyboard.dismiss();
     if (!from) return router.back();
-    reveal.set(withTiming(0, { duration: HIDE_MS }));
+    reveal.set(withTiming(0, { duration: HIDE_MS, easing: EASE_OUT }));
     progress.set(
       withDelay(
         HIDE_MS,
