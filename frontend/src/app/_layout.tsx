@@ -1,10 +1,9 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, ThemeProvider, Slot } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
 import { API_URL } from '@/constants/api';
 
 SplashScreen.preventAutoHideAsync();
@@ -27,7 +26,8 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-      <AppTabs />
+      {/* 엑스포 기본 하단 바(AppTabs)를 제거하고, 알맹이 화면(index.tsx)만 띄워주는 Slot 적용 */}
+      <Slot />
     </ThemeProvider>
   );
 }
