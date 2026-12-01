@@ -6,7 +6,7 @@
  *
  * 열리는 모션: 누른 돋보기 자리(주소의 x · y · w · h)에서 검색창이 옆으로 길어지며 제자리로 가고,
  *   그동안 뒤 화면 위로 바탕이 깔린 뒤 나머지 내용이 나타나요. 뒤로가기(< · 안드로이드 뒤로)는 거꾸로 줄어들어 돋보기로 돌아가요.
- *   (홈 위에 투명하게 겹쳐 여는 화면이에요: app/_layout.tsx의 search 설정)
+ *   (뒤 화면 위에 투명하게 겹쳐 여는 화면이에요: app/_layout.tsx의 search 설정, app/search/_layout.tsx)
  *
  * TODO(API): 검색 GET /api/posts?keyword=. 최근 검색어 · 인기 검색어는 서버에 아직 없어요 (지금은 예시).
  */
@@ -28,6 +28,7 @@ const EASE_OUT = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 시작해서 부�
 const BOX_LEFT = 60; // 검색창 왼쪽 끝 (뒤로가기 버튼 12 + 40 + 간격 8)
 const BOX_RIGHT = 20;
 const BOX_HEIGHT = 44;
+const BORDER = 1.5; // 검색창 테두리 두께
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
@@ -72,7 +73,10 @@ export default function SearchScreen() {
       top: interpolate(p, [0, 1], [start.y, to.y]),
       width: interpolate(p, [0, 1], [start.w, to.w]),
       height: interpolate(p, [0, 1], [start.h, to.h]),
-      paddingLeft: interpolate(p, [0, 1], [(start.w - 22) / 2, 16]), // 처음엔 돋보기가 가운데
+      // 처음엔 돋보기가 버튼 속 돋보기와 정확히 같은 자리 (테두리 두께 1.5만큼 빼요)
+      paddingLeft: interpolate(p, [0, 1], [(start.w - 22) / 2 - BORDER, 16]),
+      // 돋보기 자리에 다다를 때(닫힐 때 끝, 열릴 때 처음)는 검색창이 투명해져서 뒤의 진짜 돋보기 하나만 보여요 (두 개 겹쳐 보이지 않게)
+      opacity: interpolate(p, [0, 0.15], [0, 1], 'clamp'),
       borderColor: interpolateColor(p, [0, 1], ['rgba(28, 30, 34, 0)', Palette.ink]),
       backgroundColor: interpolateColor(p, [0, 1], ['rgba(248, 249, 250, 0)', Palette.surface]),
     };
@@ -143,7 +147,7 @@ export default function SearchScreen() {
               <Text style={styles.sectionTitle}>
                 "{searched}" 검색 결과 {results.length}개
               </Text>
-              <PostList posts={results} showBoard />
+              <PostList posts={results} showBoard fromSearch />
             </>
           ) : (
             <>
@@ -244,7 +248,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingRight: 16,
     borderRadius: 16,
-    borderWidth: 1.5,
+    borderWidth: BORDER,
     overflow: 'hidden',
   },
   searchIcon: {

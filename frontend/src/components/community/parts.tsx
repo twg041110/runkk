@@ -68,8 +68,11 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
   );
 }
 
-/** 글 목록 카드. showBoard면 아랫줄에 게시판 이름도 보여 줘요 (HOT · 내가 쓴 글 · 검색 결과) */
-export function PostList({ posts, showBoard }: { posts: Post[]; showBoard?: boolean }) {
+/**
+ * 글 목록 카드. showBoard면 아랫줄에 게시판 이름도 보여 줘요 (HOT · 내가 쓴 글 · 검색 결과)
+ * fromSearch: 검색 화면 안에서 쓸 때. 글 상세를 검색 묶음 안의 주소로 열어요 (app/search/_layout.tsx 참고)
+ */
+export function PostList({ posts, showBoard, fromSearch }: { posts: Post[]; showBoard?: boolean; fromSearch?: boolean }) {
   if (posts.length === 0) return <Text style={styles.empty}>아직 글이 없어요</Text>;
   return (
     <View style={styles.card}>
@@ -77,7 +80,7 @@ export function PostList({ posts, showBoard }: { posts: Post[]; showBoard?: bool
         <Pressable
           key={p.id}
           style={[styles.row, i > 0 && styles.rowLine]}
-          onPress={() => router.push({ pathname: '/posts/[id]', params: { id: p.id } })}
+          onPress={() => router.push({ pathname: fromSearch ? '/search/post/[id]' : '/posts/[id]', params: { id: p.id } })}
           accessibilityRole="button"
           accessibilityLabel={p.title}>
           <Text style={styles.rowTitle} numberOfLines={1}>
