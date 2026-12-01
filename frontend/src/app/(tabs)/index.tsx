@@ -1,36 +1,107 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Linking from 'expo-linking';
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 
 import { BellIcon, LocationOffIcon, ProfileIcon, SunIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
+import { getRunRecords, STORAGE_KEYS } from '@/utils/runStorage';
 
-// 예시 값: 나중에 백엔드에서 받아온 기록으로 바꾸면 된다
-const WEEKLY_KM = 8.4;
-const GOAL_KM = 15;
-const BEST_WEEK_KM = 12; // 챌린지: 나의 주간 최고기록
-const TEMPERATURE = 15; // 날씨 (예시)
+const DARK_TRACK = '#2E3137';
+const DARK_TEXT = '#C9CBD1';
 const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
-const RUN_DAYS = ['월', '수'];
-const TODAY = '금';
 
-// 어두운 카드 안에서 쓰는 색
-const DARK_TRACK = '#2E3137'; // 진행 막대 바탕, 안 달린 날
-const DARK_TEXT = '#C9CBD1'; // 작은 회색 글자
+function getCurrentWeekRange() {
+  const now = new Date();
+  const day = now.getDay(); // 0(일) ~ 6(토)
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(now.getDate() + diffToMon);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+  return { monday, sunday };
+}
+
+function getTodayLabel() {
+  const idx = new Date().getDay();
+  return WEEK[idx === 0 ? 6 : idx - 1];
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const leftKm = Math.max(GOAL_KM - WEEKLY_KM, 0);
+  const mapRef = useRef<MapView | null>(null);
 
-  // 위치 권한 확인 (권한을 묻지는 않고, 지금 상태만 봐요)
+  // 실시간 누적 데이터 상태 (기본값 0)
+  const [weeklyKm, setWeeklyKm] = useState(0);
+  const [goalKm, setGoalKm] = useState(15);
+  const [bestWeekKm, setBestWeekKm] = useState(0);
+  const [runDays, setRunDays] = useState<string[]>([]);
+  const [hasUnreadNoti, setHasUnreadNoti] = useState(false);
+
+  // 실제 GPS 위치 및 주소 상태
+  const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [placeName, setPlaceName] = useState('현재 위치 확인 중...');
+  const [placeAddress, setPlaceAddress] = useState('GPS 신호를 수신하고 있습니다');
+
+  const todayLabel = getTodayLabel();
+  const leftKm = Math.max(goalKm - weeklyKm, 0);
+
   const [permission, requestPermission, getPermission] = Location.useForegroundPermissions();
   const locationOff = permission !== null && !permission.granted;
 
-  // 폰 설정에서 권한을 켜고 앱으로 돌아오면 다시 확인해요
+  // 화면 포커스될 때마다 runStorage에서 실제 러닝 기록 불러오기
+  const loadDashboardData = useCallback(async () => {
+    try {
+      const records = await getRunRecords();
+      const [savedGoal, savedBest, unreadRaw] = await Promise.all([
+        AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM),
+        AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM),
+        AsyncStorage.getItem(STORAGE_KEYS.UNREAD_NOTI),
+      ]);
+
+      const currentGoal = savedGoal ? Number(savedGoal) : 15;
+      setGoalKm(currentGoal);
+      setHasUnreadNoti(unreadRaw === 'true');
+
+      const { monday, sunday } = getCurrentWeekRange();
+      let thisWeekTotal = 0;
+      const activeDaySet = new Set<string>();
+
+      for (const rec of records) {
+        const d = new Date(rec.date);
+        if (d >= monday && d <= sunday) {
+          thisWeekTotal += Number(rec.distanceKm) || 0;
+          const dayIdx = d.getDay();
+          activeDaySet.add(WEEK[dayIdx === 0 ? 6 : dayIdx - 1]);
+        }
+      }
+
+      setWeeklyKm(thisWeekTotal);
+      setRunDays(Array.from(activeDaySet));
+
+      const prevBest = savedBest ? Number(savedBest) : 0;
+      const updatedBest = Math.max(prevBest, thisWeekTotal);
+      setBestWeekKm(updatedBest);
+    } catch (e) {
+      console.warn('홈 데이터 로드 실패:', e);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadDashboardData();
+    }, [loadDashboardData])
+  );
+
+  // 앱 복귀 시 위치 권한 재확인
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') getPermission();
@@ -38,20 +109,82 @@ export default function HomeScreen() {
     return () => sub.remove();
   }, [getPermission]);
 
-  // "설정에서 켜기": 아직 물어볼 수 있으면 권한 창을 띄우고, 이미 거절해서 못 물으면 폰 설정 화면을 열어요
+  // 위치 권한 허용 시 실제 GPS 좌표 및 도로명/동 주소 조회
+  useEffect(() => {
+    if (!permission?.granted) return;
+
+    let isMounted = true;
+    (async () => {
+      try {
+        const current = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (!isMounted) return;
+
+        const nextCoords = {
+          latitude: current.coords.latitude,
+          longitude: current.coords.longitude,
+        };
+        setCoords(nextCoords);
+
+        const geocoded = await Location.reverseGeocodeAsync(nextCoords);
+        if (!isMounted) return;
+
+        if (geocoded.length > 0) {
+          const g = geocoded[0];
+          const district = g.district || g.subregion || g.city || '';
+          const street = g.street || g.name || '주변 러닝 코스';
+          const fullAddr = [g.region, g.city, g.district, g.street]
+            .filter(Boolean)
+            .join(' ');
+          setPlaceName(street);
+          setPlaceAddress(fullAddr || district || '현재 GPS 위치');
+        }
+      } catch {
+        if (isMounted) {
+          setPlaceName('현재 위치');
+          setPlaceAddress('GPS 위치 정보를 가져왔습니다');
+        }
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [permission?.granted]);
+
   const turnOnLocation = () => {
     if (permission?.canAskAgain) requestPermission();
     else Linking.openSettings();
   };
+
+  const centerToMyLocation = () => {
+    if (!coords || !mapRef.current) return;
+    mapRef.current.animateToRegion(
+      {
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        latitudeDelta: 0.008,
+        longitudeDelta: 0.008,
+      },
+      450
+    );
+  };
+
+  const bestDenominator = Math.max(bestWeekKm, goalKm, 1);
 
   return (
     <View style={styles.screen}>
       <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
         <Text style={styles.title}>런크크</Text>
         <View style={styles.headerButtons}>
-          <Pressable style={styles.iconButton} accessibilityRole="button" accessibilityLabel="알림">
+          <Pressable
+            style={styles.iconButton}
+            onPress={() => router.push('/settings/notifications')}
+            accessibilityRole="button"
+            accessibilityLabel="알림">
             <BellIcon color={Palette.ink} size={24} />
-            <View style={styles.badge} />
+            {hasUnreadNoti && <View style={styles.badge} />}
           </Pressable>
           <Pressable
             style={styles.iconButton}
@@ -64,26 +197,34 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.content}>
-        {/* 이번 주 러닝 요약 */}
-        <View style={styles.weekCard}>
+        {/* 이번 주 러닝 요약 -> 누르면 주간 러닝 기록 통계(/record-stats)로 이동 */}
+        <Pressable
+          style={styles.weekCard}
+          onPress={() => router.push('/record-stats' as any)}
+          accessibilityRole="button">
           <Text style={styles.weekLabel}>이번 주 러닝</Text>
           <View style={styles.weather}>
             <SunIcon color={Palette.surface} size={28} />
-            <Text style={styles.weatherText}>{TEMPERATURE}°C</Text>
+            <Text style={styles.weatherText}>맑음</Text>
           </View>
 
           <View style={styles.progress}>
             <View style={styles.distanceRow}>
               <View style={styles.distanceValue}>
                 <Text style={styles.distance}>
-                  {WEEKLY_KM} / {GOAL_KM}
+                  {weeklyKm.toFixed(1)} / {goalKm}
                 </Text>
                 <Text style={styles.distanceUnit}>km</Text>
               </View>
               <Text style={styles.leftText}>{leftKm.toFixed(1)}km 남았어요</Text>
             </View>
             <View style={styles.track}>
-              <View style={[styles.trackFill, { width: `${Math.min(WEEKLY_KM / GOAL_KM, 1) * 100}%` }]} />
+              <View
+                style={[
+                  styles.trackFill,
+                  { width: `${Math.min(weeklyKm / Math.max(goalKm, 1), 1) * 100}%` },
+                ]}
+              />
             </View>
           </View>
 
@@ -93,47 +234,100 @@ export default function HomeScreen() {
                 <View
                   style={[
                     styles.dayDot,
-                    RUN_DAYS.includes(day) && styles.dayDotDone,
-                    day === TODAY && styles.dayDotToday,
+                    runDays.includes(day) && styles.dayDotDone,
+                    day === todayLabel && styles.dayDotToday,
                   ]}
                 />
-                <Text style={[styles.dayLabel, day === TODAY && styles.dayLabelToday]}>{day}</Text>
+                <Text style={[styles.dayLabel, day === todayLabel && styles.dayLabelToday]}>
+                  {day}
+                </Text>
               </View>
             ))}
           </View>
-        </View>
+        </Pressable>
 
         {/* 챌린지: 이번 주 거리를 나의 주간 최고기록과 비교 */}
-        <View style={styles.challenge}>
+        <Pressable
+          style={styles.challenge}
+          onPress={() => router.push('/challenge')}
+          accessibilityRole="button">
           <Text style={styles.challengeLabel}>챌린지</Text>
           <View style={styles.challengeTrack}>
-            <View style={[styles.trackFill, { width: `${Math.min(WEEKLY_KM / BEST_WEEK_KM, 1) * 100}%` }]} />
+            <View
+              style={[
+                styles.trackFill,
+                { width: `${Math.min(weeklyKm / bestDenominator, 1) * 100}%` },
+              ]}
+            />
           </View>
-          <Text style={styles.challengeText}>나의 주간 최고기록 {BEST_WEEK_KM.toFixed(1)}km</Text>
-        </View>
+          <Text style={styles.challengeText}>나의 주간 최고기록 {bestWeekKm.toFixed(1)}km</Text>
+        </Pressable>
 
+        {/* 실제 GPS 지도 카드 */}
         <View style={styles.mapCard}>
-          <YeouidoMap />
           {locationOff ? (
-            // 위치 권한이 없으면 지도를 흐리게 덮고 안내를 보여 줘요 (Figma: 홈 화면 - 위치 권한 꺼짐)
             <View style={styles.permissionCover}>
               <View style={styles.permissionIcon}>
                 <LocationOffIcon color={Palette.muted} size={26} />
               </View>
               <Text style={styles.permissionTitle}>위치 권한이 꺼져 있어요</Text>
-              <Text style={styles.permissionText}>{'권한을 켜면 내 위치와 주변 코스를\n지도에서 볼 수 있어요'}</Text>
-              <Pressable style={styles.permissionButton} onPress={turnOnLocation} accessibilityRole="button">
+              <Text style={styles.permissionText}>
+                {'권한을 켜면 내 위치와 주변 코스를\n지도에서 볼 수 있어요'}
+              </Text>
+              <Pressable
+                style={styles.permissionButton}
+                onPress={turnOnLocation}
+                accessibilityRole="button">
                 <Text style={styles.permissionButtonText}>설정에서 켜기</Text>
               </Pressable>
             </View>
           ) : (
             <>
+              <MapView
+                ref={mapRef}
+                style={StyleSheet.absoluteFill}
+                provider={PROVIDER_DEFAULT}
+                showsUserLocation
+                showsMyLocationButton={false}
+                region={
+                  coords
+                    ? {
+                        latitude: coords.latitude,
+                        longitude: coords.longitude,
+                        latitudeDelta: 0.008,
+                        longitudeDelta: 0.008,
+                      }
+                    : {
+                        latitude: 37.5665,
+                        longitude: 126.978,
+                        latitudeDelta: 0.02,
+                        longitudeDelta: 0.02,
+                      }
+                }>
+                {coords && (
+                  <Marker coordinate={coords} title="내 위치">
+                    <View style={styles.myDotOuter}>
+                      <View style={styles.myDotInner} />
+                    </View>
+                  </Marker>
+                )}
+              </MapView>
+
               <View style={styles.locationChip}>
                 <Text style={styles.locationChipText}>내 위치</Text>
               </View>
+
+              <Pressable
+                style={styles.recenterButton}
+                onPress={centerToMyLocation}
+                accessibilityRole="button"
+                accessibilityLabel="내 위치로 지도 이동">
+                <CrosshairIcon />
+              </Pressable>
+
               <View style={styles.placeCard}>
-                <Text style={styles.placeName}>여의도한강공원</Text>
-                <Text style={styles.placeAddress}>서울 영등포구 여의도동</Text>
+                <Text style={styles.placeName}>{placeName}</Text>
+                <Text style={styles.placeAddress}>{placeAddress}</Text>
               </View>
             </>
           )}
@@ -143,62 +337,15 @@ export default function HomeScreen() {
   );
 }
 
-function YeouidoMap() {
+function CrosshairIcon() {
   return (
-    <Svg
-      width="100%"
-      height="100%"
-      viewBox="0 0 320 360"
-      preserveAspectRatio="xMidYMid slice"
-      style={StyleSheet.absoluteFill}>
-      <Path d="M0 95 C 100 85, 220 65, 320 55 L320 135 C 220 145, 100 165, 0 178 Z" fill="#BFD7F2" />
-      <Path d="M0 178 C 100 165, 220 145, 320 135 L320 215 C 240 250, 120 285, 0 300 Z" fill="#F3F4F6" />
-      <Path d="M0 178 C 100 165, 220 145, 320 135 L320 168 C 220 178, 100 198, 0 212 Z" fill="#CDE8C7" />
-      <Path d="M0 300 C 120 285, 240 250, 320 215 L320 231 C 240 266, 120 301, 0 316 Z" fill="#BFD7F2" />
-      <Path
-        d="M0 252 C 120 237, 220 212, 320 192"
-        fill="none"
-        stroke="#FFFFFF"
-        strokeOpacity={0.9}
-        strokeWidth={5}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M118 205 L146 292"
-        fill="none"
-        stroke="#FFFFFF"
-        strokeOpacity={0.9}
-        strokeWidth={4}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M232 185 L252 262"
-        fill="none"
-        stroke="#FFFFFF"
-        strokeOpacity={0.9}
-        strokeWidth={4}
-        strokeLinecap="round"
-      />
-      <Path d="M206 152 L196 64" fill="none" stroke="#C3C8D0" strokeWidth={8} strokeLinecap="round" />
-      <Path d="M206 152 L196 64" fill="none" stroke="#F8F9FA" strokeWidth={5} strokeLinecap="round" />
-      <SvgText x={44} y={138} fill="#3E6690" fontSize={12} fontWeight="600" letterSpacing={6}>
-        한강
-      </SvgText>
-      <SvgText x={214} y={98} fill={Palette.muted} fontSize={10} fontWeight="500">
-        마포대교
-      </SvgText>
-      <SvgText
-        x={40}
-        y={201}
-        fill="#3B6B35"
-        fontSize={10}
-        fontWeight="600"
-        transform="rotate(-6 40 201)">
-        여의도한강공원
-      </SvgText>
-      <Circle cx={190} cy={166} r={28} fill="#5DD2FF" fillOpacity={0.18} />
-      <Circle cx={190} cy={166} r={11} fill={Palette.surface} />
-      <Circle cx={190} cy={166} r={7.5} fill="#008FFF" />
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Circle cx={12} cy={12} r={7} stroke={Palette.ink} strokeWidth={2} />
+      <Circle cx={12} cy={12} r={2} fill={Palette.ink} />
+      <Line x1={12} y1={2} x2={12} y2={5} stroke={Palette.ink} strokeWidth={2} strokeLinecap="round" />
+      <Line x1={12} y1={19} x2={12} y2={22} stroke={Palette.ink} strokeWidth={2} strokeLinecap="round" />
+      <Line x1={2} y1={12} x2={5} y2={12} stroke={Palette.ink} strokeWidth={2} strokeLinecap="round" />
+      <Line x1={19} y1={12} x2={22} y2={12} stroke={Palette.ink} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -250,7 +397,7 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingTop: 16,
     paddingHorizontal: 20,
-    paddingBottom: 44,
+    paddingBottom: 20,
   },
   weekCard: {
     gap: 16,
@@ -265,7 +412,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Palette.surface,
   },
-  // 날씨는 카드 오른쪽 위에 붙여요 (아래 줄 배치에 영향 없게)
   weather: {
     position: 'absolute',
     top: 18,
@@ -351,7 +497,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 16,
     backgroundColor: Palette.ink,
@@ -397,6 +543,35 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Palette.ink,
   },
+  recenterButton: {
+    position: 'absolute',
+    top: 13,
+    right: 13,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  myDotOuter: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0, 143, 255, 0.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  myDotInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#008FFF',
+  },
   placeCard: {
     position: 'absolute',
     left: 11,
@@ -425,7 +600,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(236, 238, 241, 0.9)',
+    backgroundColor: 'rgba(236, 238, 241, 0.92)',
   },
   permissionIcon: {
     width: 56,
