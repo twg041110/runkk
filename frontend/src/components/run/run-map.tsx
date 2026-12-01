@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     height: 230,
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: '#EEF0F3',
+    backgroundColor: '#ECEEF1',
   },
   startRow: {
     flexDirection: 'row',
@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
   },
   findingText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.surface,
   },
   empty: {

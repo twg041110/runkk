@@ -139,7 +139,6 @@ export default function RunGoalScreen() {
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: fadeHeight + 8 }]}>
           <View style={styles.titleBox}>
             <Text style={styles.title}>목표 정하기</Text>
-            <Text style={styles.subtitle}>거리와 시간 중 하나만 골라도, 둘 다 골라도 돼요</Text>
           </View>
 
           {/* 거리 카드 */}
@@ -397,13 +396,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Palette.muted,
   },
   card: {
     overflow: 'hidden', // 카드가 늘어나는 동안 안의 내용이 카드 밖으로 삐져나오지 않게
@@ -446,7 +440,7 @@ const styles = StyleSheet.create({
   },
   cardValue: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   cardValueOff: {
@@ -479,18 +473,18 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     paddingHorizontal: 14,
     borderRadius: 999,
-    backgroundColor: '#E9EBF0',
+    backgroundColor: '#ECEEF1',
   },
   chipOn: {
     backgroundColor: Palette.accent,
   },
   chipLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.muted,
   },
   chipLabelOn: {
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   chipSub: {
@@ -516,7 +510,7 @@ const styles = StyleSheet.create({
   },
   paceValue: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.accent,
   },
   paceUnit: {
@@ -526,7 +520,7 @@ const styles = StyleSheet.create({
   },
   paceAuto: {
     fontSize: 11,
-    color: '#9AA0AA',
+    color: Palette.hint,
   },
   collapse: {
     overflow: 'hidden',
@@ -565,7 +559,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.accent,
   },
   startButtonOff: {
-    backgroundColor: '#E4E6EB',
+    backgroundColor: '#E6E8EE',
   },
   startTexts: {
     flex: 1,
@@ -573,7 +567,7 @@ const styles = StyleSheet.create({
   },
   startTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   startSummary: {

@@ -126,6 +126,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#DDE1E6',
+    backgroundColor: Palette.border,
   },
 });

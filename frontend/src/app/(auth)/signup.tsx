@@ -186,7 +186,6 @@ export default function SignupScreen() {
             <CheckIcon color={Palette.background} size={44} />
           </View>
           <Text style={styles.doneTitle}>가입을 환영해요!</Text>
-          <Text style={styles.subtitle}>{nick}님, 첫 러닝을 시작해 볼까요?</Text>
         </View>
         {/* signIn: 로그인된 상태로 바꾸면 홈(탭 화면)이 열려요 */}
         <Pressable style={[styles.button, styles.buttonAccent]} onPress={signIn} accessibilityRole="button">
@@ -196,12 +195,7 @@ export default function SignupScreen() {
     );
   }
 
-  const titles = [
-    ['이메일로 가입하기', '로그인할 때 쓸 이메일을 입력해 주세요.'],
-    ['비밀번호를 정해 주세요', '영문과 숫자를 섞어 8자 이상으로 만들어 주세요.'],
-    ['어떻게 불러드릴까요?', '러닝 기록과 커뮤니티에서 쓰는 이름이에요.'],
-    ['일주일에 얼마나 달릴까요?', '이번 주 목표로 쓰여요. 나중에 언제든 바꿀 수 있어요.'],
-  ][step - 1];
+  const title = ['이메일로 가입하기', '비밀번호를 정해 주세요', '어떻게 불러드릴까요?', '일주일에 얼마나 달릴까요?'][step - 1];
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
@@ -222,8 +216,7 @@ export default function SignupScreen() {
 
       <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
         <View style={styles.titleBox}>
-          <Text style={styles.title}>{titles[0]}</Text>
-          <Text style={styles.subtitle}>{titles[1]}</Text>
+          <Text style={styles.title}>{title}</Text>
         </View>
 
         {step === 1 && (
@@ -547,14 +540,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.8,
+    fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 15,
-    letterSpacing: -0.4,
-    color: Palette.muted,
   },
   field: {
     gap: 8,
@@ -660,7 +647,7 @@ const styles = StyleSheet.create({
   },
   goalValue: {
     fontSize: 60,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   goalUnit: {
@@ -682,7 +669,7 @@ const styles = StyleSheet.create({
   },
   roundLabel: {
     fontSize: 24,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.ink,
   },
   chips: {
@@ -804,7 +791,7 @@ const styles = StyleSheet.create({
   },
   doneTitle: {
     fontSize: 28,
-    fontWeight: '800',
+    fontWeight: '900',
     color: Palette.ink,
   },
 });

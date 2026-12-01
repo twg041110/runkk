@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     top: ITEM_HEIGHT * SIDE_ROWS,
     height: ITEM_HEIGHT,
     borderRadius: 12,
-    backgroundColor: '#E9EBF0',
+    backgroundColor: '#ECEEF1',
   },
   column: {
     flex: 1,

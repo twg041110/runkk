@@ -226,12 +226,12 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   mode: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.muted,
   },
   content: {
@@ -276,15 +276,15 @@ const styles = StyleSheet.create({
   },
   asideMain: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   asideAlert: {
     color: Palette.alert,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '800',
+    fontSize: 28,
+    fontWeight: '900',
     color: Palette.ink,
   },
   date: {
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '900',
     color: Palette.ink,
   },
   modalMessage: {
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalCancel: {
-    backgroundColor: '#E4E6EB',
+    backgroundColor: '#E6E8EE',
   },
   modalCancelLabel: {
     fontSize: 15,

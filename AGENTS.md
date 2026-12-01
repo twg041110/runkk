@@ -174,7 +174,7 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
 | 프레임워크 | **Expo SDK 58**, React Native 0.88.1, React 19.3, TypeScript(strict) |
 | 라우팅 | expo-router, 화면 파일은 `src/app/` (파일 이름 = 주소) |
 | 기타 | React Compiler 켜짐, typedRoutes 켜짐, 경로 별칭 `@/` = `src/` |
-| 색상 | `src/constants/theme.ts`의 `Palette` (accent는 형광 노랑 `#F0FF00`) |
+| 색상 | `src/constants/theme.ts`의 `Palette` (Figma 색 그대로, accent는 형광 노랑 `#EEFF4A`) |
 | 공용 부품 | `src/components/common/` (ConfirmDialog, Toast, ScreenHeader, icons 등) |
 
 ### 6-1. 반드시 지킬 규칙

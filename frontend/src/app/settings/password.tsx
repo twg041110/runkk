@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
     color: Palette.hint,
   },
   ruleTextOk: {
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.ink,
   },
   bottom: {

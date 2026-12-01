@@ -60,7 +60,6 @@ export default function LoginScreen() {
       <View style={styles.content}>
         <View style={styles.logoBox}>
           <Text style={styles.logo}>런크크</Text>
-          <Text style={styles.subtitle}>오늘도 좋은 페이스로 달려볼까요?</Text>
         </View>
 
         <View style={styles.form}>
@@ -143,7 +142,6 @@ export default function LoginScreen() {
         <View style={styles.sheetBody}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>계정 없이 시작할까요?</Text>
-            <Text style={styles.sheetSubtitle}>지금 바로 달릴 수 있어요. 대신 이 점이 달라요.</Text>
           </View>
           <View style={styles.notice}>
             <View style={styles.dot} />
@@ -192,10 +190,6 @@ const styles = StyleSheet.create({
     fontSize: 46,
     fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: Palette.muted,
   },
   form: {
     gap: 16,
@@ -272,12 +266,8 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '900',
     color: Palette.ink,
-  },
-  sheetSubtitle: {
-    fontSize: 14,
-    color: Palette.muted,
   },
   notice: {
     flexDirection: 'row',

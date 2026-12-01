@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   postButton: {
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   },
   postLabel: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   content: {
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
   boardLabel: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.accent,
   },
   box: {
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   sheetList: {
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   },
   sheetIconText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   sheetName: {

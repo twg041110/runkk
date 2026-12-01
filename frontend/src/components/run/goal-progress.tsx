@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     overflow: 'hidden',
-    backgroundColor: '#E4E7EC',
+    backgroundColor: '#E6E8EE',
   },
   fill: {
     height: '100%',

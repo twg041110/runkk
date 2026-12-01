@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   clearAll: {
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   },
   recentText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.ink,
   },
   card: {
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     textAlign: 'center',
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.muted,
   },
   rankTop: {
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   },
   boardChipText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.accent,
   },
 });

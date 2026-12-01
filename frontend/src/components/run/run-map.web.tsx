@@ -51,10 +51,10 @@ export function RunMap({ points, live, course }: Props) {
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
         {/* 바탕의 옅은 격자 (지도 대신) */}
         {[1, 2, 3].map((i) => (
-          <Line key={`h${i}`} x1={0} y1={(H / 4) * i} x2={W} y2={(H / 4) * i} stroke="#E4E7EC" strokeWidth={1} />
+          <Line key={`h${i}`} x1={0} y1={(H / 4) * i} x2={W} y2={(H / 4) * i} stroke="#E6E8EE" strokeWidth={1} />
         ))}
         {[1, 2, 3, 4, 5].map((i) => (
-          <Line key={`v${i}`} x1={(W / 6) * i} y1={0} x2={(W / 6) * i} y2={H} stroke="#E4E7EC" strokeWidth={1} />
+          <Line key={`v${i}`} x1={(W / 6) * i} y1={0} x2={(W / 6) * i} y2={H} stroke="#E6E8EE" strokeWidth={1} />
         ))}
 
         {gray.length > 1 && (
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     height: 230,
     borderRadius: 20,
     overflow: 'hidden',
-    backgroundColor: '#EEF0F3',
+    backgroundColor: '#ECEEF1',
   },
   empty: {
     ...StyleSheet.absoluteFill,

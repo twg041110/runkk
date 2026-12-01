@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   },
   authorName: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   authorMeta: {
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '900',
     color: Palette.ink,
   },
   body: {
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Palette.ink,
-    backgroundColor: '#E4E7EC',
+    backgroundColor: '#E6E8EE',
   },
   runChipDark: {
     color: Palette.accent,
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   },
   commentTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   comment: {
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   },
   commentAuthor: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   commentAgo: {

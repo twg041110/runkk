@@ -65,7 +65,6 @@ export default function RunStartScreen() {
           <RevealItem index={0} active={reveal}>
             <View style={styles.titleBox}>
               <Text style={styles.title}>어떻게 달릴까요?</Text>
-              <Text style={styles.subtitle}>오늘의 러닝 방식을 골라주세요</Text>
             </View>
           </RevealItem>
 
@@ -191,13 +190,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Palette.muted,
   },
   weekCard: {
     gap: 14,
@@ -207,7 +201,7 @@ const styles = StyleSheet.create({
   },
   weekLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: '#C9CBD1',
   },
   weekRow: {
@@ -217,12 +211,12 @@ const styles = StyleSheet.create({
   },
   weekValue: {
     fontSize: 30,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.surface,
   },
   weekUnit: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   weekLeft: {
     marginBottom: 4,
@@ -232,7 +226,7 @@ const styles = StyleSheet.create({
   progressTrack: {
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#3A3D44',
+    backgroundColor: '#2E3137',
     overflow: 'hidden',
   },
   progressFill: {
@@ -252,7 +246,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: '#3A3D44',
+    backgroundColor: '#2E3137',
   },
   dayDotDone: {
     backgroundColor: Palette.accent,
@@ -262,7 +256,7 @@ const styles = StyleSheet.create({
   },
   dayLabel: {
     fontSize: 11,
-    color: '#9AA0AA',
+    color: Palette.hint,
   },
   dayLabelToday: {
     fontWeight: '700',
@@ -274,7 +268,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#3A3D44',
+    borderTopColor: '#2E3137',
   },
   recommendTag: {
     paddingHorizontal: 8,
@@ -314,7 +308,7 @@ const styles = StyleSheet.create({
   },
   optionTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '900',
     color: Palette.ink,
   },
   optionDescription: {
@@ -327,6 +321,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E9EBF0',
+    backgroundColor: '#ECEEF1',
   },
 });

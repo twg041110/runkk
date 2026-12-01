@@ -103,14 +103,14 @@ const styles = StyleSheet.create({
   big: {
     fontSize: 72,
     lineHeight: 80,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -2,
     color: Palette.ink,
   },
   bigUnit: {
     marginBottom: 14,
     fontSize: 20,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.muted,
   },
   divider: {

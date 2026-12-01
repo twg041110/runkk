@@ -336,12 +336,12 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   mode: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.muted,
   },
   body: {
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
   },
   offIconText: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.surface,
   },
   offText: {

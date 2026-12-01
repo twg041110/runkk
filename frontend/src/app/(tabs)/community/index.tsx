@@ -30,7 +30,6 @@ export default function CommunityScreen() {
             <Text style={styles.title} accessibilityRole="header">
               커뮤니티
             </Text>
-            <Text style={styles.subtitle}>함께 달리는 러너들의 이야기</Text>
           </View>
           <SearchButton />
         </View>
@@ -121,14 +120,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    fontSize: 28,
+    fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Palette.muted,
   },
   challenge: {
     flexDirection: 'row',
@@ -145,11 +139,11 @@ const styles = StyleSheet.create({
   },
   challengeLabel: {
     fontSize: 12,
-    color: '#B9BEC6',
+    color: '#C9CBD1',
   },
   challengeTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.background,
   },
   dDay: {
@@ -158,7 +152,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: 'hidden',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
     backgroundColor: Palette.accent,
   },
@@ -179,7 +173,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   line: {
@@ -198,14 +192,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     overflow: 'hidden',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.accent,
     backgroundColor: Palette.ink,
   },
   hotTitle: {
     flex: 1,
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.ink,
   },
   hotMeta: {
@@ -227,7 +221,7 @@ const styles = StyleSheet.create({
   },
   boardIconText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   boardText: {
@@ -236,7 +230,7 @@ const styles = StyleSheet.create({
   },
   boardName: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   boardLatest: {

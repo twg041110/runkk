@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cancel: {
-    backgroundColor: '#E4E6EB',
+    backgroundColor: '#E6E8EE',
   },
   confirm: {
     backgroundColor: Palette.ink,

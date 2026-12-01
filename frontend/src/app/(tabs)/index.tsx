@@ -181,7 +181,7 @@ function YeouidoMap() {
       />
       <Path d="M206 152 L196 64" fill="none" stroke="#C3C8D0" strokeWidth={8} strokeLinecap="round" />
       <Path d="M206 152 L196 64" fill="none" stroke="#F8F9FA" strokeWidth={5} strokeLinecap="round" />
-      <SvgText x={44} y={138} fill="#3E6690" fontSize={12} fontWeight="600" letterSpacing={6}>
+      <SvgText x={44} y={138} fill="#3E6690" fontSize={12} fontWeight="700" letterSpacing={6}>
         한강
       </SvgText>
       <SvgText x={214} y={98} fill={Palette.muted} fontSize={10} fontWeight="500">
@@ -192,7 +192,7 @@ function YeouidoMap() {
         y={201}
         fill="#3B6B35"
         fontSize={10}
-        fontWeight="600"
+        fontWeight="700"
         transform="rotate(-6 40 201)">
         여의도한강공원
       </SvgText>

@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.ink,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '900',
     color: Palette.ink,
   },

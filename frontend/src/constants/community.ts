@@ -10,9 +10,9 @@
 
 // 게시판 4개. key는 서버의 boardType과 같아요 (FREE, TIP, GEAR, INJURY)
 export const BOARDS = [
-  { key: 'FREE', name: '자유', short: '자', color: '#F0FF00', latest: '오늘 한강 바람 진짜 시원하네요' },
-  { key: 'TIP', name: '러닝 팁', short: '팁', color: '#C3DAF5', latest: '초보 페이스 조절 이렇게 해보세요' },
-  { key: 'GEAR', name: '장비', short: '장', color: '#F6D7B6', latest: '쿠션화 vs 카본화 뭐가 좋을까요?' },
+  { key: 'FREE', name: '자유', short: '자', color: '#EEFF4A', latest: '오늘 한강 바람 진짜 시원하네요' },
+  { key: 'TIP', name: '러닝 팁', short: '팁', color: '#BFD7F2', latest: '초보 페이스 조절 이렇게 해보세요' },
+  { key: 'GEAR', name: '장비', short: '장', color: '#F6D9B8', latest: '쿠션화 vs 카본화 뭐가 좋을까요?' },
   { key: 'INJURY', name: '부상', short: '부', color: '#F4C6C6', latest: '무릎 통증, 러닝 쉬어야 할까요?' },
 ] as const;
 
@@ -106,8 +106,8 @@ export const POPULAR_SEARCHES: { word: string; change: number | 'new' }[] = [
 ];
 
 /** 이름 첫 글자 동그라미 색. Figma 예시 사람은 Figma 색 그대로, 나머지는 이름으로 골라요 (사람마다 늘 같은 색) */
-const AVATAR_COLORS = ['#F0FF00', '#C3DAF5', '#F6D7B6', '#CDEBC9', '#F4C6C6', '#E2D6F5'];
-const FIGMA_AVATARS: Record<string, string> = { 지훈: '#F0FF00', 수아: '#C3DAF5', 민재: '#F6D7B6', 하린: '#CDEBC9' };
+const AVATAR_COLORS = ['#EEFF4A', '#BFD7F2', '#F6D9B8', '#CDEBC9', '#F4C6C6', '#E2D6F5'];
+const FIGMA_AVATARS: Record<string, string> = { 지훈: '#EEFF4A', 수아: '#BFD7F2', 민재: '#F6D9B8', 하린: '#CDEBC9' };
 export function avatarColor(name: string) {
   if (FIGMA_AVATARS[name]) return FIGMA_AVATARS[name];
   let sum = 0;

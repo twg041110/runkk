@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   chips: {
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   rowPreview: {
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   fabWrap: {

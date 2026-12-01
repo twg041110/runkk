@@ -133,7 +133,6 @@ function QuietHoursPicker({
   return (
     <View style={pickerStyles.wrap}>
       <Text style={pickerStyles.title}>방해 금지 시간</Text>
-      <Text style={pickerStyles.subtitle}>이 시간에는 알림이 소리 없이 와요</Text>
 
       {/* 시작 / 종료 칸. 누른 쪽이 검정 테두리로 바뀌고, 아래 칸에서 그 시각을 골라요 */}
       <View style={pickerStyles.tabs}>
@@ -204,10 +203,6 @@ const pickerStyles = StyleSheet.create({
     fontWeight: '700',
     color: Palette.ink,
   },
-  subtitle: {
-    fontSize: 13,
-    color: Palette.muted,
-  },
   tabs: {
     flexDirection: 'row',
     gap: 10,
@@ -221,7 +216,7 @@ const pickerStyles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: 'transparent',
-    backgroundColor: '#E9EBF0',
+    backgroundColor: '#ECEEF1',
   },
   tabActive: {
     borderColor: Palette.ink,

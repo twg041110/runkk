@@ -63,9 +63,6 @@ export default function CourseTimeScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}>
         <View style={styles.titleBox}>
           <Text style={styles.title}>목표 시간 정하기</Text>
-          <Text style={styles.subtitle}>
-            {course.name} · {(course.distanceM / 1000).toFixed(1)}km
-          </Text>
         </View>
 
         <View style={styles.card}>
@@ -146,13 +143,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Palette.muted,
   },
   card: {
     gap: 8,
@@ -187,7 +179,7 @@ const styles = StyleSheet.create({
   },
   paceValue: {
     fontSize: 30,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   paceUnit: {
@@ -222,7 +214,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.accent,
   },
   startButtonOff: {
-    backgroundColor: '#E4E7EC',
+    backgroundColor: '#E6E8EE',
   },
   startTexts: {
     flex: 1,
@@ -230,7 +222,7 @@ const styles = StyleSheet.create({
   },
   startTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   startSummary: {

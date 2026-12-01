@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   },
   optionTitle: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.ink,
   },
   optionDescription: {
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   },
   previewName: {
     fontSize: 12,
-    color: '#B8BDC6',
+    color: '#C9CBD1',
   },
   previewValue: {
     fontSize: 28,
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   previewUnit: {
     fontSize: 13,
     fontWeight: '500',
-    color: '#B8BDC6',
+    color: '#C9CBD1',
   },
   footnote: {
     fontSize: 13,

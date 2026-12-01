@@ -35,7 +35,7 @@ export default function ChallengeScreen() {
           <Text style={styles.heroLabel}>
             참여 러너 {c.runners}명 · 평균 {c.averageKm} km 달성
           </Text>
-          <Bar ratio={c.averageKm / c.goalKm} color={Palette.accent} track="#3A3D44" />
+          <Bar ratio={c.averageKm / c.goalKm} color={Palette.accent} track="#2E3137" />
         </View>
 
         <View style={styles.card}>
@@ -44,7 +44,7 @@ export default function ChallengeScreen() {
             {c.myKm}
             <Text style={styles.myGoal}> / {c.goalKm} km</Text>
           </Text>
-          <Bar ratio={c.myKm / c.goalKm} color={Palette.ink} track="#E4E7EC" />
+          <Bar ratio={c.myKm / c.goalKm} color={Palette.ink} track="#E6E8EE" />
           <Text style={styles.caption}>{left > 0 ? `목표까지 ${left.toFixed(1)} km 남았어요` : '목표를 달성했어요!'}</Text>
         </View>
 
@@ -102,11 +102,11 @@ const styles = StyleSheet.create({
   },
   heroLabel: {
     fontSize: 12,
-    color: '#B9BEC6',
+    color: '#C9CBD1',
   },
   heroTitle: {
     fontSize: 21,
-    fontWeight: '800',
+    fontWeight: '900',
     color: Palette.background,
   },
   dDay: {
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: 'hidden',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
     backgroundColor: Palette.accent,
   },
@@ -138,12 +138,12 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   myKm: {
     fontSize: 32,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   myGoal: {
@@ -173,9 +173,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     textAlign: 'center',
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
-    backgroundColor: '#E4E7EC',
+    backgroundColor: '#E6E8EE',
   },
   rankFirst: {
     backgroundColor: Palette.accent,
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   },
   buttonLabel: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.accent,
   },
   buttonLabelJoined: {

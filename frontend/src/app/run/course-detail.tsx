@@ -162,8 +162,7 @@ const styles = StyleSheet.create({
   name: {
     flexShrink: 1,
     fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    fontWeight: '900',
     color: Palette.ink,
   },
   badge: {
@@ -205,7 +204,7 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   statUnit: {
@@ -240,7 +239,7 @@ const styles = StyleSheet.create({
   },
   optionTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '900',
     color: Palette.ink,
   },
   optionDesc: {

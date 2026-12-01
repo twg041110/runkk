@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     backgroundColor: Palette.surface,
     borderTopWidth: 1,
-    borderTopColor: '#E2E5EA',
+    borderTopColor: Palette.border,
   },
   cell: {
     flex: 1,
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   runButton: {
     width: 80,

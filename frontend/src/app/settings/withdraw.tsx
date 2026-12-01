@@ -47,7 +47,6 @@ export default function WithdrawScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.intro}>
           <Text style={styles.title}>정말 탈퇴하시겠어요?</Text>
-          <Text style={styles.subtitle}>탈퇴하기 전에 아래 내용을 꼭 확인해 주세요</Text>
         </View>
 
         <View style={styles.noticeCard}>
@@ -140,13 +139,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Palette.muted,
   },
   noticeCard: {
     gap: 10,

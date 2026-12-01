@@ -48,7 +48,6 @@ export default function CourseListScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.titleBox}>
           <Text style={styles.title}>코스 정하기</Text>
-          <Text style={styles.subtitle}>추천 코스 {COURSES.length}개</Text>
         </View>
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -125,13 +124,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: -0.6,
+    fontWeight: '900',
     color: Palette.ink,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: Palette.muted,
   },
   chips: {
     gap: 8,
@@ -151,11 +145,11 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
     color: Palette.muted,
   },
   chipTextOn: {
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   card: {
@@ -180,7 +174,7 @@ const styles = StyleSheet.create({
   name: {
     flexShrink: 1,
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: Palette.ink,
   },
   badge: {
