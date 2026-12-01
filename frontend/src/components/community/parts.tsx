@@ -11,7 +11,7 @@
 import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, makeMutable, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -34,15 +34,34 @@ export function TopBar({ title, right, onBack }: { title: string; right?: ReactN
   );
 }
 
+/**
+ * 검색창이 열린 정도 (0: 돋보기 → 1: 검색창). 검색 화면(app/search/index.tsx)이 움직이고, 누른 돋보기가 이 값을 봐요.
+ * 검색 화면과 돋보기가 서로 다른 화면이라 화면 밖(모듈)에 하나만 만들어 두고 같이 써요.
+ */
+export const searchMotion = makeMutable(0);
+/** 검색창이 아주 조금(3%)만 열려도 검색창 속 돋보기로 바꿔 보여요. 그때는 두 돋보기가 같은 자리라 바뀌는 게 티 나지 않아요 */
+export const SEARCH_SWAP = 0.03;
+
 export function SearchButton() {
   const ref = useRef<ComponentRef<typeof View>>(null);
+  const [pressed, setPressed] = useState(false); // 이 돋보기를 눌러서 검색이 열렸는지
   // 누를 때 버튼 위치 · 크기를 재서 검색 화면에 넘겨요
   const open = () =>
-    ref.current?.measureInWindow((x, y, w, h) => router.push({ pathname: '/search', params: { x, y, w, h } }));
+    ref.current?.measureInWindow((x, y, w, h) => {
+      setPressed(true);
+      router.push({ pathname: '/search', params: { x, y, w, h } });
+    });
+  // 누른 돋보기는 검색창이 늘어나기 시작하면 숨어요 (검색창 속 돋보기가 대신 움직여서, 두 개로 보이지 않게).
+  // 검색창이 줄어들어 돌아오면 다시 보여요
+  const iconStyle = useAnimatedStyle(() => ({
+    opacity: pressed ? 1 - interpolate(searchMotion.get(), [0, SEARCH_SWAP], [0, 1], 'clamp') : 1,
+  }));
   return (
     <View ref={ref} collapsable={false}>
       <Pressable style={styles.iconButton} onPress={open} hitSlop={8} accessibilityRole="button" accessibilityLabel="검색">
-        <SearchIcon color={Palette.ink} size={22} />
+        <Animated.View style={iconStyle}>
+          <SearchIcon color={Palette.ink} size={22} />
+        </Animated.View>
       </Pressable>
     </View>
   );

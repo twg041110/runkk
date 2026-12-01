@@ -21,15 +21,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ChevronLeftIcon, CloseIcon, SearchIcon } from '@/components/common/icons';
-import { PostList } from '@/components/community/parts';
+import { PostList, SEARCH_SWAP, searchMotion } from '@/components/community/parts';
 import { BOARDS, POPULAR_SEARCHES, POSTS, RECENT_SEARCHES, sortPosts } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 
 const EXPAND_MS = 320; // ① 검색창이 길어지며 바탕이 깔리는 시간
 const REVEAL_MS = 250; // ② 내용이 나타나는 시간
-// 닫을 때는 열 때와 똑같은 전환을 거꾸로: ② 내용이 같은 빠르기로 사라지고 → ① 검색창이 같은 빠르기로 줄어들며 바탕이 걷혀요
-const HIDE_MS = REVEAL_MS;
-const CLOSE_MS = EXPAND_MS;
+// 닫을 때는 같은 전환을 거꾸로, 꽤 빠르게: ② 내용이 사라지고 → ① 검색창이 줄어들며 바탕이 걷혀요
+const HIDE_MS = 90;
+const CLOSE_MS = 180;
 const EASE_OUT = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 시작해서 부드럽게 멈춤
 const BOX_LEFT = 60; // 검색창 왼쪽 끝 (뒤로가기 버튼 12 + 40 + 간격 8)
 const BOX_RIGHT = 20;
@@ -43,7 +43,7 @@ export default function SearchScreen() {
   const params = useLocalSearchParams<{ x?: string; y?: string; w?: string; h?: string }>();
   const from = params.x ? { x: Number(params.x), y: Number(params.y), w: Number(params.w), h: Number(params.h) } : null;
   const to = { x: BOX_LEFT, y: insets.top + 8, w: width - BOX_LEFT - BOX_RIGHT, h: BOX_HEIGHT };
-  const progress = useSharedValue(from ? 0 : 1); // ① 0: 돋보기 → 1: 검색창 (+ 밝은 바탕)
+  const progress = searchMotion; // ① 0: 돋보기 → 1: 검색창 (+ 밝은 바탕). 누른 돋보기도 이 값을 봐요 (parts.tsx)
   const reveal = useSharedValue(from ? 0 : 1); // ② 0 → 1: 검색 화면 내용
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -56,9 +56,11 @@ export default function SearchScreen() {
   const animate = from !== null;
   useEffect(() => {
     if (!animate) {
+      progress.set(1);
       inputRef.current?.focus(); // 모션 없이 열린 경우
       return;
     }
+    progress.set(0);
     progress.set(
       withTiming(1, { duration: EXPAND_MS, easing: EASE_OUT }, (finished) => {
         if (finished) scheduleOnRN(showContent);
@@ -95,28 +97,30 @@ export default function SearchScreen() {
   // 검색창: 돋보기 자리에서 옆 · 아래로 늘어나며 제자리로. 테두리와 바탕은 점점 진해져요
   const boxStyle = useAnimatedStyle(() => {
     const p = progress.get();
+    // 돋보기 바꿔치기(p가 0 ~ SEARCH_SWAP) 동안은 검색창이 돋보기와 똑같은 자리 · 크기에 머물러요 (어긋난 두 돋보기가 보이지 않게).
+    // 그다음부터(q) 옆으로 길어져요
+    const q = interpolate(p, [SEARCH_SWAP, 1], [0, 1], 'clamp');
     return {
-      left: interpolate(p, [0, 1], [start.x, to.x]),
-      top: interpolate(p, [0, 1], [start.y, to.y]),
-      width: interpolate(p, [0, 1], [start.w, to.w]),
-      height: interpolate(p, [0, 1], [start.h, to.h]),
+      left: interpolate(q, [0, 1], [start.x, to.x]),
+      top: interpolate(q, [0, 1], [start.y, to.y]),
+      width: interpolate(q, [0, 1], [start.w, to.w]),
+      height: interpolate(q, [0, 1], [start.h, to.h]),
       // 처음엔 돋보기가 버튼 속 돋보기와 정확히 같은 자리 (테두리 두께 1.5만큼 빼요)
-      paddingLeft: interpolate(p, [0, 1], [(start.w - 22) / 2 - BORDER, 16]),
-      // 돋보기 자리에 다다를 때(닫힐 때 끝, 열릴 때 처음)는 검색창이 투명해져서 뒤의 진짜 돋보기 하나만 보여요 (두 개 겹쳐 보이지 않게)
-      opacity: interpolate(p, [0, 0.15], [0, 1], 'clamp'),
-      borderColor: interpolateColor(p, [0, 1], ['rgba(28, 30, 34, 0)', Palette.ink]),
-      backgroundColor: interpolateColor(p, [0, 1], ['rgba(248, 249, 250, 0)', Palette.surface]),
+      paddingLeft: interpolate(q, [0, 1], [(start.w - 22) / 2 - BORDER, 16]),
+      // 진짜 돋보기와 바꿔 보여요: 같은 자리라 바뀌는 게 티 나지 않아요 (parts.tsx의 SearchButton이 반대로 숨어요)
+      opacity: interpolate(p, [0, SEARCH_SWAP], [0, 1], 'clamp'),
+      borderColor: interpolateColor(q, [0, 1], ['rgba(28, 30, 34, 0)', Palette.ink]),
+      backgroundColor: interpolateColor(q, [0, 1], ['rgba(248, 249, 250, 0)', Palette.surface]),
     };
   });
   // ① 뒤 화면을 덮는 밝은 바탕: 검색창이 길어지는 동안 천천히 깔려요
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
   // ② 나머지 내용(뒤로가기, 입력 글자, 검색어 목록 등): 바탕이 다 깔린 뒤 천천히 나타나요
-  const contentStyle = useAnimatedStyle(() => {
-    const t = reveal.get();
-    return { opacity: t, transform: [{ translateY: (1 - t) * 12 }] };
-  });
+  // (제자리에서 진해지기만 해요. 아래에서 올라오면 아이콘들이 어긋나 보여서요)
+  const contentStyle = useAnimatedStyle(() => ({ opacity: reveal.get() }));
   const inputStyle = useAnimatedStyle(() => ({ opacity: reveal.get() }));
-  const inkIconStyle = useAnimatedStyle(() => ({ opacity: 1 - progress.get() })); // 돋보기 진한색 → 회색
+  // 돋보기 진한색 → 회색 (바꿔치기 동안은 진짜 돋보기와 같은 진한색)
+  const inkIconStyle = useAnimatedStyle(() => ({ opacity: 1 - interpolate(progress.get(), [SEARCH_SWAP, 1], [0, 1], 'clamp') }));
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState(''); // 검색 버튼을 누른 검색어 (비어 있으면 첫 화면)
   const [recent, setRecent] = useState(RECENT_SEARCHES);
