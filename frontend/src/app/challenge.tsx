@@ -1,79 +1,157 @@
-/**
- * 이번 주 챌린지 (Figma: 챌린지 상세)
- *
- * - 챌린지 카드: 제목, D-day, 참여 러너 수 · 평균 달성 거리, 평균 진행 막대
- * - 내 진행: 6.2 / 10 km, 목표까지 남은 거리
- * - 참여 러너 TOP 3
- * - 아래 "챌린지 참여하기" 버튼 (누르면 "참여 중"으로 바뀌어요)
- *
- * TODO(API): 챌린지는 서버에 아직 없어요. 지금은 constants/community.ts의 예시예요.
- */
-import { useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
-import { TopBar } from '@/components/community/parts';
-import { CHALLENGE } from '@/constants/community';
 import { Palette } from '@/constants/theme';
+import { getRunRecords, STORAGE_KEYS } from '@/utils/runStorage';
+
+const CHALLENGE_GOAL_KM = 10;
+
+function getCurrentWeekRange() {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(now.getDate() + diffToMon);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+  return { monday, sunday };
+}
 
 export default function ChallengeScreen() {
   const insets = useSafeAreaInsets();
+  const [weeklyKm, setWeeklyKm] = useState(0);
+  const [bestWeekKm, setBestWeekKm] = useState(0);
   const [joined, setJoined] = useState(false);
-  const c = CHALLENGE;
-  const left = Math.max(c.goalKm - c.myKm, 0);
+
+  const loadChallengeData = useCallback(async () => {
+    try {
+      const records = await getRunRecords();
+      const savedBest = await AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM);
+
+      const { monday, sunday } = getCurrentWeekRange();
+      let thisWeekTotal = 0;
+
+      for (const rec of records) {
+        const d = new Date(rec.date);
+        if (d >= monday && d <= sunday) {
+          thisWeekTotal += Number(rec.distanceKm) || 0;
+        }
+      }
+
+      setWeeklyKm(thisWeekTotal);
+      const prevBest = savedBest ? Number(savedBest) : 0;
+      setBestWeekKm(Math.max(prevBest, thisWeekTotal));
+    } catch (e) {
+      console.warn('챌린지 데이터 로드 실패:', e);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadChallengeData();
+    }, [loadChallengeData])
+  );
+
+  const leftKm = Math.max(CHALLENGE_GOAL_KM - weeklyKm, 0);
+  const progressPct = Math.min(weeklyKm / CHALLENGE_GOAL_KM, 1) * 100;
 
   return (
     <View style={styles.screen}>
-      <TopBar title="챌린지" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+        <Pressable
+          style={styles.backButton}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="뒤로 가기">
+          <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M15 18L9 12L15 6"
+              stroke={Palette.ink}
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        </Pressable>
+        <Text style={styles.headerTitle}>챌린지</Text>
+        <View style={styles.backButton} />
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* 이번 주 챌린지 배너 */}
+        <View style={styles.heroCard}>
           <View style={styles.heroTop}>
-            <Text style={styles.heroLabel}>이번 주 챌린지</Text>
-            <Text style={styles.dDay}>D-{c.dDay}</Text>
+            <Text style={styles.heroSub}>이번 주 챌린지</Text>
+            <View style={styles.dDayBadge}>
+              <Text style={styles.dDayText}>D-3</Text>
+            </View>
           </View>
-          <Text style={styles.heroTitle}>{c.title}</Text>
-          <Text style={styles.heroLabel}>
-            참여 러너 {c.runners}명 · 평균 {c.averageKm} km 달성
+          <Text style={styles.heroTitle}>한강 러닝 10km 함께 달리기</Text>
+          <Text style={styles.heroMeta}>
+            나의 주간 최고기록 {bestWeekKm.toFixed(1)} km
           </Text>
-          <Bar ratio={c.averageKm / c.goalKm} color={Palette.accent} track="#2E3137" />
+          <View style={styles.darkTrack}>
+            <View style={[styles.accentFill, { width: `${progressPct}%` }]} />
+          </View>
         </View>
 
+        {/* 내 진행 현황 (실제 러닝 기록 연동, 초기값 0.0) */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>내 진행</Text>
-          <Text style={styles.myKm}>
-            {c.myKm}
-            <Text style={styles.myGoal}> / {c.goalKm} km</Text>
+          <View style={styles.distanceRow}>
+            <Text style={styles.distanceBig}>{weeklyKm.toFixed(1)}</Text>
+            <Text style={styles.distanceGoal}>/ {CHALLENGE_GOAL_KM} km</Text>
+          </View>
+          <View style={styles.lightTrack}>
+            <View style={[styles.inkFill, { width: `${progressPct}%` }]} />
+          </View>
+          <Text style={styles.leftText}>
+            {leftKm > 0
+              ? `목표까지 ${leftKm.toFixed(1)} km 남았어요`
+              : '이번 주 챌린지 목표를 달성했어요!'}
           </Text>
-          <Bar ratio={c.myKm / c.goalKm} color={Palette.ink} track="#E6E8EE" />
-          <Text style={styles.caption}>{left > 0 ? `목표까지 ${left.toFixed(1)} km 남았어요` : '목표를 달성했어요!'}</Text>
         </View>
 
+        {/* 참여 러너 TOP 3 */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>참여 러너 TOP 3</Text>
-          {c.top.map((r, i) => (
-            <View key={r.name} style={[styles.rankRow, i > 0 && styles.line]}>
-              <Text style={[styles.rank, i === 0 && styles.rankFirst]}>{i + 1}</Text>
-              <Text style={styles.rankName}>{r.name}</Text>
-              <Text style={styles.rankKm}>{r.km} km</Text>
+          <View style={styles.rankList}>
+            <View style={styles.rankRow}>
+              <View style={[styles.rankBadge, styles.rankBadgeFirst]}>
+                <Text style={styles.rankNumFirst}>1</Text>
+              </View>
+              <Text style={styles.rankName}>나 (내 기록)</Text>
+              <Text style={styles.rankKm}>{weeklyKm.toFixed(1)} km</Text>
             </View>
-          ))}
+            <View style={styles.divider} />
+            <View style={styles.rankRow}>
+              <View style={styles.rankBadge}>
+                <Text style={styles.rankNum}>2</Text>
+              </View>
+              <Text style={styles.rankName}>주간 최고기록</Text>
+              <Text style={styles.rankKm}>{bestWeekKm.toFixed(1)} km</Text>
+            </View>
+          </View>
         </View>
       </ScrollView>
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]}>
-        <Pressable style={[styles.button, joined && styles.buttonJoined]} onPress={() => setJoined(!joined)} accessibilityRole="button">
-          <Text style={[styles.buttonLabel, joined && styles.buttonLabelJoined]}>{joined ? '참여 중이에요' : '챌린지 참여하기'}</Text>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+        <Pressable
+          style={[styles.ctaButton, joined && styles.ctaButtonJoined]}
+          onPress={() => setJoined((prev) => !prev)}
+          accessibilityRole="button">
+          <Text style={[styles.ctaText, joined && styles.ctaTextJoined]}>
+            {joined ? '챌린지 참여 중' : '챌린지 참여하기'}
+          </Text>
         </Pressable>
       </View>
-    </View>
-  );
-}
-
-/** 진행 막대 (ratio: 0 ~ 1) */
-function Bar({ ratio, color, track }: { ratio: number; color: string; track: string }) {
-  return (
-    <View style={[styles.track, { backgroundColor: track }]}>
-      <View style={[styles.fill, { width: `${Math.min(ratio, 1) * 100}%`, backgroundColor: color }]} />
     </View>
   );
 }
@@ -83,138 +161,185 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Palette.background,
   },
-  content: {
-    gap: 16,
-    paddingTop: 8,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
-  hero: {
-    gap: 12,
-    padding: 18,
-    borderRadius: 24,
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  content: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  heroCard: {
+    padding: 20,
+    borderRadius: 20,
     backgroundColor: Palette.ink,
+    gap: 10,
   },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  heroLabel: {
+  heroSub: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#A1A5AE',
+  },
+  dDayBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: Palette.accent,
+  },
+  dDayText: {
     fontSize: 12,
-    color: '#C9CBD1',
+    fontWeight: '800',
+    color: Palette.ink,
   },
   heroTitle: {
     fontSize: 21,
-    fontWeight: '900',
-    color: Palette.background,
+    fontWeight: '800',
+    color: Palette.surface,
   },
-  dDay: {
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    overflow: 'hidden',
+  heroMeta: {
     fontSize: 13,
-    fontWeight: '700',
-    color: Palette.ink,
+    color: '#C9CBD1',
+  },
+  darkTrack: {
+    height: 8,
+    marginTop: 4,
+    borderRadius: 999,
+    backgroundColor: '#2E3137',
+    overflow: 'hidden',
+  },
+  accentFill: {
+    height: '100%',
+    borderRadius: 999,
     backgroundColor: Palette.accent,
   },
-  track: {
-    height: 8,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 4,
-  },
   card: {
-    gap: 10,
-    padding: 16,
+    padding: 20,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Palette.border,
     backgroundColor: Palette.surface,
+    gap: 12,
   },
   cardTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: Palette.ink,
   },
-  myKm: {
-    fontSize: 32,
-    fontWeight: '700',
+  distanceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  distanceBig: {
+    fontSize: 34,
+    fontWeight: '900',
     color: Palette.ink,
   },
-  myGoal: {
+  distanceGoal: {
     fontSize: 15,
-    fontWeight: '500',
+    fontWeight: '600',
     color: Palette.muted,
   },
-  caption: {
-    fontSize: 12,
+  lightTrack: {
+    height: 8,
+    borderRadius: 999,
+    backgroundColor: '#E5E7EB',
+    overflow: 'hidden',
+  },
+  inkFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: Palette.ink,
+  },
+  leftText: {
+    fontSize: 13,
     color: Palette.muted,
+  },
+  rankList: {
+    gap: 12,
+    marginTop: 4,
   },
   rankRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 10,
   },
-  line: {
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-  },
-  rank: {
+  rankBadge: {
     width: 28,
     height: 28,
-    lineHeight: 28,
     borderRadius: 14,
-    overflow: 'hidden',
-    textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '700',
-    color: Palette.ink,
-    backgroundColor: '#E6E8EE',
+    backgroundColor: '#ECEEF1',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  rankFirst: {
+  rankBadgeFirst: {
     backgroundColor: Palette.accent,
+  },
+  rankNum: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.muted,
+  },
+  rankNumFirst: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Palette.ink,
   },
   rankName: {
     flex: 1,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     color: Palette.ink,
   },
   rankKm: {
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: '600',
     color: Palette.muted,
   },
-  bottom: {
-    paddingTop: 12,
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-    backgroundColor: Palette.surface,
+  divider: {
+    height: 1,
+    backgroundColor: '#F0F1F4',
   },
-  button: {
-    height: 56,
-    borderRadius: 28,
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: Palette.background,
+  },
+  ctaButton: {
+    height: 54,
+    borderRadius: 999,
+    backgroundColor: Palette.ink,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.ink,
   },
-  buttonJoined: {
-    borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: Palette.surface,
+  ctaButtonJoined: {
+    backgroundColor: Palette.accent,
   },
-  buttonLabel: {
+  ctaText: {
     fontSize: 16,
     fontWeight: '700',
-    color: Palette.accent,
+    color: Palette.surface,
   },
-  buttonLabelJoined: {
+  ctaTextJoined: {
     color: Palette.ink,
   },
 });
