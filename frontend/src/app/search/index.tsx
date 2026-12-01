@@ -3,17 +3,20 @@
  *
  * - 검색어를 넣고 키보드의 검색(완료)을 누르면 제목 · 내용에 그 말이 들어간 글을 보여 줘요
  * - 검색어가 비어 있으면: 최근 검색어(하나씩 · 전체 삭제), 인기 검색어 순위, 게시판에서 찾기
+ * - 검색어를 넣으면 검색창 오른쪽 끝에 회색 X가 생겨요. 누르면 검색어가 다 지워지고 첫 화면으로 돌아가요.
  *
- * 열리는 모션: 누른 돋보기 자리(주소의 x · y · w · h)에서 검색창이 옆으로 길어지며 제자리로 가고,
- *   그동안 뒤 화면 위로 바탕이 깔린 뒤 나머지 내용이 나타나요. 뒤로가기(< · 안드로이드 뒤로)는 거꾸로 줄어들어 돋보기로 돌아가요.
+ * 열리는 모션 (두 단계)
+ *   ① 누른 돋보기 자리(주소의 x · y · w · h)에서 검색창이 옆으로 길어지는 동안, 뒤 화면이 천천히 밝은 바탕으로 덮여요.
+ *   ② 다 덮인 뒤에 검색 화면 내용이 천천히 나타나고, 그때 키보드가 올라와요.
+ *   뒤로가기(< · 안드로이드 뒤로)는 거꾸로: 내용이 사라지고 검색창이 줄어들어 돋보기로 돌아가요.
  *   (뒤 화면 위에 투명하게 겹쳐 여는 화면이에요: app/_layout.tsx의 search 설정, app/search/_layout.tsx)
  *
  * TODO(API): 검색 GET /api/posts?keyword=. 최근 검색어 · 인기 검색어는 서버에 아직 없어요 (지금은 예시).
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -22,8 +25,10 @@ import { PostList } from '@/components/community/parts';
 import { BOARDS, POPULAR_SEARCHES, POSTS, RECENT_SEARCHES, sortPosts } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 
-const OPEN_MS = 320;
-const CLOSE_MS = 260;
+const EXPAND_MS = 450; // ① 검색창이 길어지며 바탕이 깔리는 시간 (천천히)
+const REVEAL_MS = 350; // ② 내용이 나타나는 시간
+const HIDE_MS = 120; // 닫을 때 내용이 사라지는 시간
+const CLOSE_MS = 280; // 닫을 때 검색창이 줄어드는 시간
 const EASE_OUT = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 시작해서 부드럽게 멈춤
 const BOX_LEFT = 60; // 검색창 왼쪽 끝 (뒤로가기 버튼 12 + 40 + 간격 8)
 const BOX_RIGHT = 20;
@@ -37,22 +42,43 @@ export default function SearchScreen() {
   const params = useLocalSearchParams<{ x?: string; y?: string; w?: string; h?: string }>();
   const from = params.x ? { x: Number(params.x), y: Number(params.y), w: Number(params.w), h: Number(params.h) } : null;
   const to = { x: BOX_LEFT, y: insets.top + 8, w: width - BOX_LEFT - BOX_RIGHT, h: BOX_HEIGHT };
-  const progress = useSharedValue(from ? 0 : 1); // 0: 돋보기 → 1: 검색창
+  const progress = useSharedValue(from ? 0 : 1); // ① 0: 돋보기 → 1: 검색창 (+ 밝은 바탕)
+  const reveal = useSharedValue(from ? 0 : 1); // ② 0 → 1: 검색 화면 내용
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
+  // ①이 끝나면 ②: 내용이 나타나기 시작하면서 입력칸에 커서를 둬요 (키보드가 올라와요)
+  const showContent = useCallback(() => {
+    inputRef.current?.focus();
+    reveal.set(withTiming(1, { duration: REVEAL_MS, easing: EASE_OUT }));
+  }, [reveal]);
+
+  const animate = from !== null;
   useEffect(() => {
-    progress.set(withTiming(1, { duration: OPEN_MS, easing: EASE_OUT }));
-  }, [progress]);
+    if (!animate) {
+      inputRef.current?.focus(); // 모션 없이 열린 경우
+      return;
+    }
+    progress.set(
+      withTiming(1, { duration: EXPAND_MS, easing: EASE_OUT }, (finished) => {
+        if (finished) scheduleOnRN(showContent);
+      }),
+    );
+  }, [animate, progress, showContent]);
 
-  // 닫기: 키보드를 내리고 거꾸로 줄어든 뒤 이전 화면으로
+  // 닫기: 키보드를 내리고, 내용이 사라진 뒤 검색창이 줄어들어 돋보기로 → 이전 화면으로
   const close = useCallback(() => {
     Keyboard.dismiss();
     if (!from) return router.back();
+    reveal.set(withTiming(0, { duration: HIDE_MS }));
     progress.set(
-      withTiming(0, { duration: CLOSE_MS, easing: EASE_OUT }, (finished) => {
-        if (finished) scheduleOnRN(router.back);
-      }),
+      withDelay(
+        HIDE_MS,
+        withTiming(0, { duration: CLOSE_MS, easing: EASE_OUT }, (finished) => {
+          if (finished) scheduleOnRN(router.back);
+        }),
+      ),
     );
-  }, [from, progress]);
+  }, [from, progress, reveal]);
 
   useFocusEffect(
     useCallback(() => {
@@ -81,13 +107,14 @@ export default function SearchScreen() {
       backgroundColor: interpolateColor(p, [0, 1], ['rgba(248, 249, 250, 0)', Palette.surface]),
     };
   });
-  // 뒤 화면을 덮는 바탕: 앞쪽 절반 동안 깔려요
-  const backdropStyle = useAnimatedStyle(() => ({ opacity: interpolate(progress.get(), [0, 0.5], [0, 1], 'clamp') }));
-  // 나머지 내용(뒤로가기, 검색어 목록 등): 검색창이 거의 다 늘어난 뒤 나타나요
+  // ① 뒤 화면을 덮는 밝은 바탕: 검색창이 길어지는 동안 천천히 깔려요
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  // ② 나머지 내용(뒤로가기, 입력 글자, 검색어 목록 등): 바탕이 다 깔린 뒤 천천히 나타나요
   const contentStyle = useAnimatedStyle(() => {
-    const t = interpolate(progress.get(), [0.5, 1], [0, 1], 'clamp');
+    const t = reveal.get();
     return { opacity: t, transform: [{ translateY: (1 - t) * 12 }] };
   });
+  const inputStyle = useAnimatedStyle(() => ({ opacity: reveal.get() }));
   const inkIconStyle = useAnimatedStyle(() => ({ opacity: 1 - progress.get() })); // 돋보기 진한색 → 회색
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState(''); // 검색 버튼을 누른 검색어 (비어 있으면 첫 화면)
@@ -123,8 +150,9 @@ export default function SearchScreen() {
             <SearchIcon color={Palette.ink} size={22} />
           </Animated.View>
         </View>
-        <Animated.View style={[styles.fill, contentStyle]}>
+        <Animated.View style={[styles.fill, inputStyle]}>
           <TextInput
+            ref={inputRef}
             style={styles.searchInput}
             value={query}
             onChangeText={(t) => {
@@ -135,9 +163,23 @@ export default function SearchScreen() {
             placeholderTextColor={Palette.hint}
             returnKeyType="search"
             onSubmitEditing={() => search(query)}
-            autoFocus
           />
         </Animated.View>
+        {/* 검색어를 지우는 회색 X (글자가 있을 때만) */}
+        {query !== '' && (
+          <Pressable
+            style={styles.clear}
+            onPress={() => {
+              setQuery('');
+              setSearched(''); // 첫 화면(최근 · 인기 검색어)으로
+              inputRef.current?.focus();
+            }}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="검색어 지우기">
+            <CloseIcon color={Palette.background} size={12} />
+          </Pressable>
+        )}
       </Animated.View>
 
       <Animated.View style={[styles.fill, contentStyle]}>
@@ -254,6 +296,14 @@ const styles = StyleSheet.create({
   searchIcon: {
     width: 22,
     height: 22,
+  },
+  clear: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.hint,
   },
   searchInput: {
     flex: 1,
