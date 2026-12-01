@@ -53,6 +53,9 @@ export default function RootLayout() {
               <Stack.Screen name="profile" />
               {/* 설정은 탭 바 없이 전체 화면으로 열린다 */}
               <Stack.Screen name="settings" />
+              {/* 커뮤니티의 글 상세 · 글쓰기 · 검색, 챌린지도 탭 바 없이 전체 화면으로 열린다 */}
+              <Stack.Screen name="posts" />
+              <Stack.Screen name="challenge" />
               {/* 러닝(시작 → 카운트다운 → 러닝 중 → 결과)도 탭 바 없이 전체 화면으로 열린다.
                   홈 버튼에서 원이 커지며 나타나도록, 밀려 들어오는 효과 없이 투명하게 홈 위에 겹쳐 연다 */}
               <Stack.Screen

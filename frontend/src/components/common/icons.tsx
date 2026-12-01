@@ -189,3 +189,99 @@ export function CloseIcon(props: IconProps) {
     </LineIcon>
   );
 }
+
+// ── 커뮤니티 ──
+
+// 돋보기 (검색)
+export function SearchIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Circle cx={10.5} cy={10.5} r={6} />
+      <Path d="M15 15l5 5" />
+    </LineIcon>
+  );
+}
+
+// 더하기 (+)
+export function PlusIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M12 5v14M5 12h14" />
+    </LineIcon>
+  );
+}
+
+// 연필 (글쓰기)
+export function PencilIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5Z" />
+    </LineIcon>
+  );
+}
+
+// 하트 (좋아요). filled면 속을 채워요
+export function HeartIcon({ color, size = 22, filled }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"
+        fill={filled ? color : 'none'}
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+// 점 세 개 (더 보기 메뉴)
+export function MoreIcon({ color, size = 22 }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <G fill={color}>
+        <Circle cx={5} cy={12} r={1.8} />
+        <Circle cx={12} cy={12} r={1.8} />
+        <Circle cx={19} cy={12} r={1.8} />
+      </G>
+    </Svg>
+  );
+}
+
+// 오른쪽 화살표 (보내기)
+export function ArrowRightIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M4 12h15M13 6l6 6-6 6" />
+    </LineIcon>
+  );
+}
+
+// 아래쪽 꺾쇠 (고르기 열기)
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M6 9l6 6 6-6" />
+    </LineIcon>
+  );
+}
+
+// 꺾은선 (러닝 기록 첨부)
+export function TrendIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M4 17l5-5 4 3 7-8" />
+    </LineIcon>
+  );
+}
+
+// 사진 (사진 추가)
+export function ImageIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11Z" />
+      <Circle cx={9} cy={9.5} r={1.5} />
+      <Path d="M20 15l-4.5-4.5L6 20" />
+    </LineIcon>
+  );
+}
