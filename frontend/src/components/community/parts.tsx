@@ -5,14 +5,17 @@
  * - Chips: 최신순 · 인기순 같은 고르기 버튼 줄
  * - PostList: 글 목록 카드 (누르면 글 상세)
  * - Avatar: 이름 첫 글자 동그라미
- * - WriteFab: 오른쪽 아래 + 버튼. 누르면 "내가 쓴 글 · 글쓰기" 메뉴가 펼쳐져요 (Figma: 글쓰기 메뉴 오버레이)
+ * - WriteFab: 오른쪽 아래 + 버튼. 누르면 +가 반 바퀴쯤 돌아 X가 되고,
+ *   "글쓰기 · 내가 쓴 글"이 버튼 자리에서 위로 올라오며 펼쳐져요 (Figma: 글쓰기 메뉴 오버레이)
  */
 import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
-import { ChevronLeftIcon, CloseIcon, CommunityIcon, HeartIcon, PencilIcon, PlusIcon, SearchIcon } from '@/components/common/icons';
+import { ChevronLeftIcon, CommunityIcon, HeartIcon, PencilIcon, PlusIcon, SearchIcon } from '@/components/common/icons';
 import { avatarColor, findBoard, type Post } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 
@@ -103,14 +106,34 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
 
 export function WriteFab() {
   const fabRef = useRef<ComponentRef<typeof View>>(null);
-  // 메뉴를 열 때 + 버튼 위치를 재 둬요. 메뉴(화면 전체를 덮는 창) 안의 X 버튼을 같은 자리에 두려고요
+  // 메뉴를 열 때 + 버튼 위치를 재 둬요. 메뉴(화면 전체를 덮는 창) 안에 같은 버튼을 같은 자리에 다시 그리려고요
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
+  const progress = useSharedValue(0); // 0: 닫힘(+) → 1: 열림(X)
 
-  const open = () => fabRef.current?.measureInWindow((x, y) => setSpot({ x, y }));
+  const open = () => {
+    if (spot) return;
+    fabRef.current?.measureInWindow((x, y) => {
+      setSpot({ x, y });
+      progress.set(withTiming(1, { duration: OPEN_MS, easing: EASE_OUT }));
+    });
+  };
+  // 닫을 때도 거꾸로 움직인 뒤에 창을 없애요 (X가 다시 +로 돌아와요)
+  const close = () => {
+    progress.set(
+      withTiming(0, { duration: CLOSE_MS, easing: EASE_OUT }, (finished) => {
+        if (finished) scheduleOnRN(setSpot, null);
+      }),
+    );
+  };
   const go = (path: '/posts/write' | '/community/mine') => {
+    progress.set(0);
     setSpot(null);
     router.push(path);
   };
+
+  const dimStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  // +가 135도(반 바퀴쯤) 돌면 X 모양이 돼요
+  const iconStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.get() * 135}deg` }] }));
 
   return (
     <>
@@ -120,22 +143,26 @@ export function WriteFab() {
         </Pressable>
       </View>
 
-      <Modal visible={spot !== null} transparent animationType="fade" onRequestClose={() => setSpot(null)}>
-        <Pressable style={styles.dim} onPress={() => setSpot(null)} accessibilityLabel="닫기">
-          {spot && (
-            <View style={[styles.menu, { left: spot.x + FAB - MENU_WIDTH, top: spot.y - 2 * (SMALL + 12) }]}>
-              <MenuItem label="내가 쓴 글" onPress={() => go('/community/mine')}>
-                <CommunityIcon color={Palette.ink} />
-              </MenuItem>
-              <MenuItem label="글쓰기" accent onPress={() => go('/posts/write')}>
-                <PencilIcon color={Palette.ink} />
-              </MenuItem>
-              <Pressable style={styles.fab} onPress={() => setSpot(null)} accessibilityRole="button" accessibilityLabel="메뉴 닫기">
-                <CloseIcon color={Palette.ink} size={24} />
-              </Pressable>
-            </View>
-          )}
-        </Pressable>
+      <Modal visible={spot !== null} transparent animationType="none" onRequestClose={close}>
+        <Animated.View style={[styles.dim, dimStyle]}>
+          <Pressable style={styles.fill} onPress={close} accessibilityLabel="닫기" />
+        </Animated.View>
+        {spot && (
+          <View style={[styles.menu, { left: spot.x + FAB - MENU_WIDTH, top: spot.y - 2 * STEP }]} pointerEvents="box-none">
+            {/* 위에서부터: 내가 쓴 글(버튼에서 두 칸 위), 글쓰기(한 칸 위) */}
+            <MenuItem label="내가 쓴 글" steps={2} progress={progress} onPress={() => go('/community/mine')}>
+              <CommunityIcon color={Palette.ink} />
+            </MenuItem>
+            <MenuItem label="글쓰기" steps={1} accent progress={progress} onPress={() => go('/posts/write')}>
+              <PencilIcon color={Palette.ink} />
+            </MenuItem>
+            <Pressable style={styles.fab} onPress={close} accessibilityRole="button" accessibilityLabel="메뉴 닫기">
+              <Animated.View style={iconStyle}>
+                <PlusIcon color={Palette.ink} size={26} />
+              </Animated.View>
+            </Pressable>
+          </View>
+        )}
       </Modal>
     </>
   );
@@ -144,13 +171,43 @@ export function WriteFab() {
 const FAB = 56; // + 버튼 크기
 const SMALL = 48; // 메뉴 동그라미 크기
 const MENU_WIDTH = 220;
+const STEP = SMALL + 12; // 메뉴 한 칸의 높이 (동그라미 + 간격)
+const OPEN_MS = 260;
+const CLOSE_MS = 200;
+const EASE_OUT = Easing.bezier(0.33, 1, 0.68, 1); // 빠르게 시작해서 부드럽게 멈춤
 
-function MenuItem({ label, accent, onPress, children }: { label: string; accent?: boolean; onPress: () => void; children: ReactNode }) {
+/**
+ * 메뉴 한 줄 (글자 + 동그라미). + 버튼 자리에서 위로 올라오며 나타나요.
+ * steps: + 버튼에서 몇 칸 위인지. 먼 것(2칸)은 조금 늦게 출발해서 차례로 펼쳐지는 느낌을 줘요
+ */
+function MenuItem({
+  label,
+  steps,
+  accent,
+  progress,
+  onPress,
+  children,
+}: {
+  label: string;
+  steps: number;
+  accent?: boolean;
+  progress: SharedValue<number>;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  const from = steps * STEP + (FAB - SMALL) / 2; // 처음엔 + 버튼과 같은 높이에 겹쳐 있어요
+  const start = steps === 1 ? 0 : 0.2;
+  const style = useAnimatedStyle(() => {
+    const t = interpolate(progress.get(), [start, start + 0.8], [0, 1], 'clamp');
+    return { opacity: t, transform: [{ translateY: (1 - t) * from }, { scale: 0.6 + 0.4 * t }] };
+  });
   return (
-    <Pressable style={styles.menuItem} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
-      <Text style={styles.menuLabel}>{label}</Text>
-      <View style={[styles.menuCircle, accent && styles.menuCircleAccent]}>{children}</View>
-    </Pressable>
+    <Animated.View style={style}>
+      <Pressable style={styles.menuItem} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+        <Text style={styles.menuLabel}>{label}</Text>
+        <View style={[styles.menuCircle, accent && styles.menuCircleAccent]}>{children}</View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -259,8 +316,11 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.accent,
   },
   dim: {
-    flex: 1,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
+  },
+  fill: {
+    flex: 1,
   },
   menu: {
     position: 'absolute',
