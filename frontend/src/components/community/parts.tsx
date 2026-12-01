@@ -1,7 +1,7 @@
 /**
  * 커뮤니티 화면들이 같이 쓰는 부품
  * - TopBar: 뒤로가기 + 가운데 제목 + 오른쪽 버튼 (게시판 목록 · 글 상세 · 챌린지 등)
- * - SearchButton: TopBar 오른쪽에 두는 돋보기 (검색 화면으로)
+ * - SearchButton: 돋보기 (검색 화면으로). 누르면 검색창이 이 자리에서 옆으로 늘어나며 나타나요 (app/search.tsx)
  * - Chips: 최신순 · 인기순 같은 고르기 버튼 줄
  * - PostList: 글 목록 카드 (누르면 글 상세)
  * - Avatar: 이름 첫 글자 동그라미
@@ -35,10 +35,16 @@ export function TopBar({ title, right, onBack }: { title: string; right?: ReactN
 }
 
 export function SearchButton() {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  // 누를 때 버튼 위치 · 크기를 재서 검색 화면에 넘겨요
+  const open = () =>
+    ref.current?.measureInWindow((x, y, w, h) => router.push({ pathname: '/search', params: { x, y, w, h } }));
   return (
-    <Pressable onPress={() => router.push('/posts/search')} hitSlop={8} accessibilityRole="button" accessibilityLabel="검색">
-      <SearchIcon color={Palette.ink} size={22} />
-    </Pressable>
+    <View ref={ref} collapsable={false}>
+      <Pressable style={styles.iconButton} onPress={open} hitSlop={8} accessibilityRole="button" accessibilityLabel="검색">
+        <SearchIcon color={Palette.ink} size={22} />
+      </Pressable>
+    </View>
   );
 }
 

@@ -1,7 +1,7 @@
 /**
  * 커뮤니티 메인 (Figma: 4. 커뮤니티 - 커뮤니티)
  *
- * - 오른쪽 위 돋보기: 검색 (/posts/search)
+ * - 오른쪽 위 돋보기: 검색 (/search, 다른 커뮤니티 화면과 같은 테두리 없는 아이콘)
  * - 이번 주 챌린지 배너: 챌린지 상세 (/challenge)
  * - HOT 게시글 2개 (제목 줄을 누르면 HOT 게시글 목록)
  * - 게시판 4개: 자유 · 러닝 팁 · 장비 · 부상 (누르면 그 게시판 글 목록)
@@ -13,8 +13,8 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChevronRightIcon, HeartIcon, SearchIcon } from '@/components/common/icons';
-import { WriteFab } from '@/components/community/parts';
+import { ChevronRightIcon, HeartIcon } from '@/components/common/icons';
+import { SearchButton, WriteFab } from '@/components/community/parts';
 import { BOARDS, CHALLENGE, findBoard, POSTS, sortPosts } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 
@@ -32,9 +32,7 @@ export default function CommunityScreen() {
             </Text>
             <Text style={styles.subtitle}>함께 달리는 러너들의 이야기</Text>
           </View>
-          <Pressable style={styles.searchButton} onPress={() => router.push('/posts/search')} accessibilityRole="button" accessibilityLabel="검색">
-            <SearchIcon color={Palette.ink} size={22} />
-          </Pressable>
+          <SearchButton />
         </View>
 
         {/* 이번 주 챌린지 배너 */}
@@ -131,16 +129,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: Palette.muted,
-  },
-  searchButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Palette.surface,
   },
   challenge: {
     flexDirection: 'row',
