@@ -219,6 +219,7 @@ const styles = StyleSheet.create({
   weekCard: {
     gap: 14,
     padding: 20,
+    paddingBottom: 16, // 오늘 추천 줄 아래가 길어 보여서 아래만 조금 줄였어요
     borderRadius: 20,
     backgroundColor: Palette.ink,
   },
