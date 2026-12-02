@@ -207,7 +207,8 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
   - `run/*`: 바로 러닝 흐름 (시작 → 위치 권한 → 카운트다운 → 러닝 중 → 결과, main에 합쳐짐). 러닝 상태는 `hooks/use-run-session.tsx`, 지도는 `components/run/run-map.tsx`(폰) · `run-map.web.tsx`(웹은 격자 그림)
     - 목표 정하고 달리기: `run/goal.tsx`(거리 · 시간 휠), 진행 막대 `components/run/goal-progress.tsx`, 달성 계산 `utils/run-goal.ts`
     - 코스 정하고 달리기: `run/course.tsx`(목록) → `run/course-detail.tsx` → `run/course-time.tsx`(목표 시간). 코스는 아직 앱 안의 예시 3개(`constants/courses.ts`, `TODO(API)` GET /api/courses), 코스 이탈 안내는 `utils/geo.ts`
-    - 아직 안 된 것: 기록 서버 저장(`TODO(API)` POST /api/runs), 이번 주 기록은 예시 값(`FAKE_WEEK`), 코스를 서버에서 받기, 코스 평가 · 후기, 화면 켜짐 유지 · 음성 안내
+    - 기록 저장: 결과 화면의 "완료"를 누르면 서버에 저장합니다(POST /api/runs, 경로 포함). 실패하면 안내가 뜨고 결과 화면에 남아서 다시 누를 수 있습니다. **계정으로 로그인한 사람만** 저장하고, "계정 없이 시작하기"는 아직 저장하지 않습니다(나중에 할 일). 코스 러닝은 아직 `courseId` 없이 저장됩니다
+    - 아직 안 된 것: 계정 없는 사람의 기록 저장, 이번 주 기록은 예시 값(`FAKE_WEEK`), 코스를 서버에서 받기, 코스 평가 · 후기, 화면 켜짐 유지 · 음성 안내
 - 러닝 입구: 홈에서 가운데 "러닝 시작" 버튼을 누르면 러닝 시작 화면이 열립니다(다른 탭에서 누르면 홈으로 감).
 - 임시 입구: 내 정보 화면의 "설정 열기 (임시)" 버튼. 정식 내 정보 화면이 생기면 지울 예정입니다.
 
