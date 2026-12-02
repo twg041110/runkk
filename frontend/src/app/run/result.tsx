@@ -12,12 +12,15 @@
  * - 코스 러닝이면 (Figma: 코스 정하기 - 러닝 결과 성공/실패/중간 종료) 지도에 코스를 그리고,
  *   "여의도 한바퀴 완주!" 또는 "코스 미완주"와 몇 % 완주했는지 보여 줘요. (utils/run-goal.ts의 getCourseResult)
  *
- * TODO(API): 완료를 누를 때 POST /api/runs 로 기록을 저장해요. (지금은 저장하지 않아요)
+ * - 완료를 누르면 기록(경로 포함)을 서버에 저장해요 (POST /api/runs). 저장에 실패하면 안내를 띄우고 이 화면에 남아서
+ *   다시 누를 수 있어요. 페이스 · 칼로리 · 달성률은 서버가 계산해요.
+ * TODO: 계정 없이 시작한 사람(토큰 없음)은 아직 저장하지 않아요.
+ * TODO(API): 코스 러닝은 courseId 없이 저장해요. 코스를 서버(GET /api/courses)에서 받게 되면 courseId도 보내요.
  * TODO(API): 이번 주 기록은 FAKE_WEEK(예시 값) 대신 GET /api/runs/weekly 로 받아요.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { BackHandler, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckIcon, ShareIcon, TrophyIcon } from '@/components/common/icons';
@@ -26,8 +29,9 @@ import { useRunClose } from '@/components/run/run-close';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
 import { Palette } from '@/constants/theme';
-import { FAKE_WEEK, useRunSession } from '@/hooks/use-run-session';
+import { FAKE_WEEK, useRunSession, type RunGoal } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
+import { api, errorMessage, hasToken } from '@/lib/api';
 import { formatDistance, formatDuration, formatGoalLabel } from '@/utils/run-format';
 import { getCourseResult, getGoalResult } from '@/utils/run-goal';
 
@@ -40,6 +44,22 @@ function formatRunDate(date: Date) {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   const mm = String(date.getMinutes()).padStart(2, '0');
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]}) ${ampm} ${h12}:${mm}`;
+}
+
+/** 서버가 받는 시각 모양: 폰 시간 그대로 "2026-10-02T07:12:05" (서버도 한국 시간이에요) */
+function toServerTime(date: Date) {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+}
+
+/** 목표를 서버 모양으로: 거리 목표는 km, 시간 목표는 분. 둘 다 있으면 DISTANCE_TIME(값은 km) */
+function toServerGoal(goal: RunGoal | null) {
+  const km = goal?.distanceM ? goal.distanceM / 1000 : null;
+  const minutes = goal?.timeSec ? goal.timeSec / 60 : null;
+  if (km && minutes) return { goalType: 'DISTANCE_TIME', goalValue: km };
+  if (km) return { goalType: 'DISTANCE', goalValue: km };
+  if (minutes) return { goalType: 'TIME', goalValue: minutes };
+  return { goalType: 'NONE', goalValue: null };
 }
 
 export default function RunResultScreen() {
@@ -68,7 +88,27 @@ export default function RunResultScreen() {
   }, []);
 
   const { fadeOut } = useRunClose();
-  const done = () => {
+  const [saving, setSaving] = useState(false); // 서버에 저장하는 중
+  const done = async () => {
+    if (saving) return;
+    // 계정으로 로그인했으면 서버에 저장하고 나서 홈으로 가요 (실패하면 이 화면에 남아요)
+    if (hasToken() && startedAt) {
+      setSaving(true);
+      try {
+        await api('POST', '/api/runs', {
+          runType: course ? 'COURSE' : goal ? 'GOAL' : 'FREE',
+          ...toServerGoal(goal),
+          distanceKm: Number((distanceM / 1000).toFixed(2)),
+          durationSec: Math.max(1, Math.round(elapsedSec)), // 서버는 1초 이상만 받아요
+          startedAt: toServerTime(startedAt),
+          routePoints: points.map((p) => ({ lat: p.lat, lng: p.lng, recordedAt: toServerTime(new Date(p.at)) })),
+        });
+      } catch (e) {
+        setNotice(`기록을 저장하지 못했어요. ${errorMessage(e)}`);
+        setSaving(false);
+        return;
+      }
+    }
     // 먼저 비우면 흐려지는 동안 숫자가 0으로 바뀌어 보여서, 다 흐려진 뒤에 비우고 홈으로 가요
     fadeOut(() => {
       reset();
@@ -143,9 +183,20 @@ export default function RunResultScreen() {
           <ShareIcon color={Palette.ink} size={18} />
           <Text style={styles.outlineLabel}>공유하기</Text>
         </Pressable>
-        <Pressable style={[styles.button, styles.solid]} onPress={done} accessibilityRole="button">
-          <CheckIcon color={Palette.surface} size={18} />
-          <Text style={styles.solidLabel}>완료</Text>
+        <Pressable
+          style={[styles.button, styles.solid]}
+          onPress={done}
+          accessibilityRole="button"
+          accessibilityLabel="완료"
+          accessibilityState={{ busy: saving }}>
+          {saving ? (
+            <ActivityIndicator color={Palette.surface} />
+          ) : (
+            <>
+              <CheckIcon color={Palette.surface} size={18} />
+              <Text style={styles.solidLabel}>완료</Text>
+            </>
+          )}
         </Pressable>
       </View>
 

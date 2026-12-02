@@ -15,6 +15,11 @@ export function setToken(value: string | null) {
   token = value;
 }
 
+/** 계정으로 로그인했는지 ("계정 없이 시작하기"로 들어왔으면 토큰이 없어서 false) */
+export function hasToken() {
+  return token !== null;
+}
+
 // 로그인이 풀렸을 때(토큰 만료 등으로 서버가 401) 할 일. _layout.tsx가 "로그아웃"을 넣어 둬요
 let onUnauthorized: (() => void) | null = null;
 

@@ -17,7 +17,7 @@
  * 6. 코스 러닝: 코스 화면에서 setCourse로 코스를 넣고, 목표 거리 = 코스 길이로 setGoal 해요.
  *    (목표 시간을 정했으면 목표 시간도 같이) 바로 러닝 · 목표 러닝은 코스가 없어요(null).
  *
- * TODO(API): 끝나면 POST /api/runs 로 기록(routePoints 포함)을 서버에 저장해요. (로그인 연결 후)
+ * 서버 저장(POST /api/runs)은 결과 화면(run/result.tsx)의 완료 버튼이 해요.
  * TODO: 화면 꺼짐 방지 · 음성 안내 설정은 아직 반영하지 않았어요.
  */
 import * as Location from 'expo-location';
