@@ -1,6 +1,6 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/common/animated-icon';
@@ -8,14 +8,41 @@ import { API_URL } from '@/constants/api';
 import { AuthContext } from '@/hooks/use-auth';
 import { LocalDataProvider } from '@/hooks/use-local-data';
 import { SettingsProvider } from '@/hooks/use-settings';
-import { setToken } from '@/lib/api';
+import { setToken, setUnauthorizedHandler } from '@/lib/api';
+import { clearStoredToken, loadStoredToken } from '@/lib/token-store';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  // 로그인 · 회원가입에 성공하거나 "계정 없이 시작하기"를 누르면 true (앱을 다시 켜면 false부터)
+  // 로그인 · 회원가입에 성공하거나 "계정 없이 시작하기"를 누르면 true
   const [signedIn, setSignedIn] = useState(false);
+  // 앱을 켤 때 저장된 토큰(로그인 유지)을 꺼내는 동안은 true. 그동안 시작 화면(스플래시)을 그대로 보여 줘요
+  const [restoring, setRestoring] = useState(true);
+
+  // 로그아웃: 지금 쓰는 토큰과 폰에 저장한 토큰을 둘 다 지우고 로그인 화면으로
+  const signOut = useCallback(() => {
+    setToken(null);
+    clearStoredToken();
+    setSignedIn(false);
+  }, []);
+
+  // 로그인 유지: 저장된 토큰이 있으면 바로 로그인된 채로 시작해요 (만료됐으면 서버가 401을 줄 때 로그아웃돼요)
+  useEffect(() => {
+    loadStoredToken().then((saved) => {
+      if (saved) {
+        setToken(saved);
+        setSignedIn(true);
+      }
+      setRestoring(false);
+    });
+  }, []);
+
+  // 쓰는 도중 로그인이 풀리면(서버가 401) 로그아웃
+  useEffect(() => {
+    setUnauthorizedHandler(signOut);
+    return () => setUnauthorizedHandler(null);
+  }, [signOut]);
 
   // 앱을 켤 때 서버 연결을 한 번 확인한다 (결과는 expo start 터미널에 표시)
   useEffect(() => {
@@ -31,16 +58,10 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
+      {/* 저장된 토큰을 다 꺼낸 뒤에 시작 화면을 걷어요 (로그인 화면이 잠깐 보였다가 홈으로 바뀌지 않게) */}
+      {!restoring && <AnimatedSplashOverlay />}
       {/* signOut: 로그인 토큰도 같이 지워요 (토큰은 로그인 · 회원가입 화면이 setToken으로 넣어요) */}
-      <AuthContext
-        value={{
-          signIn: () => setSignedIn(true),
-          signOut: () => {
-            setToken(null);
-            setSignedIn(false);
-          },
-        }}>
+      <AuthContext value={{ signIn: () => setSignedIn(true), signOut }}>
         {/* 설정 값(거리 단위, 알림 등)을 모든 화면이 같이 쓰도록 감싼다 */}
         <SettingsProvider>
           {/* 친구 · 크루 · 코스 추천에서 입력한 값을 탭끼리 함께 쓰도록 감싼다 (hooks/use-local-data.tsx) */}
