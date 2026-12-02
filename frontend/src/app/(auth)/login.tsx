@@ -9,6 +9,7 @@ import { CheckIcon, EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { api, errorMessage, setToken, type TokenResponse } from '@/lib/api';
+import { clearStoredToken, saveStoredToken } from '@/lib/token-store';
 import { EMAIL_PATTERN } from '@/utils/auth-rules';
 
 export default function LoginScreen() {
@@ -22,8 +23,7 @@ export default function LoginScreen() {
   const [passwordError, setPasswordError] = useState('');
   const [busy, setBusy] = useState(false); // 서버에 보내는 중
   const [guestSheet, setGuestSheet] = useState(false); // "계정 없이 시작할까요?" 안내 시트
-  // 로그인 유지 체크 (처음엔 꺼져 있어요)
-  // TODO(로그인 유지): 체크하고 로그인하면 토큰을 폰에 저장해서, 앱을 다시 켜도 로그인된 채로 홈이 열리게 해요 (expo-secure-store)
+  // 로그인 유지 체크 (처음엔 꺼져 있어요). 체크하고 로그인하면 앱을 다시 켜도 로그인된 채로 홈이 열려요
   const [keepSignedIn, setKeepSignedIn] = useState(false);
 
   const handleLogin = async () => {
@@ -47,6 +47,9 @@ export default function LoginScreen() {
     try {
       const res = await api<TokenResponse>('POST', '/api/auth/login', { email: trimmed, password });
       setToken(res.accessToken); // 이후 요청에 이 토큰이 붙어요
+      // 로그인 유지: 체크했으면 토큰을 폰에 저장, 안 했으면 예전에 저장한 것까지 지워요
+      if (keepSignedIn) await saveStoredToken(res.accessToken);
+      else await clearStoredToken();
       signIn();
     } catch (e) {
       // 서버 안내(예: "이메일 또는 비밀번호가 맞지 않아요.")를 비밀번호 칸 밑에 보여 줘요
