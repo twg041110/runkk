@@ -205,7 +205,7 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
   - `(tabs)`: 홈, 커뮤니티, 코스, 친구, 크루 (탭 바는 `components/common/app-tabs.tsx`)
   - `profile`: 내 정보 (탭이 아니라 홈 오른쪽 위 버튼으로 들어감)
   - `settings/*`: 설정 화면들. 서버와 연결돼 있습니다
-    - 설정 값(알림 · 방해 금지 · 거리 단위 · 음성 안내 · 자동 일시정지 · 화면 켜짐)은 `hooks/use-settings.tsx`가 로그인할 때 서버(GET /api/members/me/settings)에서 받고, 바꾸면 PATCH로 저장합니다(실패하면 원래 값 + 안내). 계정 없이 들어오면 폰 안에서만 바뀝니다. 방해 금지는 처음엔 꺼짐(null)입니다
+    - 설정 값(알림 · 방해 금지 · 거리 단위 · 음성 안내 · 자동 일시정지 · 화면 켜짐)은 `hooks/use-settings.tsx`가 로그인할 때 서버(GET /api/members/me/settings)에서 받고, 바꾸면 PATCH로 저장합니다(실패하면 원래 값 + 안내). 계정 없이 들어오면 폰 안에서만 바뀝니다. 방해 금지는 켜기/끄기 스위치 줄 + 시간 줄(켜져 있을 때만 활성)이고, 처음엔 꺼짐(서버 시각 null)입니다
     - 계정 관리(내 이메일 · 차단한 친구 수), 비밀번호 변경(PATCH /me/password, "비밀번호가 기억나지 않나요?" → 비밀번호 찾기), 회원 탈퇴(DELETE /me, 안내 문구는 서버가 실제로 하는 일에 맞춤), 차단한 친구(GET · DELETE /api/blocks)
     - 계정 없이 들어오면 계정 관리에는 "로그인하지 않았어요"와 "로그인하기"만 보입니다
     - 설정 화면의 안내(Toast)는 `settings/_layout.tsx`가 한 곳에서 띄웁니다(`settings.notice`)

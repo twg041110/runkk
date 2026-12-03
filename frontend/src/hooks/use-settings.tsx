@@ -36,8 +36,9 @@ export type Time = { hour: number; minute: number };
 type Settings = {
   pushEnabled: boolean; // 푸시 알림 받기 (전체 스위치)
   notify: Record<NotifyKey, boolean>;
-  quietStart: Time | null; // 방해 금지 시작 (null이면 방해 금지 꺼짐)
-  quietEnd: Time | null; // 방해 금지 종료
+  quietEnabled: boolean; // 방해 금지 켜짐/꺼짐 (처음 가입하면 꺼짐)
+  quietStart: Time; // 방해 금지 시작 (꺼져 있어도 다시 켤 때 쓰려고 기억해 둬요)
+  quietEnd: Time; // 방해 금지 종료
   distanceUnit: 'km' | 'mi';
   voiceGuide: boolean; // 음성 안내
   autoPause: boolean; // 자동 일시정지
@@ -60,6 +61,7 @@ const INITIAL: Settings = {
     bestRecord: true,
     weeklyGoal: true,
   },
+  quietEnabled: false, // 서버도 처음엔 꺼짐이에요
   quietStart: { hour: 22, minute: 0 },
   quietEnd: { hour: 7, minute: 0 },
   distanceUnit: 'km',
@@ -96,16 +98,17 @@ const serverNotifyKey = (key: NotifyKey) => `notify${key[0].toUpperCase()}${key.
 const NOTIFY_KEYS = Object.keys(INITIAL.notify) as NotifyKey[];
 
 // "22:00:00" ↔ { hour: 22, minute: 0 }
-const toTime = (text: string | null): Time | null =>
-  text ? { hour: Number(text.slice(0, 2)), minute: Number(text.slice(3, 5)) } : null;
+const toTime = (text: string): Time => ({ hour: Number(text.slice(0, 2)), minute: Number(text.slice(3, 5)) });
 const toServerTime = (t: Time) => `${formatTime(t)}:00`;
 
 function fromServer(s: ServerSettings): Partial<Settings> {
+  // 서버는 방해 금지가 꺼져 있으면 시각이 비어 있어요(null). 그때는 앱의 시각(처음엔 22:00 ~ 07:00)을 그대로 둬요
+  const quiet = s.quietStart && s.quietEnd ? { quietStart: toTime(s.quietStart), quietEnd: toTime(s.quietEnd) } : {};
   return {
     pushEnabled: s.pushEnabled,
     notify: Object.fromEntries(NOTIFY_KEYS.map((key) => [key, Boolean(s[serverNotifyKey(key)])])) as Settings['notify'],
-    quietStart: toTime(s.quietStart),
-    quietEnd: toTime(s.quietEnd),
+    quietEnabled: Boolean(s.quietStart && s.quietEnd),
+    ...quiet,
     distanceUnit: s.distanceUnit === 'MILE' ? 'mi' : 'km',
     voiceGuide: s.voiceGuide,
     autoPause: s.autoPause,
@@ -118,13 +121,11 @@ function toServer(changes: Partial<Settings>) {
   const body: Record<string, unknown> = {};
   if (changes.pushEnabled !== undefined) body.pushEnabled = changes.pushEnabled;
   if (changes.notify) for (const key of NOTIFY_KEYS) body[serverNotifyKey(key)] = changes.notify[key];
-  if (changes.quietStart !== undefined || changes.quietEnd !== undefined) {
-    if (changes.quietStart && changes.quietEnd) {
-      body.quietStart = toServerTime(changes.quietStart);
-      body.quietEnd = toServerTime(changes.quietEnd);
-    } else {
-      body.quietTimeOff = true; // 방해 금지 끄기
-    }
+  // 방해 금지: 끄면 quietTimeOff, 켜거나 시각을 바꾸면 시작 · 종료 시각을 같이 보내요
+  if (changes.quietEnabled === false) body.quietTimeOff = true;
+  else if (changes.quietStart && changes.quietEnd) {
+    body.quietStart = toServerTime(changes.quietStart);
+    body.quietEnd = toServerTime(changes.quietEnd);
   }
   if (changes.distanceUnit) body.distanceUnit = changes.distanceUnit === 'mi' ? 'MILE' : 'KM';
   if (changes.voiceGuide !== undefined) body.voiceGuide = changes.voiceGuide;

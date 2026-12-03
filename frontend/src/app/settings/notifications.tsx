@@ -4,8 +4,9 @@
  *
  * - "푸시 알림 받기"를 끄면 아래 알림 스위치가 모두 흐려지고 누를 수 없어요.
  *   (세부 값은 지우지 않고 남겨 둬서, 다시 켜면 예전 값 그대로 돌아와요)
- * - 방해 금지 시간을 누르면 아래에서 시트가 올라와 시작·종료 시각을 골라요.
- *   처음 가입하면 방해 금지는 꺼져 있어요("꺼짐"). 시간을 저장하면 켜지고, 시트의 "방해 금지 끄기"로 다시 꺼요.
+ * - 방해 금지는 두 줄이에요. 첫 줄 스위치로 켜고 끄고, 켜져 있을 때만 둘째 줄(방해 금지 시간)을 눌러서
+ *   아래에서 올라오는 시트로 시작·종료 시각을 골라요. 꺼져 있으면 시간 줄은 흐리게 보이고 안 눌려요.
+ *   처음 가입하면 방해 금지는 꺼져 있어요.
  * - 바꾼 값은 서버에 저장돼요 (hooks/use-settings.tsx).
  */
 import { useState } from 'react';
@@ -79,14 +80,20 @@ export default function NotificationSettingsScreen() {
 
         <SettingSection title="방해 금지">
           <SettingRow
-            title="방해 금지 시간"
-            value={
-              settings.quietStart && settings.quietEnd
-                ? `${formatTime(settings.quietStart)} ~ ${formatTime(settings.quietEnd)}`
-                : '꺼짐'
+            title="방해 금지"
+            description="정한 시간에는 알림을 보내지 않아요"
+            switchValue={settings.quietEnabled}
+            // 켤 때는 기억해 둔 시각(처음엔 22:00 ~ 07:00)도 같이 저장해요
+            onSwitch={(next) =>
+              update({ quietEnabled: next, quietStart: settings.quietStart, quietEnd: settings.quietEnd })
             }
-            onPress={() => setSheetOpen(true)}
             disabled={off}
+          />
+          <SettingRow
+            title="방해 금지 시간"
+            value={`${formatTime(settings.quietStart)} ~ ${formatTime(settings.quietEnd)}`}
+            onPress={() => setSheetOpen(true)}
+            disabled={off || !settings.quietEnabled}
           />
         </SettingSection>
       </ScrollView>
@@ -95,22 +102,12 @@ export default function NotificationSettingsScreen() {
         {/* key: 시트를 열 때마다 새로 만들어서, 저장 안 하고 닫았던 값이 남지 않게 해요 */}
         <QuietHoursPicker
           key={String(sheetOpen)}
-          // 꺼져 있으면 오후 10시 ~ 오전 7시부터 골라요
-          start={settings.quietStart ?? DEFAULT_START}
-          end={settings.quietEnd ?? DEFAULT_END}
+          start={settings.quietStart}
+          end={settings.quietEnd}
           onSave={(start, end) => {
             update({ quietStart: start, quietEnd: end });
             setSheetOpen(false);
           }}
-          // 켜져 있을 때만 "방해 금지 끄기"
-          onTurnOff={
-            settings.quietStart
-              ? () => {
-                  update({ quietStart: null, quietEnd: null });
-                  setSheetOpen(false);
-                }
-              : undefined
-          }
         />
       </BottomSheet>
     </View>
@@ -120,8 +117,6 @@ export default function NotificationSettingsScreen() {
 // ───────────────────────── 방해 금지 시간 고르기 (시트 안 내용) ─────────────────────────
 
 const HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const DEFAULT_START: Time = { hour: 22, minute: 0 }; // 방해 금지를 처음 켤 때 보여 주는 시각
-const DEFAULT_END: Time = { hour: 7, minute: 0 };
 const MINUTES = [0, 10, 20, 30, 40, 50];
 
 // 24시간 ↔ 오전/오후 12시간 바꾸기. 예: 22시 → 오후 10시, 0시 → 오전 12시
@@ -135,12 +130,10 @@ function QuietHoursPicker({
   start,
   end,
   onSave,
-  onTurnOff,
 }: {
   start: Time;
   end: Time;
   onSave: (start: Time, end: Time) => void;
-  onTurnOff?: () => void; // 있으면 저장 버튼 아래에 "방해 금지 끄기"
 }) {
   // 시트 안에서 고르는 중인 값. "저장"을 눌러야 진짜 설정에 들어가요.
   const [draft, setDraft] = useState({ start, end });
@@ -198,11 +191,7 @@ function QuietHoursPicker({
         accessibilityRole="button">
         <Text style={pickerStyles.saveLabel}>저장</Text>
       </Pressable>
-      {onTurnOff && (
-        <Pressable style={pickerStyles.turnOff} onPress={onTurnOff} accessibilityRole="button">
-          <Text style={pickerStyles.turnOffLabel}>방해 금지 끄기</Text>
-        </Pressable>
-      )}
+
     </View>
   );
 }
@@ -271,15 +260,5 @@ const pickerStyles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: Palette.background,
-  },
-  turnOff: {
-    alignItems: 'center',
-    paddingVertical: 6,
-  },
-  turnOffLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: Palette.muted,
-    textDecorationLine: 'underline',
   },
 });
