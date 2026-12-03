@@ -2,25 +2,27 @@
  * 회원가입 (Figma: 로그인 - 회원가입 1 ~ 4, 가입 완료)
  *
  * 한 화면 안에서 단계(step)만 바꿔 가며 보여 줘요. 뒤로가기(< 또는 안드로이드 뒤로)는 이전 단계로 가요.
- *   1 이메일: 이메일 + 약관 동의 (다음을 누르면 이미 가입된 이메일인지 확인)
+ *   1 이메일: 이메일 → 인증 요청(이미 가입된 이메일인지 확인) → 6자리 인증 코드(5분, 5번까지) → 약관 동의
  *   2 비밀번호: 8자 이상 · 영문 포함 · 숫자 포함 + 비밀번호 확인
  *   3 프로필: 닉네임(필수), 키 · 몸무게(선택)
  *   4 주간 목표: 일주일에 달릴 거리 (- / + 버튼, 자주 고르는 목표)
  *   가입 완료: "가입을 환영해요!" → 시작하기 → 홈
  *
- * 서버 연결: 이메일 중복 확인(1단계 다음), 닉네임 중복 확인(입력할 때), 가입(가입 완료 때) + 주간 목표 저장
- * 나중에 할 일: 이메일 인증 코드 (Figma에는 인증 요청 · 6자리 코드 · 5분 타이머가 있어요).
- *   서버에 인증 메일을 보내는 기능과 메일 계정 설정이 필요해서, 지금은 빼고 이메일만 받아요.
+ * 서버 연결: 이메일 중복 확인(인증 요청 때), 인증 코드 확인(6자리를 다 넣으면), 닉네임 중복 확인(입력할 때),
+ *   가입(가입 완료 때) + 주간 목표 저장
+ * 이메일 인증: 아직 메일을 보내지 않아요. 팀이 정한 인증 코드 하나만 서버가 통과시켜요 (hooks/use-email-code.ts).
  */
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CheckIcon, ChevronLeftIcon, EyeIcon } from '@/components/common/icons';
+import { CodeField, EyeButton, Field, PasswordRules } from '@/components/auth/form';
+import { CheckIcon, ChevronLeftIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
+import { useEmailCode } from '@/hooks/use-email-code';
 import { api, errorMessage, setToken, type AvailableResponse, type TokenResponse } from '@/lib/api';
 import { EMAIL_PATTERN, passwordRules } from '@/utils/auth-rules';
 
@@ -45,6 +47,7 @@ export default function SignupScreen() {
   const [emailError, setEmailError] = useState('');
   const [emailTaken, setEmailTaken] = useState(false); // 이미 가입된 이메일 (안내 옆에 "로그인하기")
   const [checkingEmail, setCheckingEmail] = useState(false);
+  const code = useEmailCode(email); // 인증 코드 칸 (타이머 · 남은 횟수 · 서버 확인)
   const [agreed, setAgreed] = useState<Record<TermKey, boolean>>({ service: false, privacy: false, location: false, age14: false });
   const allAgreed = TERMS.every((t) => agreed[t.key]);
 
@@ -109,8 +112,8 @@ export default function SignupScreen() {
     }, [goBack]),
   );
 
-  // 1단계 다음: 이메일 모양을 보고, 이미 가입된 이메일인지 서버에 물어본 뒤 2단계로
-  const checkEmail = async () => {
+  // 인증 요청 · 재전송: 이메일 모양을 보고, 이미 가입된 이메일인지 서버에 물어본 뒤 인증 코드 칸을 열어요
+  const requestCode = async () => {
     if (checkingEmail) return;
     const trimmed = email.trim();
     if (!trimmed) return setEmailError('이메일을 입력해 주세요.');
@@ -130,7 +133,7 @@ export default function SignupScreen() {
     } finally {
       setCheckingEmail(false);
     }
-    setStep(2);
+    code.start();
   };
 
   const toggleAll = () => {
@@ -139,12 +142,11 @@ export default function SignupScreen() {
   };
 
   // 단계마다 "다음"을 누를 수 있는 조건
-  const canNext = [email.trim() !== '' && allAgreed, passwordOk && passwordCheck === password, nickAvailable, goalKm > 0][step - 1];
+  const canNext = [code.verified && allAgreed, passwordOk && passwordCheck === password, nickAvailable, goalKm > 0][step - 1];
 
   const next = () => {
     if (!canNext) return;
-    if (step === 1) checkEmail();
-    else if (step === 4) signup();
+    if (step === 4) signup();
     else setStep(step + 1);
   };
 
@@ -229,7 +231,9 @@ export default function SignupScreen() {
                   setEmail(text);
                   setEmailError('');
                   setEmailTaken(false);
+                  code.reset(); // 이메일을 바꾸면 인증을 처음부터 다시 받아요
                 }}
+                editable={!code.verified}
                 placeholder="runkk@email.com"
                 placeholderTextColor={Palette.hint}
                 keyboardType="email-address"
@@ -237,7 +241,21 @@ export default function SignupScreen() {
                 autoComplete="email"
                 textContentType="emailAddress"
               />
+              {!code.verified && (
+                <Pressable
+                  style={styles.smallButton}
+                  onPress={requestCode}
+                  accessibilityRole="button"
+                  accessibilityLabel={code.sent ? '재전송' : '인증 요청'}>
+                  {checkingEmail ? (
+                    <ActivityIndicator color={Palette.background} size="small" />
+                  ) : (
+                    <Text style={styles.smallButtonLabel}>{code.sent ? '재전송' : '인증 요청'}</Text>
+                  )}
+                </Pressable>
+              )}
             </Field>
+            <CodeField code={code} onResend={requestCode} />
           </>
         )}
 
@@ -260,11 +278,7 @@ export default function SignupScreen() {
                 <EyeButton shown={showPassword} onPress={() => setShowPassword((v) => !v)} />
               </View>
               {/* 규칙을 채우면 체크가 진해져요 */}
-              <View style={styles.rules}>
-                <Rule ok={rules.length} text="8자 이상" />
-                <Rule ok={rules.letter} text="영문 포함" />
-                <Rule ok={rules.digit} text="숫자 포함" />
-              </View>
+              <PasswordRules password={password} />
             </View>
 
             <Field label="비밀번호 확인" error={mismatch ? '비밀번호가 일치하지 않아요.' : ''}>
@@ -391,64 +405,14 @@ export default function SignupScreen() {
           disabled={!canNext}
           accessibilityRole="button"
           accessibilityLabel={step === 4 ? '가입 완료' : '다음'}
-          accessibilityState={{ disabled: !canNext, busy: submitting || checkingEmail }}>
-          {submitting || checkingEmail ? (
+          accessibilityState={{ disabled: !canNext, busy: submitting }}>
+          {submitting ? (
             <ActivityIndicator color={Palette.background} />
           ) : (
             <Text style={[styles.buttonLabel, !canNext && styles.buttonLabelOff]}>{step === 4 ? '가입 완료' : '다음'}</Text>
           )}
         </Pressable>
       </View>
-    </View>
-  );
-}
-
-/**
- * 이름표 + 입력 칸 + (있으면) 빨간 안내
- * errorLink: 안내 옆에 붙는 링크 (예: "이미 가입된 이메일이에요. 로그인하기")
- */
-function Field({
-  label,
-  error = '',
-  errorLink,
-  children,
-}: {
-  label: string;
-  error?: string;
-  errorLink?: { label: string; onPress: () => void };
-  children: ReactNode;
-}) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputBox, error !== '' && styles.inputBoxError]}>{children}</View>
-      {error !== '' && (
-        <View style={styles.errorRow}>
-          <Text style={styles.error}>{error}</Text>
-          {errorLink && (
-            <Pressable onPress={errorLink.onPress} hitSlop={8} accessibilityRole="link">
-              <Text style={styles.errorLink}>{errorLink.label}</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-    </View>
-  );
-}
-
-function EyeButton({ shown, onPress }: { shown: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={shown ? '비밀번호 숨기기' : '비밀번호 보기'}>
-      <EyeIcon color={shown ? Palette.ink : Palette.hint} size={20} />
-    </Pressable>
-  );
-}
-
-function Rule({ ok, text }: { ok: boolean; text: string }) {
-  return (
-    <View style={styles.rule}>
-      <CheckIcon color={ok ? Palette.ink : Palette.hint} size={16} />
-      <Text style={[styles.ruleText, ok && styles.ruleTextOk]}>{text}</Text>
     </View>
   );
 }
@@ -566,10 +530,6 @@ const styles = StyleSheet.create({
     borderColor: Palette.border,
     backgroundColor: Palette.surface,
   },
-  inputBoxError: {
-    borderWidth: 1.5,
-    borderColor: Palette.alert,
-  },
   input: {
     flex: 1,
     minWidth: 0, // 오른쪽 글자(사용 가능 등)가 잘리지 않게, 입력 칸이 먼저 줄어들어요
@@ -583,17 +543,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: Palette.alert,
   },
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  errorLink: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.ink,
-    textDecorationLine: 'underline',
-  },
   center: {
     textAlign: 'center',
   },
@@ -605,28 +554,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Palette.ink,
   },
+  smallButton: {
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: Palette.ink,
+  },
+  smallButtonLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.background,
+  },
   unit: {
     fontSize: 16,
     color: Palette.hint,
   },
   caption: {
     fontSize: 13,
-    color: Palette.muted,
-  },
-  rules: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  rule: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  ruleText: {
-    fontSize: 13,
-    color: Palette.hint,
-  },
-  ruleTextOk: {
     color: Palette.muted,
   },
   goalCard: {

@@ -63,7 +63,7 @@ runkk/
 | 고정 IP | 탄력적 IP 1개 연결. 주소는 **팀 카톡 공지에서만** 공유 |
 | 보안 그룹 | 인바운드 22(SSH), 8080(백엔드)만 허용 |
 | 비밀 설정 파일 | `/home/ubuntu/runkk/.env` (깃에 없음, 서버에만 있음, 권한 600) |
-| `.env`에 들어 있는 키 이름 | `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET` (값은 절대 공유 금지) |
+| `.env`에 들어 있는 키 이름 | `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET`, `AUTH_VERIFY_CODE`(이메일 인증 코드, 6-3 참고) (값은 절대 공유 금지) |
 | Docker Compose 프로젝트 이름 | `runkk` (`docker compose -p runkk ...`) |
 | 컨테이너 | `runkk-backend-1`, `runkk-db-1` |
 | DB | MySQL 8.4, DB 이름 `runkk`, 시간대 Asia/Seoul |
@@ -197,10 +197,11 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
 ### 6-3. 현재 상태 (중요: 대부분 가짜 데이터)
 
 - **로그인 · 회원가입은 서버와 연결돼 있습니다.** 서버 요청은 `src/lib/api.ts`의 `api()`로 하고, 로그인하면 `setToken()`으로 넣은 토큰이 이후 요청에 붙습니다. 로그인 화면에서 **"로그인 유지"를 체크하면** 토큰을 폰에 저장해서(`src/lib/token-store.ts`, expo-secure-store) 앱을 다시 켜도 바로 홈으로 갑니다. 체크하지 않으면 앱을 다시 켤 때 다시 로그인합니다. 로그아웃하거나 서버가 401(로그인 풀림)을 주면 저장된 토큰도 지웁니다. "계정 없이 시작하기"는 토큰 없이 들어갑니다.
-  - 회원가입에 **이메일 인증 코드는 아직 없습니다**(나중에 할 일). Figma에는 있지만, 서버에 인증 메일 기능과 메일 계정 설정이 필요해서 지금은 이메일만 받습니다.
+  - **이메일 인증 코드(회원가입 1단계, 비밀번호 찾기)는 아직 메일을 보내지 않습니다**(메일 보내기는 나중에 할 일). 지금은 서버 설정 `runkk.auth.verify-code`에 적은 코드 하나만 통과합니다(POST /api/auth/verify-code). 서버 값은 `.env`의 `AUTH_VERIFY_CODE`이고 **팀 카톡으로만 공유**합니다(저장소 · 노션에 적지 않음). 비어 있으면 인증이 안 됩니다. 내 PC(`local` 프로필)에서는 `000000`입니다. 화면에는 5분 타이머와 틀릴 수 있는 횟수(5번)가 있습니다(`hooks/use-email-code.ts`).
+  - 비밀번호 찾기: 로그인 화면 "비밀번호를 잊으셨나요?" → `(auth)/password-reset`(이메일 → 인증 코드 + 새 비밀번호 → 완료). POST /api/auth/password-reset
 - 화면 대부분이 가짜 데이터로 그려집니다. 서버와 연결할 곳은 코드에 **`TODO(API)`** 주석으로 표시돼 있습니다.
 - 화면 구성:
-  - `(auth)/login`: 로그인, `(auth)/signup`: 회원가입 (이메일 · 비밀번호 · 프로필 · 주간 목표 4단계)
+  - `(auth)/login`: 로그인, `(auth)/signup`: 회원가입 (이메일 인증 · 비밀번호 · 프로필 · 주간 목표 4단계), `(auth)/password-reset`: 비밀번호 찾기. 입력 부품은 `components/auth/form.tsx`
   - `(tabs)`: 홈, 커뮤니티, 코스, 친구, 크루 (탭 바는 `components/common/app-tabs.tsx`)
   - `profile`: 내 정보 (탭이 아니라 홈 오른쪽 위 버튼으로 들어감)
   - `settings/*`: 설정 화면들 (main에 합쳐짐)

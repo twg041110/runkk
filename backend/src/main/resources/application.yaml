@@ -26,3 +26,7 @@ runkk:
     # 로그인 토큰 서명용 비밀값. 서버에서는 .env 의 JWT_SECRET 으로 넣는다 (비어 있으면 임시 키)
     secret: ${JWT_SECRET:}
     expire-days: 14
+  auth:
+    # 이메일 인증 코드 (회원가입 · 비밀번호 찾기). 메일 보내기 기능이 생기기 전까지는 이 번호 하나만 통과시킨다.
+    # 서버에서는 .env 의 AUTH_VERIFY_CODE 로 넣는다 (값은 팀 카톡으로만 공유, 저장소에 적지 않음). 비어 있으면 인증이 안 된다
+    verify-code: ${AUTH_VERIFY_CODE:}
