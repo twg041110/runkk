@@ -3,6 +3,7 @@
  * - TopBar: 뒤로가기 + 가운데 제목 + 오른쪽 버튼 (게시판 목록 · 글 상세 · 챌린지 등)
  * - SearchButton: 돋보기 (검색 화면으로). 누르면 검색창이 이 자리에서 옆으로 늘어나며 나타나요 (app/search.tsx)
  * - Chips: 최신순 · 인기순 같은 고르기 버튼 줄
+ * - Dropdown: 누르면 바로 아래에 고르기 목록이 펼쳐지는 버튼 (게시판 인기순의 이번 주 · 전체)
  * - PostList: 글 목록 카드 (누르면 글 상세)
  * - PostPages: 서버에서 20개씩 받는 글 목록 (받는 중 · 오류 · 빈 목록 · "더 보기"까지)
  * - Avatar: 이름 첫 글자 동그라미
@@ -12,12 +13,12 @@
  */
 import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, interpolate, makeMutable, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { ChevronLeftIcon, CommunityIcon, HeartIcon, PencilIcon, PlusIcon, SearchIcon } from '@/components/common/icons';
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, CommunityIcon, HeartIcon, PencilIcon, PlusIcon, SearchIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { avatarColor, findBoard } from '@/constants/community';
@@ -90,6 +91,54 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
         );
       })}
     </View>
+  );
+}
+
+/**
+ * 드롭다운: 지금 고른 값 + ▾ 버튼. 누르면 버튼 바로 아래(오른쪽 끝 맞춤)에 목록이 펼쳐지고, 고르거나 바깥을 누르면 닫혀요
+ */
+export function Dropdown<T extends string>({ options, value, onChange }: { options: { key: T; label: string }[]; value: T; onChange: (key: T) => void }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  // 펼칠 때 버튼 위치를 재 둬요. 목록(화면 전체를 덮는 창)을 버튼 바로 아래에 그리려고요
+  const [spot, setSpot] = useState<{ right: number; top: number } | null>(null);
+  const { width } = useWindowDimensions();
+  const current = options.find((o) => o.key === value);
+
+  const open = () => ref.current?.measureInWindow((x, y, w, h) => setSpot({ right: width - (x + w), top: y + h + 6 }));
+
+  return (
+    <>
+      <View ref={ref} collapsable={false}>
+        <Pressable style={styles.dropButton} onPress={open} accessibilityRole="button" accessibilityLabel={`기간: ${current?.label}`}>
+          <Text style={styles.chipText}>{current?.label}</Text>
+          <ChevronDownIcon color={Palette.ink} size={16} />
+        </Pressable>
+      </View>
+      <Modal visible={spot !== null} transparent animationType="fade" onRequestClose={() => setSpot(null)}>
+        <Pressable style={styles.fill} onPress={() => setSpot(null)} accessibilityLabel="닫기" />
+        {spot && (
+          <View style={[styles.dropMenu, spot]}>
+            {options.map((o) => {
+              const on = o.key === value;
+              return (
+                <Pressable
+                  key={o.key}
+                  style={styles.dropRow}
+                  onPress={() => {
+                    onChange(o.key);
+                    setSpot(null);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}>
+                  <Text style={[styles.dropLabel, on && styles.dropLabelOn]}>{o.label}</Text>
+                  {on && <CheckIcon color={Palette.ink} size={16} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </Modal>
+    </>
   );
 }
 
@@ -320,6 +369,49 @@ const styles = StyleSheet.create({
   },
   chipTextOn: {
     color: Palette.accent,
+  },
+  dropButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    paddingLeft: 14,
+    paddingRight: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  dropMenu: {
+    position: 'absolute',
+    minWidth: 120,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+    shadowColor: '#000000',
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  dropRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  dropLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: Palette.muted,
+  },
+  dropLabelOn: {
+    fontWeight: '700',
+    color: Palette.ink,
   },
   card: {
     paddingHorizontal: 16,
