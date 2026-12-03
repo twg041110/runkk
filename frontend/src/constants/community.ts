@@ -20,6 +20,9 @@ export function findBoard(key: string | undefined) {
   return BOARDS.find((b) => b.key === key);
 }
 
+// HOT 게시글: 좋아요를 이만큼 이상 받은 글만 올라가요 (커뮤니티 메인 HOT 2개 · HOT 게시글 화면)
+export const HOT_MIN_LIKES = 10;
+
 // 이번 주 챌린지 (Figma: 챌린지 상세)
 export const CHALLENGE = {
   title: '한강 러닝 10km 함께 달리기',

@@ -3,7 +3,7 @@
  *
  * - 오른쪽 위 돋보기: 검색 (/search, 다른 커뮤니티 화면과 같은 테두리 없는 아이콘)
  * - 이번 주 챌린지 배너: 챌린지 상세 (/challenge)
- * - HOT 게시글 2개 (제목 줄을 누르면 HOT 게시글 목록)
+ * - HOT 게시글 2개: 좋아요 10개 이상(HOT_MIN_LIKES)인 글 중 좋아요 많은 순 (제목 줄을 누르면 HOT 게시글 목록)
  * - 게시판 6개: 자유 · 러닝 팁 · 장비 · 부상 · 코스 후기 · 크루 모집 (누르면 그 게시판 글 목록). 게시판마다 가장 최근 글 제목을 보여 줘요
  * - 오른쪽 아래 + 버튼: 내가 쓴 글 · 글쓰기 메뉴
  *
@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRightIcon, HeartIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { SearchButton, WriteFab } from '@/components/community/parts';
-import { BOARDS, CHALLENGE, findBoard } from '@/constants/community';
+import { BOARDS, CHALLENGE, findBoard, HOT_MIN_LIKES } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { usePostPages } from '@/hooks/use-posts';
 import { fetchPostPage } from '@/lib/posts';
@@ -26,6 +26,8 @@ import { fetchPostPage } from '@/lib/posts';
 export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
   const hot = usePostPages('/api/posts?sort=popular', 2);
+  // 좋아요 많은 순서로 오니까, 기준(10개)을 넘는 글만 남기면 돼요
+  const hotPosts = hot.posts?.filter((p) => p.likes >= HOT_MIN_LIKES);
   // 게시판마다 가장 최근 글 제목 (게시판 key → 제목, 글이 없으면 ''). 화면에 돌아올 때마다 새로 받아요
   const [latest, setLatest] = useState<Record<string, string>>({});
   useFocusEffect(
@@ -72,8 +74,8 @@ export default function CommunityScreen() {
             <ChevronRightIcon color={Palette.hint} size={18} />
           </Pressable>
           {!hot.posts && <LoadState error={hot.error} onRetry={hot.retry} />}
-          {hot.posts?.length === 0 && <Text style={styles.hotEmpty}>아직 글이 없어요</Text>}
-          {hot.posts?.map((p, i) => (
+          {hotPosts?.length === 0 && <Text style={styles.hotEmpty}>좋아요 {HOT_MIN_LIKES}개 이상 받은 글이 아직 없어요</Text>}
+          {hotPosts?.map((p, i) => (
             <Pressable
               key={p.id}
               style={[styles.hotRow, i > 0 && styles.line]}
