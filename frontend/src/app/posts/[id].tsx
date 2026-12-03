@@ -229,7 +229,7 @@ export default function PostScreen() {
           )}
           <View style={styles.counts}>
             <Pressable style={styles.like} onPress={like} hitSlop={8} accessibilityRole="button" accessibilityLabel="좋아요" accessibilityState={{ selected: post.liked }}>
-              <HeartIcon color={post.liked ? Palette.alert : Palette.muted} size={22} filled={post.liked} />
+              <HeartIcon color={post.liked ? Palette.alert : Palette.muted} size={26} filled={post.liked} />
               <Text style={styles.countText}>{post.likes}</Text>
             </Pressable>
             <Text style={styles.countText}>댓글 {post.comments}</Text>
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   countText: {
-    fontSize: 14,
+    fontSize: 15,
     color: Palette.muted,
   },
   commentTitle: {
