@@ -32,11 +32,13 @@ import Svg, { Circle } from 'react-native-svg';
 import { LockIcon, PauseIcon, PlayIcon, StopIcon } from '@/components/common/icons';
 import { Toast } from '@/components/common/toast';
 import { GoalProgress } from '@/components/run/goal-progress';
+import { KeepScreenOn } from '@/components/run/keep-screen-on';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
 import { SlideToUnlock } from '@/components/run/slide-to-unlock';
 import { Palette } from '@/constants/theme';
 import { useRunSession } from '@/hooks/use-run-session';
+import { useSettings } from '@/hooks/use-settings';
 import { distanceToRoute } from '@/utils/geo';
 import { formatDuration, formatGoalLabel } from '@/utils/run-format';
 import { isGoalReached } from '@/utils/run-goal';
@@ -55,6 +57,7 @@ const STATUS_LABEL = {
 export default function RunActiveScreen() {
   const insets = useSafeAreaInsets();
   const { status, elapsedSec, distanceM, points, gpsWeak, goal, goalReachedSec, course, pause, resume, finish } = useRunSession();
+  const { settings } = useSettings();
   const [locked, setLocked] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -90,6 +93,8 @@ export default function RunActiveScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
+      {/* 설정이 켜져 있으면 러닝 중(일시정지 · 잠금 포함)에는 화면이 저절로 꺼지지 않아요 */}
+      {settings.keepScreenOn && <KeepScreenOn />}
       <View style={styles.header}>
         <View style={styles.statusRow}>
           <View style={[styles.statusDot, shown !== 'running' && styles.statusDotPaused]} />
