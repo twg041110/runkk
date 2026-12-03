@@ -135,8 +135,7 @@ export default function LoginScreen() {
               </View>
               <Text style={styles.keepLabel}>로그인 유지</Text>
             </Pressable>
-            {/* TODO: 비밀번호 찾기 화면이 생기면 연결 */}
-            <Pressable accessibilityRole="button">
+            <Pressable onPress={() => router.push('/password-reset')} accessibilityRole="button">
               <Text style={styles.linkText}>비밀번호를 잊으셨나요?</Text>
             </Pressable>
           </View>

@@ -6,6 +6,9 @@ import java.util.EnumSet;
 import java.util.Locale;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,20 +29,24 @@ public class AuthService {
     /** 헷갈리는 글자(0, O, 1, I)를 뺀 친구 코드용 글자 */
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final MemberRepository members;
     private final MemberSettingsRepository settings;
     private final TermsAgreementRepository terms;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    /** 이메일 인증 코드. 메일 보내기 기능이 생기기 전까지는 설정에 적은 번호 하나만 통과시킨다 (application.yaml 참고) */
+    private final String verifyCode;
 
     public AuthService(MemberRepository members, MemberSettingsRepository settings, TermsAgreementRepository terms,
-            PasswordEncoder passwordEncoder, JwtService jwtService) {
+            PasswordEncoder passwordEncoder, JwtService jwtService, @Value("${runkk.auth.verify-code:}") String verifyCode) {
         this.members = members;
         this.settings = settings;
         this.terms = terms;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.verifyCode = verifyCode.trim();
     }
 
     @Transactional
@@ -106,6 +113,27 @@ public class AuthService {
 
     public boolean nicknameAvailable(String nickname) {
         return nickname != null && !nickname.isBlank() && !members.existsByNickname(nickname.trim());
+    }
+
+    /** 인증 코드가 맞는지 확인한다. 틀리면 400 */
+    public void verifyCode(String code) {
+        if (verifyCode.isEmpty()) {
+            log.warn("이메일 인증 코드가 설정되지 않았습니다. 서버 .env 에 AUTH_VERIFY_CODE 를 넣어 주세요.");
+            throw ApiException.badRequest("지금은 인증을 할 수 없어요. 잠시 후 다시 시도해 주세요.");
+        }
+        if (!verifyCode.equals(code.trim())) {
+            throw ApiException.badRequest("인증 코드가 맞지 않아요.");
+        }
+    }
+
+    /** 비밀번호 찾기: 가입한 이메일 + 맞는 인증 코드면 새 비밀번호로 바꾼다 */
+    @Transactional
+    public void resetPassword(AuthDto.PasswordResetRequest req) {
+        Member m = members.findByEmail(normalizeEmail(req.email()))
+                .filter(Member::isActive)
+                .orElseThrow(() -> ApiException.notFound("가입되지 않은 이메일이에요."));
+        verifyCode(req.code());
+        m.setPassword(passwordEncoder.encode(req.newPassword()));
     }
 
     private AuthDto.TokenResponse token(Member m) {

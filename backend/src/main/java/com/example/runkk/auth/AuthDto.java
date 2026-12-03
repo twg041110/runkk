@@ -46,4 +46,18 @@ public final class AuthDto {
 
     public record AvailableResponse(boolean available) {
     }
+
+    /** 이메일 인증 코드 확인 (회원가입 1단계, 비밀번호 찾기) */
+    public record VerifyCodeRequest(
+            @NotBlank(message = "이메일을 입력해 주세요.") @Email(message = "이메일 형식을 확인해 주세요.") String email,
+            @NotBlank(message = "인증 코드를 입력해 주세요.") String code) {
+    }
+
+    /** 비밀번호 찾기: 인증 코드를 확인하고 새 비밀번호로 바꾼다 */
+    public record PasswordResetRequest(
+            @NotBlank(message = "이메일을 입력해 주세요.") @Email(message = "이메일 형식을 확인해 주세요.") String email,
+            @NotBlank(message = "인증 코드를 입력해 주세요.") String code,
+            @NotBlank(message = "새 비밀번호를 입력해 주세요.")
+            @Pattern(regexp = "^(?=.*[A-Za-z])(?=.*\\d).{8,64}$", message = "비밀번호는 영문과 숫자를 섞어 8자 이상으로 정해 주세요.") String newPassword) {
+    }
 }

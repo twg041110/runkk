@@ -1,6 +1,7 @@
 package com.example.runkk.auth;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -41,5 +42,19 @@ public class AuthController {
     @GetMapping("/check-nickname")
     public AuthDto.AvailableResponse checkNickname(@RequestParam String nickname) {
         return new AuthDto.AvailableResponse(service.nicknameAvailable(nickname));
+    }
+
+    /** 이메일 인증 코드가 맞으면 204, 틀리면 400 */
+    @PostMapping("/verify-code")
+    public ResponseEntity<Void> verifyCode(@Valid @RequestBody AuthDto.VerifyCodeRequest req) {
+        service.verifyCode(req.code());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 비밀번호 찾기: 인증 코드가 맞으면 새 비밀번호로 바꾸고 204 */
+    @PostMapping("/password-reset")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody AuthDto.PasswordResetRequest req) {
+        service.resetPassword(req);
+        return ResponseEntity.noContent().build();
     }
 }

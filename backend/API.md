@@ -46,6 +46,8 @@ cd backend
 | POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. |
 | GET | `/check-email?email=` | `{ available: true/false }`를 돌려줍니다. |
 | GET | `/check-nickname?nickname=` | 위와 같습니다. |
+| POST | `/verify-code` | 이메일 인증 코드 확인입니다. 본문은 `{ email, code }`입니다. 맞으면 204, 틀리면 400 "인증 코드가 맞지 않아요."입니다. 아직 메일을 보내지 않아서, 설정 `runkk.auth.verify-code`(서버는 `.env`의 `AUTH_VERIFY_CODE`, 내 PC `local`은 `000000`)에 적은 코드 하나만 통과합니다. 설정이 비어 있으면 항상 400입니다. |
+| POST | `/password-reset` | 비밀번호 찾기입니다. 본문은 `{ email, code, newPassword }`입니다. 가입하지 않은(또는 탈퇴한) 이메일이면 404 "가입되지 않은 이메일이에요.", 코드가 틀리면 400, 새 비밀번호는 회원가입과 같은 규칙(영문+숫자 8자 이상)입니다. 성공하면 204입니다. |
 
 ## 회원 `/api/members`
 
