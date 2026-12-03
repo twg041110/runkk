@@ -8,6 +8,12 @@ export interface RunRecord {
   paceSecPerKm: number;
   calories: number;
   route?: { latitude: number; longitude: number }[];
+  // 아래 칸은 계정 없이 달린 기록을 회원가입 · 로그인 뒤 서버로 옮길 때 써요 (lib/guest-runs.ts).
+  // 예전에 저장한 기록에는 없을 수 있어서 모두 "있어도 되고 없어도 되는(?)" 칸이에요. 없으면 바로 러닝으로 옮겨요
+  runType?: 'FREE' | 'GOAL' | 'COURSE'; // 바로 · 목표 · 코스 러닝
+  goalType?: 'NONE' | 'DISTANCE' | 'TIME' | 'DISTANCE_TIME'; // 목표 종류
+  goalValue?: number | null; // 목표 값 (거리 목표는 km, 시간 목표는 분)
+  courseId?: number; // 코스 러닝이면 서버 코스 번호
 }
 
 export const STORAGE_KEYS = {

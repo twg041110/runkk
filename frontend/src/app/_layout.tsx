@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/common/animated-icon';
+import { GuestRunsMove } from '@/components/common/guest-runs-move';
 import { API_URL } from '@/constants/api';
 import { AuthContext } from '@/hooks/use-auth';
 import { LocalDataProvider } from '@/hooks/use-local-data';
@@ -98,6 +99,8 @@ export default function RootLayout() {
             {/* 비밀번호 찾기: 로그인 화면에서도, 로그인한 뒤 설정 → 비밀번호 변경에서도 열려요 */}
             <Stack.Screen name="(auth)/password-reset" />
           </Stack>
+          {/* 로그인하면 "계정 없이 달린 기록을 내 계정으로 옮길까요?"를 물어봐요 (폰에 기록이 있을 때만) */}
+          {signedIn && <GuestRunsMove />}
           </LocalDataProvider>
         </SettingsProvider>
       </AuthContext>

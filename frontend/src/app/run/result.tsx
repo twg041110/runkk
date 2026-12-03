@@ -17,7 +17,8 @@
  * - 완료를 누르면 기록(경로 포함)을 서버에 저장해요 (POST /api/runs). 저장에 실패하면 안내를 띄우고 이 화면에 남아서
  *   다시 누를 수 있어요. 페이스 · 칼로리 · 달성률은 서버가 계산해요.
  *   코스 러닝이면 서버 코스 번호(courseId)도 같이 보내요.
- * TODO: 계정 없이 시작한 사람(토큰 없음)은 아직 저장하지 않아요.
+ * - 계정 없이 시작한 사람(토큰 없음)은 폰에 저장해요 (utils/runStorage.ts). 홈 화면도 이 기록을 읽어요.
+ *   나중에 회원가입 · 로그인하면 "내 계정으로 옮길까요?"를 물어보고 서버로 옮겨요 (lib/guest-runs.ts).
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -33,8 +34,9 @@ import { Palette } from '@/constants/theme';
 import { useRunSession, type RunGoal } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
 import { api, errorMessage, hasToken, type WeeklySummary } from '@/lib/api';
-import { formatDistance, formatDuration, formatGoalLabel } from '@/utils/run-format';
+import { estimateCalories, formatDistance, formatDuration, formatGoalLabel, toServerTime } from '@/utils/run-format';
 import { getCourseResult, getGoalResult } from '@/utils/run-goal';
+import { saveRunRecord } from '@/utils/runStorage';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -47,20 +49,14 @@ function formatRunDate(date: Date) {
   return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${WEEKDAYS[date.getDay()]}) ${ampm} ${h12}:${mm}`;
 }
 
-/** 서버가 받는 시각 모양: 폰 시간 그대로 "2026-10-02T07:12:05" (서버도 한국 시간이에요) */
-function toServerTime(date: Date) {
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
-}
-
 /** 목표를 서버 모양으로: 거리 목표는 km, 시간 목표는 분. 둘 다 있으면 DISTANCE_TIME(값은 km) */
 function toServerGoal(goal: RunGoal | null) {
   const km = goal?.distanceM ? goal.distanceM / 1000 : null;
   const minutes = goal?.timeSec ? goal.timeSec / 60 : null;
-  if (km && minutes) return { goalType: 'DISTANCE_TIME', goalValue: km };
-  if (km) return { goalType: 'DISTANCE', goalValue: km };
-  if (minutes) return { goalType: 'TIME', goalValue: minutes };
-  return { goalType: 'NONE', goalValue: null };
+  if (km && minutes) return { goalType: 'DISTANCE_TIME' as const, goalValue: km };
+  if (km) return { goalType: 'DISTANCE' as const, goalValue: km };
+  if (minutes) return { goalType: 'TIME' as const, goalValue: minutes };
+  return { goalType: 'NONE' as const, goalValue: null };
 }
 
 export default function RunResultScreen() {
@@ -102,19 +98,39 @@ export default function RunResultScreen() {
   const [saving, setSaving] = useState(false); // 서버에 저장하는 중
   const done = async () => {
     if (saving) return;
-    // 계정으로 로그인했으면 서버에 저장하고 나서 홈으로 가요 (실패하면 이 화면에 남아요)
-    if (hasToken() && startedAt) {
+    // 계정으로 로그인했으면 서버에, 계정 없이 시작했으면 폰에 저장하고 나서 홈으로 가요 (실패하면 이 화면에 남아요)
+    if (startedAt) {
       setSaving(true);
+      const runType = course ? ('COURSE' as const) : goal ? ('GOAL' as const) : ('FREE' as const);
+      const serverGoal = toServerGoal(goal);
+      const distanceKm = Number((distanceM / 1000).toFixed(2));
+      const durationSec = Math.max(1, Math.round(elapsedSec)); // 서버는 1초 이상만 받아요
       try {
-        await api('POST', '/api/runs', {
-          runType: course ? 'COURSE' : goal ? 'GOAL' : 'FREE',
-          ...toServerGoal(goal),
-          distanceKm: Number((distanceM / 1000).toFixed(2)),
-          durationSec: Math.max(1, Math.round(elapsedSec)), // 서버는 1초 이상만 받아요
-          startedAt: toServerTime(startedAt),
-          courseId: course?.id, // 코스 러닝이면 서버 코스 번호 (아니면 보내지 않아요)
-          routePoints: points.map((p) => ({ lat: p.lat, lng: p.lng, recordedAt: toServerTime(new Date(p.at)) })),
-        });
+        if (hasToken()) {
+          await api('POST', '/api/runs', {
+            runType,
+            ...serverGoal,
+            distanceKm,
+            durationSec,
+            startedAt: toServerTime(startedAt),
+            courseId: course?.id, // 코스 러닝이면 서버 코스 번호 (아니면 보내지 않아요)
+            routePoints: points.map((p) => ({ lat: p.lat, lng: p.lng, recordedAt: toServerTime(new Date(p.at)) })),
+          });
+        } else {
+          // 폰 저장 모양은 팀원이 만든 utils/runStorage.ts의 RunRecord (홈 화면이 읽어요)
+          await saveRunRecord({
+            id: String(startedAt.getTime()),
+            date: startedAt.toISOString(), // 달리기 시작한 시각
+            distanceKm,
+            durationSec,
+            paceSecPerKm: distanceKm > 0 ? Math.round(durationSec / distanceKm) : 0,
+            calories: estimateCalories(distanceM),
+            route: points.map((p) => ({ latitude: p.lat, longitude: p.lng })),
+            runType,
+            ...serverGoal,
+            courseId: course?.id,
+          });
+        }
       } catch (e) {
         setNotice(`기록을 저장하지 못했어요. ${errorMessage(e)}`);
         setSaving(false);
