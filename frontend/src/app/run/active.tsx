@@ -41,6 +41,9 @@ import { distanceToRoute } from '@/utils/geo';
 import { formatDuration, formatGoalLabel } from '@/utils/run-format';
 import { isGoalReached } from '@/utils/run-goal';
 
+// 달리는 중 버튼 줄의 너비: 잠금(64) + 간격(28) + 일시정지(92) + 간격(28) + 종료(64).
+// 밀어서 잠금 해제 막대를 잠금 버튼 왼쪽 끝 ~ 종료 버튼 오른쪽 끝까지만 그려요
+const CONTROLS_WIDTH = 64 + 28 + 92 + 28 + 64;
 const HOLD_TO_STOP_MS = 2000; // 종료 버튼을 이만큼 눌러야 끝나요 (달리는 중 · 일시정지 둘 다)
 const OFF_COURSE_M = 50; // 코스에서 이보다 멀어지면 "코스에서 벗어났어요" 안내
 const STATUS_LABEL = {
@@ -171,7 +174,9 @@ export default function RunActiveScreen() {
       {locked && (
         <Pressable style={styles.lockOverlay} onPress={() => setNotice('왼쪽으로 밀면 잠금이 풀려요')}>
           <View style={[styles.lockOnly, { bottom: insets.bottom + 24 }]}>
-            <SlideToUnlock onUnlock={() => setLocked(false)} />
+            <View style={styles.unlockBar}>
+              <SlideToUnlock onUnlock={() => setLocked(false)} />
+            </View>
           </View>
         </Pressable>
       )}
@@ -458,10 +463,14 @@ const styles = StyleSheet.create({
   // 버튼 줄(높이 92)과 같은 자리 · 높이에 밀어서 잠금 해제 막대를 가운데로
   lockOnly: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: 0,
+    right: 0,
     height: 92,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  unlockBar: {
+    width: CONTROLS_WIDTH,
   },
   hidden: {
     opacity: 0,
