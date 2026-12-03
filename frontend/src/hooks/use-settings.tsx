@@ -6,11 +6,16 @@
  * - 화면마다 useState를 따로 쓰면 값이 서로 공유되지 않아서, 앱 맨 위(_layout)에 값을 하나 두고
  *   필요한 화면에서 useSettings()로 꺼내 쓰는 방식이에요.
  *
- * TODO: 지금은 가짜(초기) 값이라 앱을 껐다 켜면 처음 값으로 돌아가요.
- *       서버가 생기면 GET /api/me/settings로 받아오고, 바꿀 때 PATCH /api/me/settings로 저장해요.
- *       (알림 설정은 서버가 알림을 보낼지 판단할 때 써야 해서 꼭 DB에 저장해야 해요)
+ * 서버 저장 (계정으로 로그인했을 때만)
+ * - 로그인하면 서버의 내 설정(GET /api/members/me/settings)을 받아 와요. 러닝 화면도 이 값(자동 일시정지 등)을 써요.
+ * - update()로 바꾸면 화면에 바로 보이고, 서버에도 저장해요(PATCH). 저장에 실패하면 원래 값으로 돌리고 안내를 띄워요.
+ * - 로그아웃하면 처음 값(INITIAL)으로 돌아가요.
+ * - 계정 없이 시작했으면 서버 없이 폰 안에서만 바뀌어요 (앱을 껐다 켜면 처음 값).
+ * - 알림 설정은 서버가 알림을 보낼지 판단할 때 써요.
  */
-import { createContext, use, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+
+import { api, hasToken } from '@/lib/api';
 
 // 알림 종류별 켜짐/꺼짐. 이름은 ERD의 '회원 설정' 컬럼과 맞춰서 백엔드와 정하면 돼요.
 export type NotifyKey =
@@ -28,18 +33,15 @@ export type NotifyKey =
 // 시각은 24시간 기준 "시"와 "분"으로 저장해요. (예: 오후 10시 → { hour: 22, minute: 0 })
 export type Time = { hour: number; minute: number };
 
-export type BlockedFriend = { id: number; name: string; blockedAt: string };
-
 type Settings = {
   pushEnabled: boolean; // 푸시 알림 받기 (전체 스위치)
   notify: Record<NotifyKey, boolean>;
-  quietStart: Time; // 방해 금지 시작
-  quietEnd: Time; // 방해 금지 종료
+  quietStart: Time | null; // 방해 금지 시작 (null이면 방해 금지 꺼짐)
+  quietEnd: Time | null; // 방해 금지 종료
   distanceUnit: 'km' | 'mi';
   voiceGuide: boolean; // 음성 안내
   autoPause: boolean; // 자동 일시정지
   keepScreenOn: boolean; // 러닝 중 화면 켜짐 유지
-  blockedFriends: BlockedFriend[]; // 차단한 친구 (원래는 친구 기능의 데이터)
   notice: string; // 다른 화면으로 돌아갔을 때 잠깐 보여줄 안내 문구 (예: "비밀번호를 바꿨어요")
 };
 
@@ -64,7 +66,6 @@ const INITIAL: Settings = {
   voiceGuide: true,
   autoPause: false,
   keepScreenOn: true,
-  blockedFriends: [{ id: 1, name: '민수', blockedAt: '10월 23일' }],
   notice: '',
 };
 
@@ -77,9 +78,87 @@ type SettingsContextValue = {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 // 앱 맨 위(_layout.tsx)에서 화면 전체를 이걸로 감싸요.
-export function SettingsProvider({ children }: { children: ReactNode }) {
+// ───────── 서버 설정 ↔ 앱 설정 (서버 이름: backend MemberDto.Settings) ─────────
+
+/** 서버가 주는 설정. 시각은 "22:00:00" 글자, 거리 단위는 KM · MILE */
+type ServerSettings = {
+  pushEnabled: boolean;
+  quietStart: string | null;
+  quietEnd: string | null;
+  distanceUnit: 'KM' | 'MILE';
+  voiceGuide: boolean;
+  autoPause: boolean;
+  keepScreenOn: boolean;
+} & Record<string, unknown>;
+
+// 앱 알림 이름 → 서버 이름 (friendRequest → notifyFriendRequest)
+const serverNotifyKey = (key: NotifyKey) => `notify${key[0].toUpperCase()}${key.slice(1)}`;
+const NOTIFY_KEYS = Object.keys(INITIAL.notify) as NotifyKey[];
+
+// "22:00:00" ↔ { hour: 22, minute: 0 }
+const toTime = (text: string | null): Time | null =>
+  text ? { hour: Number(text.slice(0, 2)), minute: Number(text.slice(3, 5)) } : null;
+const toServerTime = (t: Time) => `${formatTime(t)}:00`;
+
+function fromServer(s: ServerSettings): Partial<Settings> {
+  return {
+    pushEnabled: s.pushEnabled,
+    notify: Object.fromEntries(NOTIFY_KEYS.map((key) => [key, Boolean(s[serverNotifyKey(key)])])) as Settings['notify'],
+    quietStart: toTime(s.quietStart),
+    quietEnd: toTime(s.quietEnd),
+    distanceUnit: s.distanceUnit === 'MILE' ? 'mi' : 'km',
+    voiceGuide: s.voiceGuide,
+    autoPause: s.autoPause,
+    keepScreenOn: s.keepScreenOn,
+  };
+}
+
+/** 바뀐 값만 서버 모양으로 (notice 같은 화면용 값은 빠져요) */
+function toServer(changes: Partial<Settings>) {
+  const body: Record<string, unknown> = {};
+  if (changes.pushEnabled !== undefined) body.pushEnabled = changes.pushEnabled;
+  if (changes.notify) for (const key of NOTIFY_KEYS) body[serverNotifyKey(key)] = changes.notify[key];
+  if (changes.quietStart !== undefined || changes.quietEnd !== undefined) {
+    if (changes.quietStart && changes.quietEnd) {
+      body.quietStart = toServerTime(changes.quietStart);
+      body.quietEnd = toServerTime(changes.quietEnd);
+    } else {
+      body.quietTimeOff = true; // 방해 금지 끄기
+    }
+  }
+  if (changes.distanceUnit) body.distanceUnit = changes.distanceUnit === 'mi' ? 'MILE' : 'KM';
+  if (changes.voiceGuide !== undefined) body.voiceGuide = changes.voiceGuide;
+  if (changes.autoPause !== undefined) body.autoPause = changes.autoPause;
+  if (changes.keepScreenOn !== undefined) body.keepScreenOn = changes.keepScreenOn;
+  return body;
+}
+
+// 앱 맨 위(_layout.tsx)에서 화면 전체를 이걸로 감싸요. signedIn: 로그인했는지 (바뀔 때 서버 설정을 받거나 처음 값으로)
+export function SettingsProvider({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
   const [settings, setSettings] = useState(INITIAL);
-  const update = (changes: Partial<Settings>) => setSettings((prev) => ({ ...prev, ...changes }));
+
+  useEffect(() => {
+    if (!signedIn) {
+      setSettings(INITIAL); // 로그아웃: 처음 값으로
+      return;
+    }
+    if (!hasToken()) return; // 계정 없이 시작: 폰 안에서만
+    api<ServerSettings>('GET', '/api/members/me/settings')
+      .then((s) => setSettings((prev) => ({ ...prev, ...fromServer(s) })))
+      .catch(() => {}); // 못 받으면 처음 값 그대로 써요
+  }, [signedIn]);
+
+  const update = (changes: Partial<Settings>) => {
+    const before = settings;
+    setSettings((prev) => ({ ...prev, ...changes })); // 화면에는 바로 보여요
+    const body = toServer(changes);
+    if (!hasToken() || Object.keys(body).length === 0) return;
+    api('PATCH', '/api/members/me/settings', body).catch(() => {
+      // 저장 못 했으면 원래 값으로 돌리고 안내 (settings/_layout.tsx가 notice를 띄워요)
+      setSettings({ ...before, notice: '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.' });
+    });
+  };
+
   return <SettingsContext value={{ settings, update }}>{children}</SettingsContext>;
 }
 

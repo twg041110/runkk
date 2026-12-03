@@ -5,6 +5,7 @@
  *   email: 가입한 이메일 → 재설정 코드 보내기 (가입되지 않은 이메일이면 안내 + 회원가입하기)
  *   reset: 인증 코드(5분, 5번까지) + 새 비밀번호 + 새 비밀번호 확인 → 비밀번호 변경
  *   done : "비밀번호를 바꿨어요" → 로그인하러 가기
+ *          (로그인한 채로 설정 → 비밀번호 변경에서 왔으면 "확인" → 계정 관리로 돌아가며 "비밀번호를 바꿨어요" 안내)
  *
  * 서버 연결: 가입된 이메일인지 확인(GET /api/auth/check-email), 인증 코드 확인(POST /api/auth/verify-code),
  *   새 비밀번호로 바꾸기(POST /api/auth/password-reset)
@@ -20,12 +21,14 @@ import { CodeField, EyeButton, Field, formStyles, PasswordRules } from '@/compon
 import { CheckIcon, ChevronLeftIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useEmailCode } from '@/hooks/use-email-code';
-import { api, errorMessage, type AvailableResponse } from '@/lib/api';
+import { useSettings } from '@/hooks/use-settings';
+import { api, errorMessage, hasToken, type AvailableResponse } from '@/lib/api';
 import { EMAIL_PATTERN, passwordRules } from '@/utils/auth-rules';
 
 export default function PasswordResetScreen() {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState<'email' | 'reset' | 'done'>('email');
+  const { update } = useSettings();
 
   // email 단계
   const [email, setEmail] = useState('');
@@ -113,9 +116,22 @@ export default function PasswordResetScreen() {
           </View>
           <Text style={styles.title}>비밀번호를 바꿨어요</Text>
         </View>
-        <Pressable style={styles.button} onPress={() => router.back()} accessibilityRole="button">
-          <Text style={styles.buttonLabel}>로그인하러 가기</Text>
-        </Pressable>
+        {hasToken() ? (
+          // 로그인한 채로 왔으면: 계정 관리로 돌아가요 (비밀번호 변경 화면도 같이 닫혀요)
+          <Pressable
+            style={styles.button}
+            onPress={() => {
+              update({ notice: '비밀번호를 바꿨어요' });
+              router.dismissTo('/settings/account');
+            }}
+            accessibilityRole="button">
+            <Text style={styles.buttonLabel}>확인</Text>
+          </Pressable>
+        ) : (
+          <Pressable style={styles.button} onPress={() => router.back()} accessibilityRole="button">
+            <Text style={styles.buttonLabel}>로그인하러 가기</Text>
+          </Pressable>
+        )}
       </View>
     );
   }

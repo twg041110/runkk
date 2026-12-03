@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
 import { WheelPicker } from '@/components/common/wheel-picker';
-import { LoadState } from '@/components/run/load-state';
+import { LoadState } from '@/components/common/load-state';
 import { useRunClose } from '@/components/run/run-close';
 import { Palette } from '@/constants/theme';
 import { useCourse } from '@/hooks/use-courses';

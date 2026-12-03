@@ -17,7 +17,18 @@
  *   blocked-friends.tsx  → /settings/blocked-friends 차단한 친구
  */
 import { Stack } from 'expo-router';
+import { View } from 'react-native';
+
+import { Toast } from '@/components/common/toast';
+import { useSettings } from '@/hooks/use-settings';
 
 export default function SettingsLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  const { settings, update } = useSettings();
+  return (
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false }} />
+      {/* 설정 화면 어디서든 뜨는 안내: "비밀번호를 바꿨어요", "설정을 저장하지 못했어요" 등 (settings.notice) */}
+      <Toast message={settings.notice} onHide={() => update({ notice: '' })} />
+    </View>
+  );
 }
