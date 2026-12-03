@@ -36,9 +36,9 @@ public class PostController {
     @GetMapping
     public PageResponse<PostDto.Summary> list(@AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) Post.BoardType board, @RequestParam(required = false) String keyword,
-            @RequestParam(defaultValue = "latest") String sort, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return service.list(CurrentUser.idOrNull(jwt), board, keyword, sort, page, Math.min(size, 50));
+            @RequestParam(defaultValue = "latest") String sort, @RequestParam(required = false) String period,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return service.list(CurrentUser.idOrNull(jwt), board, keyword, sort, period, page, Math.min(size, 50));
     }
 
     /** 내가 쓴 글 */

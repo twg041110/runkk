@@ -1,5 +1,6 @@
 package com.example.runkk.post;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,18 +25,21 @@ public final class PostRepositories {
                 where (:board is null or p.boardType = :board)
                   and (:keyword is null or p.title like concat('%', :keyword, '%') or p.content like concat('%', :keyword, '%'))
                   and p.member.memberId not in :hidden
+                  and (:since is null or p.createdAt >= :since)
                 """;
 
         @Query(value = "select p " + FILTER + " order by p.createdAt desc", countQuery = "select count(p) " + FILTER)
         Page<Post> latest(@Param("board") Post.BoardType board, @Param("keyword") String keyword,
-                @Param("hidden") Collection<Long> hiddenMemberIds, Pageable pageable);
+                @Param("hidden") Collection<Long> hiddenMemberIds, @Param("since") LocalDateTime since,
+                Pageable pageable);
 
         /** 인기순: 좋아요 수가 많은 순, 같으면 최신순 */
         @Query(value = "select p " + FILTER
                 + " order by (select count(l) from PostLike l where l.post = p) desc, p.createdAt desc",
                 countQuery = "select count(p) " + FILTER)
         Page<Post> popular(@Param("board") Post.BoardType board, @Param("keyword") String keyword,
-                @Param("hidden") Collection<Long> hiddenMemberIds, Pageable pageable);
+                @Param("hidden") Collection<Long> hiddenMemberIds, @Param("since") LocalDateTime since,
+                Pageable pageable);
 
         Page<Post> findByMemberMemberIdOrderByCreatedAtDesc(Long memberId, Pageable pageable);
 

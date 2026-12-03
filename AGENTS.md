@@ -204,6 +204,13 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
   - `(auth)/login`: 로그인, `(auth)/signup`: 회원가입 (이메일 인증 · 비밀번호 · 프로필 · 주간 목표 4단계), `(auth)/password-reset`: 비밀번호 찾기. 입력 부품은 `components/auth/form.tsx`
   - `(tabs)`: 홈, 커뮤니티, 코스, 친구, 크루 (탭 바는 `components/common/app-tabs.tsx`)
   - `profile`: 내 정보 (탭이 아니라 홈 오른쪽 위 버튼으로 들어감)
+  - 커뮤니티: 서버와 연결돼 있습니다. 글 · 댓글 서버 요청은 `lib/posts.ts`, 20개씩 받는 목록은 `hooks/use-posts.ts`(`usePostPages`, 아래 "더 보기"), 공용 부품은 `components/community/parts.tsx`
+    - 메인 `(tabs)/community/index.tsx`(HOT 2개 + 게시판 6개와 게시판별 최근 글 제목), 게시판 `community/board/[board].tsx`(최신순 · 인기순, 인기순이면 오른쪽 드롭다운으로 이번 주 · 전체), HOT `community/hot.tsx`(오늘 · 이번 주 · 전체, 서버 `period`), 내가 쓴 글 `community/mine.tsx`(GET /api/posts/me, 인기순은 앱에서 줄 세움)
+    - 글 상세 `posts/[id].tsx`: 좋아요, 댓글 · 답글(한 단계) · 내 댓글 삭제, ··· 메뉴(내 글: 수정 · 삭제 / 남의 글: 신고(이유 고르기, POST /api/reports) · 차단(POST /api/blocks)). 크루 모집 글은 "크루 가입하러 가기" → 크루 탭(서버에서 글과 크루가 이어져 있지 않아서 크루 탭만 엶)
+    - 글쓰기 · 수정 `posts/write.tsx`(주소에 `id`가 있으면 수정): 러닝 기록 첨부는 내 기록(GET /api/runs)에서 고름. 사진 추가는 "아직 준비 중이에요" 팝업만
+    - 검색 `search/index.tsx`: GET /api/posts?keyword=. 최근 검색어는 폰에만 저장(AsyncStorage, 8개). 인기 검색어는 없앰
+    - 계정 없이 들어오면 읽기 · 검색만 됩니다. 글쓰기 · 내가 쓴 글 · 좋아요 · 댓글 · ··· 메뉴는 "로그인이 필요해요" 시트(`components/common/login-sheet.tsx`, `useLoginGate`)가 뜹니다
+    - 챌린지(`challenge.tsx`, 배너 문구 `constants/community.ts`)는 아직 서버와 연결돼 있지 않습니다
   - `settings/*`: 설정 화면들. 서버와 연결돼 있습니다
     - 설정 값(알림 · 방해 금지 · 거리 단위 · 음성 안내 · 자동 일시정지 · 화면 켜짐)은 `hooks/use-settings.tsx`가 로그인할 때 서버(GET /api/members/me/settings)에서 받고, 바꾸면 PATCH로 저장합니다(실패하면 원래 값 + 안내). 계정 없이 들어오면 폰 안에서만 바뀝니다. 방해 금지는 켜기/끄기 스위치 줄 + 시간 줄(켜져 있을 때만 활성)이고, 처음엔 꺼짐(서버 시각 null)입니다
     - 계정 관리(내 이메일 · 차단한 친구 수), 비밀번호 변경(PATCH /me/password, "비밀번호가 기억나지 않나요?" → 비밀번호 찾기), 회원 탈퇴(DELETE /me, 안내 문구는 서버가 실제로 하는 일에 맞춤), 차단한 친구(GET · DELETE /api/blocks)

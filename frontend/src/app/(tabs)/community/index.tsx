@@ -4,23 +4,43 @@
  * - 오른쪽 위 돋보기: 검색 (/search, 다른 커뮤니티 화면과 같은 테두리 없는 아이콘)
  * - 이번 주 챌린지 배너: 챌린지 상세 (/challenge)
  * - HOT 게시글 2개 (제목 줄을 누르면 HOT 게시글 목록)
- * - 게시판 4개: 자유 · 러닝 팁 · 장비 · 부상 (누르면 그 게시판 글 목록)
+ * - 게시판 6개: 자유 · 러닝 팁 · 장비 · 부상 · 코스 후기 · 크루 모집 (누르면 그 게시판 글 목록). 게시판마다 가장 최근 글 제목을 보여 줘요
  * - 오른쪽 아래 + 버튼: 내가 쓴 글 · 글쓰기 메뉴
  *
- * TODO(API): 지금은 constants/community.ts의 예시 데이터예요.
+ * 서버 연결: HOT GET /api/posts?sort=popular&size=2, 게시판 최근 글 GET /api/posts?board=FREE&size=1 (게시판마다)
+ * 챌린지는 서버에 아직 없어서 예시예요 (constants/community.ts).
  */
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronRightIcon, HeartIcon } from '@/components/common/icons';
+import { LoadState } from '@/components/common/load-state';
 import { SearchButton, WriteFab } from '@/components/community/parts';
-import { BOARDS, CHALLENGE, findBoard, POSTS, sortPosts } from '@/constants/community';
+import { BOARDS, CHALLENGE, findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
+import { usePostPages } from '@/hooks/use-posts';
+import { fetchPostPage } from '@/lib/posts';
 
 export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
-  const hot = sortPosts(POSTS, 'popular').slice(0, 2);
+  const hot = usePostPages('/api/posts?sort=popular', 2);
+  // 게시판마다 가장 최근 글 제목 (게시판 key → 제목, 글이 없으면 ''). 화면에 돌아올 때마다 새로 받아요
+  const [latest, setLatest] = useState<Record<string, string>>({});
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      for (const b of BOARDS) {
+        fetchPostPage(`/api/posts?board=${b.key}`, 0, 1)
+          .then((page) => !cancelled && setLatest((old) => ({ ...old, [b.key]: page.content[0]?.title ?? '' })))
+          .catch(() => {}); // 못 받으면 제목 줄만 비워 둬요 (HOT 쪽에서 오류를 보여 줘요)
+      }
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   return (
     <View style={styles.screen}>
@@ -51,14 +71,16 @@ export default function CommunityScreen() {
             <Text style={styles.cardTitle}>HOT 게시글</Text>
             <ChevronRightIcon color={Palette.hint} size={18} />
           </Pressable>
-          {hot.map((p, i) => (
+          {!hot.posts && <LoadState error={hot.error} onRetry={hot.retry} />}
+          {hot.posts?.length === 0 && <Text style={styles.hotEmpty}>아직 글이 없어요</Text>}
+          {hot.posts?.map((p, i) => (
             <Pressable
               key={p.id}
               style={[styles.hotRow, i > 0 && styles.line]}
-              onPress={() => router.push({ pathname: '/posts/[id]', params: { id: p.id } })}
+              onPress={() => router.push({ pathname: '/posts/[id]', params: { id: String(p.id) } })}
               accessibilityRole="button"
               accessibilityLabel={p.title}>
-              {/* Figma처럼 자유 게시판은 "자유", 나머지는 한 글자(팁 · 장 · 부) */}
+              {/* Figma처럼 자유 게시판은 "자유", 나머지는 한 글자(팁 · 장 · 부 · 코 · 크) */}
               <Text style={styles.hotBadge}>{p.board === 'FREE' ? '자유' : findBoard(p.board)?.short}</Text>
               <Text style={styles.hotTitle} numberOfLines={1}>
                 {p.title}
@@ -87,7 +109,7 @@ export default function CommunityScreen() {
               <View style={styles.boardText}>
                 <Text style={styles.boardName}>{b.name} 게시판</Text>
                 <Text style={styles.boardLatest} numberOfLines={1}>
-                  {b.latest}
+                  {latest[b.key] === '' ? '아직 글이 없어요' : (latest[b.key] ?? ' ') /* 받는 동안은 빈칸 (줄 높이 유지) */}
                 </Text>
               </View>
               <ChevronRightIcon color={Palette.ink} size={20} />
@@ -195,6 +217,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Palette.accent,
     backgroundColor: Palette.ink,
+  },
+  hotEmpty: {
+    paddingVertical: 16,
+    textAlign: 'center',
+    fontSize: 13,
+    color: Palette.hint,
   },
   hotTitle: {
     flex: 1,
