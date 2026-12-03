@@ -39,6 +39,12 @@ export function formatPace(meters: number, totalSec: number, unit: DistanceUnit)
   return `${m}'${s}"`;
 }
 
+/** 서버가 받는 시각 모양: 폰 시간 그대로 "2026-10-02T07:12:05" (서버도 한국 시간이에요) */
+export function toServerTime(date: Date) {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+}
+
 /**
  * 소모 칼로리 (대략값): 1km 달릴 때마다 몸무게(kg) × 1.036 kcal
  * TODO: 지금은 몸무게를 65kg으로 가정해요. 서버 내 정보(weightKg)를 받으면 그 값으로 바꿔요.
