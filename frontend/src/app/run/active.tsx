@@ -22,10 +22,16 @@
  * - 코스에서 50m 넘게 벗어나면 아래쪽에 "코스에서 120m 벗어났어요" 안내가 떠요.
  *
  * 안드로이드 뒤로 가기 버튼은 막아 뒀어요 (실수로 러닝이 끊기지 않게).
+ *
+ * 화면을 끄면 (전원 버튼 · 홈 버튼으로 나가면)
+ * - Expo Go에서는 앱이 화면 밖에 있는 동안 GPS가 멈춰요. 시간은 계속 흐르고, 돌아오면 마지막 위치와 지금 위치를
+ *   직선으로 이어서 거리를 더해요. 그래서 달리는 중에 나갔다가 5초 넘게 지나 돌아오면 그 사실을 아래에 알려 줘요.
+ * - 처음 러닝할 때 한 번 "잠금 버튼을 써 주세요" 안내를 띄워요 (폰에 한 번 띄웠다고 적어 둬요).
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
@@ -48,6 +54,13 @@ import { isGoalReached } from '@/utils/run-goal';
 const CONTROLS_WIDTH = 64 + 28 + 92 + 28 + 64;
 const HOLD_TO_STOP_MS = 2000; // 종료 버튼을 이만큼 눌러야 끝나요 (달리는 중 · 일시정지 둘 다)
 const OFF_COURSE_M = 50; // 코스에서 이보다 멀어지면 "코스에서 벗어났어요" 안내
+const AWAY_NOTICE_SEC = 5; // 화면 밖에 이보다 오래 있다 돌아오면 "직선으로 계산해요" 안내
+const LOCK_HINT_KEY = 'run.lockHintShown'; // "잠금 버튼을 써 주세요"를 이 폰에서 띄웠는지 (폰에 저장)
+
+/** 초 → "40초", "3분" */
+function awayLabel(sec: number) {
+  return sec < 60 ? `${sec}초` : `${Math.round(sec / 60)}분`;
+}
 const STATUS_LABEL = {
   running: '러닝 중',
   paused: '일시정지',
@@ -66,6 +79,38 @@ export default function RunActiveScreen() {
   // (렌더링 중에 상태를 맞추는 React 권장 방식: 값이 다를 때만 바꿔서 무한 반복되지 않아요)
   const [shown, setShown] = useState(status);
   if (status !== 'finished' && status !== shown) setShown(status);
+
+  // 화면 밖으로 나갔다 돌아오면: 달리는 중이었으면 그동안은 직선으로 계산된다고 알려 줘요
+  const statusRef = useRef(status); // 아래 이벤트 안에서 지금 상태를 읽으려고 적어 둬요
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  useEffect(() => {
+    let leftAt: number | null = null; // 달리는 중에 화면 밖으로 나간 시각
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        // 직접 일시정지한 동안은 거리를 더하지 않으니까, 달리는 중(자동 일시정지 포함)일 때만 기억해요
+        const s = statusRef.current;
+        leftAt = s === 'running' || s === 'autoPaused' ? Date.now() : null;
+      } else if (state === 'active' && leftAt !== null) {
+        const sec = Math.round((Date.now() - leftAt) / 1000);
+        leftAt = null;
+        if (sec >= AWAY_NOTICE_SEC) setNotice(`화면이 꺼진 ${awayLabel(sec)} 동안은 거리를 직선으로 계산해요`);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  // 처음 러닝할 때 한 번만: 전원 버튼 대신 잠금 버튼을 쓰라고 알려 줘요
+  useEffect(() => {
+    AsyncStorage.getItem(LOCK_HINT_KEY)
+      .then((shownBefore) => {
+        if (shownBefore) return;
+        setNotice('화면을 끄면 거리가 부정확해요. 잠금 버튼을 써 주세요');
+        return AsyncStorage.setItem(LOCK_HINT_KEY, 'true');
+      })
+      .catch(() => {}); // 폰 저장소를 못 쓰면 안내 없이 넘어가요
+  }, []);
 
   // 안드로이드 뒤로 가기 막기 (true를 돌려주면 "내가 처리했어요"라는 뜻이라 화면이 안 닫혀요)
   useEffect(() => {
