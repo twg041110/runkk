@@ -58,11 +58,11 @@ public class CourseService {
     public record Feature(String type, String name) {
     }
 
-    /** 목록 카드에 쓰는 코스 정보 */
+    /** 목록 카드에 쓰는 코스 정보. 카드의 작은 경로 그림 · 추천 배지에 쓰도록 경로(routeData)와 추천 달도 같이 준다 */
     public record Summary(Long courseId, String name, String region, String startPlace, Double startLat,
             Double startLng, Member.Level difficulty, BigDecimal distanceKm, Integer expectedMinutes,
-            Integer elevationM, boolean loop, List<Feature> features, double avgRating, long reviewCount,
-            long weeklyRunners, boolean saved) {
+            Integer elevationM, boolean loop, String routeData, String recommendedMonth, List<Feature> features,
+            double avgRating, long reviewCount, long weeklyRunners, boolean saved) {
     }
 
     public record Detail(Long courseId, String name, String description, String region, String startPlace,
@@ -201,7 +201,8 @@ public class CourseService {
         Long id = c.getCourseId();
         return new Summary(id, c.getName(), c.getRegion(), c.getStartPlace(), c.getStartLat(), c.getStartLng(),
                 c.getDifficulty(), c.getDistanceKm(), c.getExpectedMinutes(), c.getElevationM(), c.isLoop(),
-                s.features(id), s.avg(id), s.count(id), s.runners(id), s.saved(id));
+                c.getRouteData(), c.getRecommendedMonth(), s.features(id), s.avg(id), s.count(id), s.runners(id),
+                s.saved(id));
     }
 
     private static Review toReview(CourseReview r, Long me) {

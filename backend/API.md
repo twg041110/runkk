@@ -76,7 +76,7 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| GET | `/?region=&difficulty=BEGINNER\|INTERMEDIATE\|ADVANCED&maxKm=&keyword=` 🔓 | 코스 목록입니다. 별점 평균, 후기 수, 이번 주 러너 수, 저장 여부가 함께 옵니다. |
+| GET | `/?region=&difficulty=BEGINNER\|INTERMEDIATE\|ADVANCED&maxKm=&keyword=` 🔓 | 코스 목록입니다. 별점 평균, 후기 수, 이번 주 러너 수, 저장 여부, 경로(`routeData`: `[[위도, 경도], ...]` JSON 글자), 추천 달(`recommendedMonth`: 예 `"4,5,9,10"`)이 함께 옵니다. |
 | GET | `/{courseId}` 🔓 | 코스 상세입니다. 특징 목록, 초보 팁, 경로(`routeData`)가 들어 있습니다. |
 | POST / DELETE | `/{courseId}/save` | 코스를 저장하거나 저장을 취소합니다. |
 | GET | `/saved` | 내가 저장한 코스입니다. |
