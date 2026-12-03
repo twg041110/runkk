@@ -204,7 +204,11 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
   - `(auth)/login`: 로그인, `(auth)/signup`: 회원가입 (이메일 인증 · 비밀번호 · 프로필 · 주간 목표 4단계), `(auth)/password-reset`: 비밀번호 찾기. 입력 부품은 `components/auth/form.tsx`
   - `(tabs)`: 홈, 커뮤니티, 코스, 친구, 크루 (탭 바는 `components/common/app-tabs.tsx`)
   - `profile`: 내 정보 (탭이 아니라 홈 오른쪽 위 버튼으로 들어감)
-  - `settings/*`: 설정 화면들 (main에 합쳐짐)
+  - `settings/*`: 설정 화면들. 서버와 연결돼 있습니다
+    - 설정 값(알림 · 방해 금지 · 거리 단위 · 음성 안내 · 자동 일시정지 · 화면 켜짐)은 `hooks/use-settings.tsx`가 로그인할 때 서버(GET /api/members/me/settings)에서 받고, 바꾸면 PATCH로 저장합니다(실패하면 원래 값 + 안내). 계정 없이 들어오면 폰 안에서만 바뀝니다. 방해 금지는 켜기/끄기 스위치 줄 + 시간 줄(켜져 있을 때만 활성)이고, 처음엔 꺼짐(서버 시각 null)입니다
+    - 계정 관리(내 이메일 · 차단한 친구 수), 비밀번호 변경(PATCH /me/password, "비밀번호가 기억나지 않나요?" → 비밀번호 찾기), 회원 탈퇴(DELETE /me, 안내 문구는 서버가 실제로 하는 일에 맞춤), 차단한 친구(GET · DELETE /api/blocks)
+    - 계정 없이 들어오면 계정 관리에는 "로그인하지 않았어요"와 "로그인하기"만 보입니다
+    - 설정 화면의 안내(Toast)는 `settings/_layout.tsx`가 한 곳에서 띄웁니다(`settings.notice`)
   - `run/*`: 바로 러닝 흐름 (시작 → 위치 권한 → 카운트다운 → 러닝 중 → 결과, main에 합쳐짐). 러닝 상태는 `hooks/use-run-session.tsx`, 지도는 `components/run/run-map.tsx`(폰) · `run-map.web.tsx`(웹은 격자 그림)
     - 목표 정하고 달리기: `run/goal.tsx`(거리 · 시간 휠), 진행 막대 `components/run/goal-progress.tsx`, 달성 계산 `utils/run-goal.ts`
     - 코스 정하고 달리기: `run/course.tsx`(목록) → `run/course-detail.tsx` → `run/course-time.tsx`(목표 시간). 코스는 서버에서 받습니다(GET /api/courses, `lib/courses.ts` · `hooks/use-courses.ts`). 왕복 · 순환 배지는 경로 모양으로 계산하고, 난이도는 서버 difficulty, "추천" 배지는 이번 달이 그 코스의 추천 달(`recommendedMonth`)일 때 뜹니다. 코스 이탈 안내는 `utils/geo.ts`

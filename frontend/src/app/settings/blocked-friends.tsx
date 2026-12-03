@@ -2,27 +2,63 @@
  * 차단한 친구 (Figma: 차단한 친구, 차단한 친구 - 차단 해제 후)
  * 들어오는 곳: 설정 → 계정 관리 → 차단한 친구
  *
- * "차단 해제"를 누르면 목록에서 빠지고 아래에 안내가 잠깐 떠요.
+ * 목록은 서버의 내 차단 목록(GET /api/blocks)이에요.
+ * "차단 해제"를 누르면 서버에 보내고(DELETE /api/blocks/{회원 번호}) 목록에서 빠지며 아래에 안내가 잠깐 떠요.
  * 마지막 한 명까지 해제하면 "차단한 친구가 없어요" 빈 화면이 나와요.
+ * (차단하기는 친구 화면에서 해요. 친구 화면은 친구 담당 파일이에요)
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LoadState } from '@/components/common/load-state';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Toast } from '@/components/common/toast';
 import { Palette } from '@/constants/theme';
-import { useSettings, type BlockedFriend } from '@/hooks/use-settings';
+import { api, errorMessage } from '@/lib/api';
+
+/** 서버가 주는 차단 한 줄 (backend SafetyController.BlockItem) */
+type BlockItem = { blockId: number; member: { memberId: number; nickname: string }; createdAt: string };
+
+/** "2026-10-23T14:00:00" → "10월 23일" */
+const blockedDate = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
 
 export default function BlockedFriendsScreen() {
-  const { settings, update } = useSettings();
+  const [list, setList] = useState<BlockItem[] | null>(null); // null = 받는 중
+  const [loadError, setLoadError] = useState('');
+  const [tries, setTries] = useState(0); // 다시 시도를 누르면 1씩 늘어서 다시 받아요
   const [toast, setToast] = useState('');
 
-  const unblock = (friend: BlockedFriend) => {
-    // TODO: 서버가 생기면 DELETE /api/friends/blocks/{id} 같은 API로 보내요 (친구 담당과 이름 정하기)
-    // filter: 해제한 친구만 빼고 나머지로 새 목록을 만들어요
-    update({ blockedFriends: settings.blockedFriends.filter((f) => f.id !== friend.id) });
-    setToast(`${friend.name} 님의 차단을 해제했어요`);
+  useEffect(() => {
+    api<BlockItem[]>('GET', '/api/blocks')
+      .then(setList)
+      .catch((e) => setLoadError(errorMessage(e)));
+  }, [tries]);
+
+  const unblock = async (item: BlockItem) => {
+    try {
+      await api('DELETE', `/api/blocks/${item.member.memberId}`);
+      // filter: 해제한 친구만 빼고 나머지로 새 목록을 만들어요
+      setList((prev) => (prev ?? []).filter((b) => b.blockId !== item.blockId));
+      setToast(`${item.member.nickname} 님의 차단을 해제했어요`);
+    } catch (e) {
+      setToast(errorMessage(e));
+    }
   };
+
+  if (list === null) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title="차단한 친구" />
+        <LoadState
+          error={loadError}
+          onRetry={() => {
+            setLoadError('');
+            setTries((t) => t + 1);
+          }}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -30,8 +66,8 @@ export default function BlockedFriendsScreen() {
 
       {/* FlatList: 목록을 그리는 부품. 항목이 많아져도 화면에 보이는 것만 그려서 빨라요 */}
       <FlatList
-        data={settings.blockedFriends}
-        keyExtractor={(friend) => String(friend.id)}
+        data={list}
+        keyExtractor={(item) => String(item.blockId)}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <Text style={styles.guide}>
@@ -43,13 +79,17 @@ export default function BlockedFriendsScreen() {
           <View style={styles.card}>
             {/* 프로필 사진 대신 이름 첫 글자 동그라미 */}
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{item.name.slice(0, 1)}</Text>
+              <Text style={styles.avatarText}>{item.member.nickname.slice(0, 1)}</Text>
             </View>
             <View style={styles.texts}>
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.date}>{item.blockedAt}에 차단함</Text>
+              <Text style={styles.name}>{item.member.nickname}</Text>
+              <Text style={styles.date}>{blockedDate(item.createdAt)}에 차단함</Text>
             </View>
-            <Pressable style={styles.unblock} onPress={() => unblock(item)} accessibilityRole="button">
+            <Pressable
+              style={styles.unblock}
+              onPress={() => unblock(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.member.nickname} 차단 해제`}>
               <Text style={styles.unblockText}>차단 해제</Text>
             </Pressable>
           </View>

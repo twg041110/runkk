@@ -12,7 +12,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
-import { LoadState } from '@/components/run/load-state';
+import { LoadState } from '@/components/common/load-state';
 import { useRunClose } from '@/components/run/run-close';
 import { RunMap } from '@/components/run/run-map';
 import { Palette } from '@/constants/theme';

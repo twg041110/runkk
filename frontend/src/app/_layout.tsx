@@ -63,7 +63,7 @@ export default function RootLayout() {
       {/* signOut: 로그인 토큰도 같이 지워요 (토큰은 로그인 · 회원가입 화면이 setToken으로 넣어요) */}
       <AuthContext value={{ signIn: () => setSignedIn(true), signOut }}>
         {/* 설정 값(거리 단위, 알림 등)을 모든 화면이 같이 쓰도록 감싼다 */}
-        <SettingsProvider>
+        <SettingsProvider signedIn={signedIn}>
           {/* 친구 · 크루 · 코스 추천에서 입력한 값을 탭끼리 함께 쓰도록 감싼다 (hooks/use-local-data.tsx) */}
           <LocalDataProvider>
           {/* 로그인 전에는 로그인 화면만, 로그인 후에는 탭 화면만 열린다 */}
@@ -92,10 +92,11 @@ export default function RootLayout() {
             <Stack.Protected guard={!signedIn}>
               <Stack.Screen name="(auth)/login" />
               <Stack.Screen name="(auth)/signup" />
-              <Stack.Screen name="(auth)/password-reset" />
               {/* 회원가입 중 약관 "보기" (설정의 약관 화면과 같은 화면) */}
               <Stack.Screen name="(auth)/terms/[type]" />
             </Stack.Protected>
+            {/* 비밀번호 찾기: 로그인 화면에서도, 로그인한 뒤 설정 → 비밀번호 변경에서도 열려요 */}
+            <Stack.Screen name="(auth)/password-reset" />
           </Stack>
           </LocalDataProvider>
         </SettingsProvider>

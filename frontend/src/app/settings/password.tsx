@@ -4,20 +4,19 @@
  *
  * 새 비밀번호 조건(8자 이상 · 영문 포함 · 숫자 포함)은 입력하는 대로 체크가 채워지고,
  * 세 칸이 모두 맞아야 아래 "비밀번호 변경" 버튼을 누를 수 있어요.
+ * 서버(PATCH /api/members/me/password)에 보내고, 서버가 "현재 비밀번호가 맞지 않아요."라고 하면 현재 비밀번호 칸 밑에 보여 줘요.
+ * "비밀번호가 기억나지 않나요?"는 비밀번호 찾기 화면((auth)/password-reset)을 열어요.
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckIcon, EyeIcon } from '@/components/common/icons';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Palette } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
-
-// TODO: 서버가 생기면 PATCH /api/me/password로 보내고, 서버가 "현재 비밀번호가 틀림"이라고 답하면 오류를 보여줘요.
-// 지금은 서버가 없어서, 테스트용으로 현재 비밀번호가 이 값일 때만 맞는 것으로 처리해요.
-const FAKE_CURRENT_PASSWORD = 'runkk1234';
+import { api, ApiError, errorMessage } from '@/lib/api';
 
 export default function PasswordScreen() {
   const insets = useSafeAreaInsets();
@@ -26,6 +25,8 @@ export default function PasswordScreen() {
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [currentError, setCurrentError] = useState(false); // 현재 비밀번호가 틀렸는지
+  const [submitError, setSubmitError] = useState(''); // 그 밖의 실패 (서버 연결 등)
+  const [busy, setBusy] = useState(false); // 서버에 보내는 중
 
   // 새 비밀번호 조건. 정규식(/[a-zA-Z]/)은 "영문 글자가 하나라도 있나?"를 검사해요.
   const rules = [
@@ -37,9 +38,17 @@ export default function PasswordScreen() {
   // 버튼을 누를 수 있는 조건: 현재 비밀번호 입력 + 조건 3개 통과 + 확인 칸 일치
   const canSubmit = current.length > 0 && rules.every((rule) => rule.ok) && matches;
 
-  const handleSubmit = () => {
-    if (current !== FAKE_CURRENT_PASSWORD) {
-      setCurrentError(true);
+  const handleSubmit = async () => {
+    if (busy) return;
+    setBusy(true);
+    setSubmitError('');
+    try {
+      await api('PATCH', '/api/members/me/password', { currentPassword: current, newPassword: next });
+    } catch (e) {
+      // 400 "현재 비밀번호가 맞지 않아요." → 현재 비밀번호 칸을 빨갛게. 그 밖의 오류는 버튼 위에 안내
+      if (e instanceof ApiError && e.status === 400 && e.message.includes('현재 비밀번호')) setCurrentError(true);
+      else setSubmitError(errorMessage(e));
+      setBusy(false);
       return;
     }
     // 계정 관리 화면으로 돌아가면서 "비밀번호를 바꿨어요" 안내를 띄우게 해요
@@ -64,8 +73,7 @@ export default function PasswordScreen() {
             error={currentError}
           />
           {currentError && <Text style={styles.error}>현재 비밀번호가 맞지 않아요.</Text>}
-          {/* TODO: 비밀번호 찾기 화면(로그인 담당)이 생기면 연결해요 */}
-          <Pressable style={styles.link} accessibilityRole="button">
+          <Pressable style={styles.link} onPress={() => router.push('/password-reset')} accessibilityRole="button">
             <Text style={styles.linkText}>비밀번호가 기억나지 않나요?</Text>
           </Pressable>
         </View>
@@ -91,13 +99,15 @@ export default function PasswordScreen() {
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]}>
+        {submitError !== '' && <Text style={[styles.error, styles.center]}>{submitError}</Text>}
         <Pressable
           style={[styles.button, !canSubmit && styles.buttonDisabled]}
           onPress={handleSubmit}
           disabled={!canSubmit}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canSubmit }}>
-          <Text style={styles.buttonLabel}>비밀번호 변경</Text>
+          accessibilityLabel="비밀번호 변경"
+          accessibilityState={{ disabled: !canSubmit, busy }}>
+          {busy ? <ActivityIndicator color={Palette.surface} /> : <Text style={styles.buttonLabel}>비밀번호 변경</Text>}
         </Pressable>
       </View>
     </View>
@@ -185,6 +195,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     color: Palette.ink,
+  },
+  center: {
+    textAlign: 'center',
   },
   error: {
     fontSize: 13,

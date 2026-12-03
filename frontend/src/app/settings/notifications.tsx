@@ -4,7 +4,10 @@
  *
  * - "푸시 알림 받기"를 끄면 아래 알림 스위치가 모두 흐려지고 누를 수 없어요.
  *   (세부 값은 지우지 않고 남겨 둬서, 다시 켜면 예전 값 그대로 돌아와요)
- * - 방해 금지 시간을 누르면 아래에서 시트가 올라와 시작·종료 시각을 골라요.
+ * - 방해 금지는 두 줄이에요. 첫 줄 스위치로 켜고 끄고, 켜져 있을 때만 둘째 줄(방해 금지 시간)을 눌러서
+ *   아래에서 올라오는 시트로 시작·종료 시각을 골라요. 꺼져 있으면 시간 줄은 흐리게 보이고 안 눌려요.
+ *   처음 가입하면 방해 금지는 꺼져 있어요.
+ * - 바꾼 값은 서버에 저장돼요 (hooks/use-settings.tsx).
  */
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -77,10 +80,20 @@ export default function NotificationSettingsScreen() {
 
         <SettingSection title="방해 금지">
           <SettingRow
+            title="방해 금지"
+            description="정한 시간에는 알림을 보내지 않아요"
+            switchValue={settings.quietEnabled}
+            // 켤 때는 기억해 둔 시각(처음엔 22:00 ~ 07:00)도 같이 저장해요
+            onSwitch={(next) =>
+              update({ quietEnabled: next, quietStart: settings.quietStart, quietEnd: settings.quietEnd })
+            }
+            disabled={off}
+          />
+          <SettingRow
             title="방해 금지 시간"
             value={`${formatTime(settings.quietStart)} ~ ${formatTime(settings.quietEnd)}`}
             onPress={() => setSheetOpen(true)}
-            disabled={off}
+            disabled={off || !settings.quietEnabled}
           />
         </SettingSection>
       </ScrollView>
@@ -178,6 +191,7 @@ function QuietHoursPicker({
         accessibilityRole="button">
         <Text style={pickerStyles.saveLabel}>저장</Text>
       </Pressable>
+
     </View>
   );
 }
