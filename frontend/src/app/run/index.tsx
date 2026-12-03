@@ -22,16 +22,9 @@ import { useRunClose } from '@/components/run/run-close';
 import { Palette } from '@/constants/theme';
 import { useLocationCheck } from '@/hooks/use-location-check';
 import { useRunSession } from '@/hooks/use-run-session';
-import { api, hasToken } from '@/lib/api';
+import { api, hasToken, type WeeklySummary } from '@/lib/api';
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
-
-/** 서버가 주는 이번 주 요약 (backend RunDto.WeeklySummary 중 쓰는 값만). days는 월요일부터 7개 */
-type WeeklySummary = {
-  totalKm: number;
-  weeklyGoalKm: number | null; // 회원가입 때 정한 주간 목표 (안 정했으면 null)
-  days: { date: string; distanceKm: number }[];
-};
 
 export default function RunStartScreen() {
   const insets = useSafeAreaInsets();

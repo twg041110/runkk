@@ -74,3 +74,11 @@ export type TokenResponse = { accessToken: string; tokenType: string; expiresIn:
 
 /** 이메일 · 닉네임 중복 확인 응답 */
 export type AvailableResponse = { available: boolean };
+
+/** 이번 주 러닝 요약 (GET /api/runs/weekly, backend RunDto.WeeklySummary 중 쓰는 값만). days는 월요일부터 7개 */
+export type WeeklySummary = {
+  totalKm: number;
+  runCount: number;
+  weeklyGoalKm: number | null; // 회원가입 때 정한 주간 목표 (안 정했으면 null)
+  days: { date: string; distanceKm: number }[];
+};

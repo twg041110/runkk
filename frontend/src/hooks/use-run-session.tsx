@@ -23,7 +23,7 @@
 import * as Location from 'expo-location';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { Course } from '@/constants/courses';
+import type { Course } from '@/lib/courses';
 import { useSettings } from '@/hooks/use-settings';
 
 export type RunPoint = { lat: number; lng: number; at: number };
@@ -39,18 +39,6 @@ const MAX_SPEED_MPS = 12; // 이보다 빠르면 GPS가 튄 것
 const MIN_STEP_M = 2; // 이보다 짧게 움직이면 제자리에서 흔들린 것으로 보고 더하지 않아요
 const AUTO_PAUSE_AFTER_MS = 10_000;
 const NO_FIX_WEAK_AFTER_MS = 10_000; // 10초 동안 위치가 안 오면 GPS 약함
-
-/**
- * 이번 주 러닝 (러닝 시작 화면 카드, 목표 달성 팝업에 써요)
- * TODO(API): GET /api/runs/weekly 로 바꿔요. 지금은 Figma 예시 값이에요.
- */
-export const FAKE_WEEK = {
-  doneKm: 8.4,
-  goalKm: 15,
-  runCount: 4,
-  // 월~일 중 달린 날 (Figma 예시: 월, 수)
-  ranDays: [true, false, true, false, false, false, false],
-};
 
 type RunSession = {
   status: RunStatus;

@@ -5,6 +5,8 @@
  * - 공유하기: 폰의 공유 창(카카오톡, 메시지 등)을 열어요.
  * - 완료: 러닝 화면 전체가 흐려지며 홈으로 가요 (run-close.tsx의 fadeOut). 기록은 다 흐려진 뒤에 비워요.
  * - 이번 러닝으로 이번 주 목표를 넘기면 "이번 주 목표 달성!" 팝업이 떠요.
+ *   화면이 열릴 때 서버의 이번 주 요약(GET /api/runs/weekly)을 받아요. 아직 저장 전이라 이번 러닝은 빠져 있어서,
+ *   "이번 러닝 전 < 주간 목표 ≤ 이번 러닝 후"일 때만 띄워요. 계정 없이 들어왔거나 주간 목표가 없으면 안 띄워요.
  * - 목표 러닝이면 (Figma: 목표 정하고 달리기 - 러닝 결과 성공/실패/중간 종료)
  *   "목표 달성 / 목표 미달성" 배지, 결과 제목(예: "5km 30분 도전 성공!"), 큰 기록 옆에 달성률이나
  *   "12초 빨라요 / 14초 늦었어요"를 보여 줘요. 계산은 utils/run-goal.ts에 있어요.
@@ -14,9 +16,8 @@
  *
  * - 완료를 누르면 기록(경로 포함)을 서버에 저장해요 (POST /api/runs). 저장에 실패하면 안내를 띄우고 이 화면에 남아서
  *   다시 누를 수 있어요. 페이스 · 칼로리 · 달성률은 서버가 계산해요.
+ *   코스 러닝이면 서버 코스 번호(courseId)도 같이 보내요.
  * TODO: 계정 없이 시작한 사람(토큰 없음)은 아직 저장하지 않아요.
- * TODO(API): 코스 러닝은 courseId 없이 저장해요. 코스를 서버(GET /api/courses)에서 받게 되면 courseId도 보내요.
- * TODO(API): 이번 주 기록은 FAKE_WEEK(예시 값) 대신 GET /api/runs/weekly 로 받아요.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -29,9 +30,9 @@ import { useRunClose } from '@/components/run/run-close';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
 import { Palette } from '@/constants/theme';
-import { FAKE_WEEK, useRunSession, type RunGoal } from '@/hooks/use-run-session';
+import { useRunSession, type RunGoal } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
-import { api, errorMessage, hasToken } from '@/lib/api';
+import { api, errorMessage, hasToken, type WeeklySummary } from '@/lib/api';
 import { formatDistance, formatDuration, formatGoalLabel } from '@/utils/run-format';
 import { getCourseResult, getGoalResult } from '@/utils/run-goal';
 
@@ -77,9 +78,19 @@ export default function RunResultScreen() {
   const [notice, setNotice] = useState('');
 
   // 이번 주 목표: 이번 러닝 전에는 못 넘었는데, 이번 러닝으로 넘었으면 팝업을 띄워요
-  const weekKm = FAKE_WEEK.doneKm + distanceM / 1000;
-  const reachedNow = FAKE_WEEK.doneKm < FAKE_WEEK.goalKm && weekKm >= FAKE_WEEK.goalKm;
-  const [showGoal, setShowGoal] = useState(reachedNow);
+  const [week, setWeek] = useState<WeeklySummary | null>(null); // 이번 러닝 전 이번 주 요약 (서버)
+  useEffect(() => {
+    if (!hasToken()) return; // 계정 없이 시작했으면 서버 기록이 없어요
+    api<WeeklySummary>('GET', '/api/runs/weekly')
+      .then(setWeek)
+      .catch(() => {}); // 못 받으면 팝업 없이 넘어가요
+  }, []);
+  const beforeKm = Number(week?.totalKm ?? 0);
+  const goalKm = week?.weeklyGoalKm ? Number(week.weeklyGoalKm) : null;
+  const weekKm = beforeKm + distanceM / 1000; // 이번 러닝까지 더한 이번 주 거리
+  const reachedNow = goalKm !== null && beforeKm < goalKm && weekKm >= goalKm;
+  const [goalClosed, setGoalClosed] = useState(false); // 팝업을 닫았는지
+  const showGoal = reachedNow && !goalClosed;
 
   // 안드로이드 뒤로 가기로 러닝 중 화면에 돌아가지 않게 막아요
   useEffect(() => {
@@ -101,6 +112,7 @@ export default function RunResultScreen() {
           distanceKm: Number((distanceM / 1000).toFixed(2)),
           durationSec: Math.max(1, Math.round(elapsedSec)), // 서버는 1초 이상만 받아요
           startedAt: toServerTime(startedAt),
+          courseId: course?.id, // 코스 러닝이면 서버 코스 번호 (아니면 보내지 않아요)
           routePoints: points.map((p) => ({ lat: p.lat, lng: p.lng, recordedAt: toServerTime(new Date(p.at)) })),
         });
       } catch (e) {
@@ -203,9 +215,11 @@ export default function RunResultScreen() {
       <GoalModal
         visible={showGoal}
         weekKm={weekKm}
-        onClose={() => setShowGoal(false)}
+        goalKm={goalKm ?? 0}
+        runCount={(week?.runCount ?? 0) + 1}
+        onClose={() => setGoalClosed(true)}
         onWeekly={() => {
-          setShowGoal(false);
+          setGoalClosed(true);
           setNotice('주간 러닝 화면은 곧 만들 예정이에요');
         }}
       />
@@ -218,11 +232,15 @@ export default function RunResultScreen() {
 function GoalModal({
   visible,
   weekKm,
+  goalKm,
+  runCount,
   onClose,
   onWeekly,
 }: {
   visible: boolean;
-  weekKm: number;
+  weekKm: number; // 이번 러닝까지 더한 이번 주 거리
+  goalKm: number;
+  runCount: number; // 이번 러닝까지 센 이번 주 러닝 횟수
   onClose: () => void;
   onWeekly: () => void;
 }) {
@@ -235,7 +253,7 @@ function GoalModal({
           </View>
           <Text style={styles.modalTitle}>이번 주 목표 달성!</Text>
           <Text style={styles.modalMessage}>
-            {weekKm.toFixed(1)} / {FAKE_WEEK.goalKm}km · 이번 주 {FAKE_WEEK.runCount + 1}번 달렸어요
+            {weekKm.toFixed(1)} / {goalKm}km · 이번 주 {runCount}번 달렸어요
           </Text>
           {/* TODO: Figma의 "주간 최고기록 갱신" 칩은 서버에 최고기록이 생기면 추가해요 */}
           <View style={styles.modalButtons}>

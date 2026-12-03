@@ -1,0 +1,85 @@
+/**
+ * 러닝 코스: 서버(GET /api/courses, /api/courses/{id})에서 받아서 앱에서 쓰기 좋은 모양(Course)으로 바꿔요.
+ *
+ * 코스를 추가하려면 backend/src/main/resources/courses.json에 한 칸 더 쓰고 main에 합치면 돼요.
+ * 서버가 켜질 때 들어가고, 앱은 다음에 코스 목록을 열 때 바로 보여 줘요 (앱은 고칠 필요 없어요).
+ *
+ * 서버 값 → 앱 값
+ * - routeData("[[위도, 경도], ...]" 글자) → route
+ * - 왕복 / 순환: 경로가 갔다가 같은 길로 그대로 돌아오면(앞뒤가 대칭) 왕복, 출발점으로 돌아오기만 하면 순환,
+ *   출발점으로 안 돌아오는 코스(loop = false)는 배지 없음(null)
+ * - difficulty(BEGINNER 등) → 초급 · 중급 · 상급
+ * - recommendedMonth("4,5,9,10") → 이번 달이 들어 있으면 "추천" 배지
+ */
+import { api } from '@/lib/api';
+import { routeLength, type LatLng } from '@/utils/geo';
+
+export type Course = {
+  id: number; // 서버 코스 번호 (기록 저장 때 courseId로 보내요)
+  name: string;
+  place: string; // 출발하는 곳 (상세 화면 이름 아래)
+  level: '초급' | '중급' | '상급';
+  shape: '순환' | '왕복' | null; // 상세 지도 왼쪽 위 배지 (null이면 안 보여요)
+  recommended: boolean; // "추천" 배지 (이번 달이 추천 달인 코스)
+  route: LatLng[];
+  distanceM: number; // 경로를 따라 잰 길이 (완주 판단에 써요)
+  minutes: number; // 예상 시간
+};
+
+/** 서버가 주는 코스 (목록 · 상세 공통으로 쓰는 값만) */
+type ServerCourse = {
+  courseId: number;
+  name: string;
+  startPlace: string | null;
+  difficulty: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
+  distanceKm: number;
+  expectedMinutes: number | null;
+  loop: boolean;
+  routeData: string | null;
+  recommendedMonth: string | null;
+};
+
+const LEVEL = { BEGINNER: '초급', INTERMEDIATE: '중급', ADVANCED: '상급' } as const;
+
+/** 경로가 갔다가 같은 길로 돌아오는지 (앞에서 i번째 점 = 뒤에서 i번째 점) */
+function isOutAndBack(route: LatLng[]) {
+  return route.length >= 3 && route.every((p, i) => {
+    const q = route[route.length - 1 - i];
+    return p.lat === q.lat && p.lng === q.lng;
+  });
+}
+
+/** 서버 코스 → 앱 코스. 경로가 없거나 이상하면 null (화면에서 빼요) */
+function toCourse(c: ServerCourse): Course | null {
+  let route: LatLng[];
+  try {
+    route = (JSON.parse(c.routeData ?? '[]') as [number, number][]).map(([lat, lng]) => ({ lat, lng }));
+  } catch {
+    return null;
+  }
+  if (route.length < 2) return null;
+  const thisMonth = new Date().getMonth() + 1;
+  return {
+    id: c.courseId,
+    name: c.name,
+    place: c.startPlace ?? '',
+    level: LEVEL[c.difficulty] ?? '초급',
+    shape: !c.loop ? null : isOutAndBack(route) ? '왕복' : '순환',
+    recommended: (c.recommendedMonth ?? '').split(',').map(Number).includes(thisMonth),
+    route,
+    // 서버 distanceKm(예: 3.18)는 반올림한 값이라, 경로를 그대로 다 달려도 몇 m 모자랄 수 있어요. 경로로 직접 재요
+    distanceM: routeLength(route),
+    minutes: c.expectedMinutes ?? Math.round(Number(c.distanceKm) * 6), // 없으면 1km에 6분으로 계산
+  };
+}
+
+/** 코스 목록 (한 번에 50개까지. 코스가 그보다 많아지면 "더 보기"를 만들어야 해요) */
+export async function fetchCourses() {
+  const page = await api<{ content: ServerCourse[] }>('GET', '/api/courses?size=50');
+  return page.content.map(toCourse).filter((c): c is Course => c !== null);
+}
+
+/** 코스 하나 (상세 · 목표 시간 화면) */
+export async function fetchCourse(id: number) {
+  return toCourse(await api<ServerCourse>('GET', `/api/courses/${id}`));
+}
