@@ -3,9 +3,9 @@
  *
  * 아래 버튼
  * - 달리는 중:  [잠금]  [일시정지(노랑)]  [종료]
- *     · 종료는 1.5초 동안 길게 눌러야 끝나요. 누르는 동안 버튼 둘레에 링이 차올라요.
+ *     · 종료는 3초 동안 길게 눌러야 끝나요. 누르는 동안 버튼 둘레에 링이 차올라요.
  *     · 잠금을 누르면 화면이 어두워지고 다른 버튼이 안 눌려요. 잠금 버튼을 길게 누르면 풀려요.
- * - 일시정지:   [다시 시작(노랑)]  [종료]   ← 여기서는 종료를 한 번만 눌러도 끝나요.
+ * - 일시정지:   [다시 시작(노랑)]  [종료]   ← 여기서도 종료는 3초 동안 길게 눌러야 끝나요 (실수로 끝나지 않게).
  *
  * 위쪽 안내
  * - GPS 약함: 위치 정확도가 나쁘거나 10초 넘게 위치가 안 오면 어두운 안내가 떠요.
@@ -39,7 +39,7 @@ import { distanceToRoute } from '@/utils/geo';
 import { formatDuration, formatGoalLabel } from '@/utils/run-format';
 import { isGoalReached } from '@/utils/run-goal';
 
-const HOLD_TO_STOP_MS = 1500; // 종료 버튼을 이만큼 눌러야 끝나요
+const HOLD_TO_STOP_MS = 3000; // 종료 버튼을 이만큼 눌러야 끝나요 (달리는 중 · 일시정지 둘 다)
 const OFF_COURSE_M = 50; // 코스에서 이보다 멀어지면 "코스에서 벗어났어요" 안내
 const STATUS_LABEL = {
   running: '러닝 중',
@@ -144,9 +144,7 @@ export default function RunActiveScreen() {
           <LabeledButton label="다시 시작" onPress={resume} primary>
             <PlayIcon color={Palette.ink} size={34} />
           </LabeledButton>
-          <LabeledButton label="종료" onPress={end}>
-            <StopIcon color={Palette.ink} size={30} />
-          </LabeledButton>
+          <HoldToStopButton big onDone={end} onTap={() => setNotice('종료하려면 길게 눌러 주세요')} />
         </View>
       ) : (
         // 잠겼을 때는 아래 버튼들을 화면 낭독기에서도 숨겨요 (덮개 위 잠금 버튼만 보이게)
@@ -217,8 +215,9 @@ function LockButton({ locked, onLock, onUnlock }: { locked: boolean; onLock: () 
  * 길게 눌러 종료하는 버튼
  * 누르기 시작하면 0.03초마다 진행률(0~1)을 올려서 둘레 링을 채우고, 1이 되면 onDone을 불러요.
  * 중간에 손을 떼면 진행률을 0으로 되돌려요.
+ * big: 일시정지 화면의 큰 버튼(92) + 아래 "종료" 글자. 없으면 달리는 중의 작은 버튼(64)
  */
-function HoldToStopButton({ onDone, onTap }: { onDone: () => void; onTap: () => void }) {
+function HoldToStopButton({ big, onDone, onTap }: { big?: boolean; onDone: () => void; onTap: () => void }) {
   const [progress, setProgress] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -248,15 +247,15 @@ function HoldToStopButton({ onDone, onTap }: { onDone: () => void; onTap: () => 
   // 화면을 떠날 때 타이머 정리
   useEffect(() => stopTimer, []);
 
-  const size = 64;
+  const size = big ? 92 : 64;
   const ring = 4;
   const r = (size + ring * 2 + 4) / 2 - ring / 2; // 버튼 바깥쪽에 링을 그려요
   const box = size + ring * 2 + 4;
   const length = 2 * Math.PI * r;
   const holding = progress > 0;
 
-  return (
-    <View style={styles.holdWrap}>
+  const button = (
+    <View style={[styles.holdWrap, big && styles.holdWrapBig]}>
       {holding && (
         <Svg width={box} height={box} style={styles.ring} pointerEvents="none">
           <Circle cx={box / 2} cy={box / 2} r={r} stroke={Palette.border} strokeWidth={ring} fill="none" />
@@ -275,14 +274,22 @@ function HoldToStopButton({ onDone, onTap }: { onDone: () => void; onTap: () => 
         </Svg>
       )}
       <Pressable
-        style={[styles.smallButton, holding && styles.holding]}
+        style={[big ? [styles.bigButton, styles.white] : styles.smallButton, holding && styles.holding]}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         onPress={onTap} // 끝까지 누르기 전에 손을 떼면 "길게 눌러 주세요" 안내
         accessibilityRole="button"
         accessibilityLabel="종료 (길게 누르기)">
-        <StopIcon color={holding ? Palette.surface : Palette.ink} size={26} />
+        <StopIcon color={holding ? Palette.surface : Palette.ink} size={big ? 30 : 26} />
       </Pressable>
+    </View>
+  );
+  if (!big) return button;
+  // 일시정지 화면: 다시 시작 버튼처럼 아래에 "종료" 글자를 붙여요
+  return (
+    <View style={styles.labeled}>
+      {button}
+      <Text style={styles.labeledText}>종료</Text>
     </View>
   );
 }
@@ -437,6 +444,10 @@ const styles = StyleSheet.create({
     height: 64,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  holdWrapBig: {
+    width: 92,
+    height: 92,
   },
   ring: {
     position: 'absolute',
