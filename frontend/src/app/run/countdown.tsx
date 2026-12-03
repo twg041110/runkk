@@ -11,11 +11,14 @@ import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
+import { KeepScreenOn } from '@/components/run/keep-screen-on';
 import { Palette } from '@/constants/theme';
 import { useRunSession } from '@/hooks/use-run-session';
+import { useSettings } from '@/hooks/use-settings';
 
 export default function CountdownScreen() {
   const { start } = useRunSession();
+  const { settings } = useSettings();
   const [count, setCount] = useState(3);
   // 0 → 1로 1초 동안 움직이는 값. 숫자의 크기와 진하기를 여기에 맞춰 바꿔요
   const progress = useRef(new Animated.Value(0)).current;
@@ -52,6 +55,8 @@ export default function CountdownScreen() {
 
   return (
     <View style={styles.screen}>
+      {/* 설정이 켜져 있으면 카운트다운부터 화면이 저절로 꺼지지 않아요 */}
+      {settings.keepScreenOn && <KeepScreenOn />}
       <Animated.Text style={[styles.number, { opacity, transform: [{ scale }] }]} accessibilityLiveRegion="assertive">
         {count}
       </Animated.Text>
