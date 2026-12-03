@@ -7,14 +7,15 @@
  * - 댓글 목록: 답글은 원래 댓글 아래에 들여 써요. 댓글의 "답글"을 누르면 그 댓글에 답글을 달고, 내 댓글은 "삭제"할 수 있어요
  * - 오른쪽 위 ··· 메뉴: 내 글이면 수정 · 삭제, 다른 사람 글이면 신고 · 차단
  * - 계정 없이 들어왔으면 읽기만 돼요. 좋아요 · 댓글 · 메뉴를 누르면 "로그인이 필요해요" 시트가 떠요
+ * - 키보드가 올라오면 아래 댓글 입력칸이 키보드 바로 위로 올라와요 (useKeyboardBottom)
  *
  * 서버 연결: 글 GET /api/posts/{id}, 좋아요 POST · DELETE /api/posts/{id}/like,
  *   댓글 GET · POST /api/posts/{id}/comments, 댓글 삭제 DELETE /api/posts/comments/{id},
  *   글 삭제 DELETE /api/posts/{id}, 신고 POST /api/reports, 차단 POST /api/blocks/{회원 번호}
  */
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/common/bottom-sheet';
@@ -42,6 +43,7 @@ export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const postId = Number(id);
   const gate = useLoginGate();
+  const keyboardBottom = useKeyboardBottom();
 
   const [post, setPost] = useState<PostDetail | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
@@ -192,7 +194,7 @@ export default function PostScreen() {
   );
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.screen}>
       <TopBar
         title={`${findBoard(post.board)?.name ?? ''} 게시판`}
         right={
@@ -227,7 +229,7 @@ export default function PostScreen() {
           )}
           <View style={styles.counts}>
             <Pressable style={styles.like} onPress={like} hitSlop={8} accessibilityRole="button" accessibilityLabel="좋아요" accessibilityState={{ selected: post.liked }}>
-              <HeartIcon color={post.liked ? Palette.alert : Palette.muted} size={16} filled={post.liked} />
+              <HeartIcon color={post.liked ? Palette.alert : Palette.muted} size={22} filled={post.liked} />
               <Text style={styles.countText}>{post.likes}</Text>
             </Pressable>
             <Text style={styles.countText}>댓글 {post.comments}</Text>
@@ -247,7 +249,8 @@ export default function PostScreen() {
       </ScrollView>
 
       {/* 아래 댓글 입력칸 */}
-      <View style={[styles.inputBar, { paddingBottom: insets.bottom + 12 }]}>
+      {/* 키보드가 열려 있으면 키보드 바로 위, 닫혀 있으면 홈 바(아래 안전 영역) 위 */}
+      <View style={[styles.inputBar, { paddingBottom: (keyboardBottom > 0 ? keyboardBottom : insets.bottom) + 12 }]}>
         {replyTo && (
           <View style={styles.replyBar}>
             <Text style={styles.replyLabel}>{replyTo.author}님에게 답글 다는 중</Text>
@@ -324,8 +327,37 @@ export default function PostScreen() {
 
       <Toast message={notice} onHide={() => setNotice('')} bottom={96} />
       {gate.sheet}
-    </KeyboardAvoidingView>
+    </View>
   );
+}
+
+/**
+ * 키보드가 화면 맨 아래에서부터 덮는 높이 (닫혀 있으면 0)
+ * - 아이폰: 키보드 높이에 홈 바 자리까지 들어 있어요. 그래서 키보드가 열리면 홈 바 여백을 따로 더하지 않아요
+ * - 안드로이드: 화면이 맨 아래(내비게이션 바 뒤)까지 그려지고 키보드가 그 위를 덮어요.
+ *   알려 주는 키보드 높이에는 내비게이션 바가 빠져 있어서 아래 안전 영역(insets.bottom)을 더해요
+ */
+function useKeyboardBottom() {
+  const insets = useSafeAreaInsets();
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    // 아이폰은 키보드가 움직이기 시작할 때(Will), 안드로이드는 다 움직인 뒤(Did)에만 알려 줘요
+    const ios = Platform.OS === 'ios';
+    const change = (next: number, duration?: number) => {
+      // 아이폰은 키보드와 같은 속도로 입력칸도 부드럽게 움직여요 (React Native의 KeyboardAvoidingView와 같은 방법)
+      if (ios && duration) LayoutAnimation.configureNext(LayoutAnimation.create(duration, LayoutAnimation.Types.keyboard, 'opacity'));
+      setHeight(next);
+    };
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
+      change(e.endCoordinates.height + (ios ? 0 : insets.bottom), e.duration),
+    );
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => change(0, e.duration));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [insets.bottom]);
+  return height;
 }
 
 function MenuRow({ label, danger, onPress }: { label: string; danger?: boolean; onPress: () => void }) {
@@ -416,15 +448,15 @@ const styles = StyleSheet.create({
   counts: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 16,
   },
   like: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   countText: {
-    fontSize: 12,
+    fontSize: 14,
     color: Palette.muted,
   },
   commentTitle: {
