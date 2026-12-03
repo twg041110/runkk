@@ -1,8 +1,9 @@
 /**
  * 검색 (Figma: 검색)
  *
- * - 검색어를 넣고 키보드의 검색(완료)을 누르면 제목 · 내용에 그 말이 들어간 글을 보여 줘요
- * - 검색어가 비어 있으면: 최근 검색어(하나씩 · 전체 삭제), 인기 검색어 순위, 게시판에서 찾기
+ * - 검색어를 넣고 키보드의 검색(완료)을 누르면 제목 · 내용에 그 말이 들어간 글을 보여 줘요 (20개씩, 아래 "더 보기")
+ * - 검색어가 비어 있으면: 최근 검색어(하나씩 · 전체 삭제), 게시판에서 찾기
+ *   최근 검색어는 이 폰에만 저장해요 (AsyncStorage, 8개까지). 계정 없이 들어와도 검색할 수 있어요
  * - 검색어를 넣으면 검색창 오른쪽 끝에 회색 X가 생겨요. 누르면 검색어가 다 지워지고 첫 화면으로 돌아가요.
  *
  * 열리는 모션 (두 단계)
@@ -11,8 +12,9 @@
  *   뒤로가기(< · 안드로이드 뒤로)는 같은 전환을 거꾸로: ② 내용이 천천히 사라지고 → ① 검색창이 줄어들며 바탕이 걷혀 돋보기로 돌아가요.
  *   (뒤 화면 위에 투명하게 겹쳐 여는 화면이에요: app/_layout.tsx의 search 설정, app/search/_layout.tsx)
  *
- * TODO(API): 검색 GET /api/posts?keyword=. 최근 검색어 · 인기 검색어는 서버에 아직 없어요 (지금은 예시).
+ * 서버 연결: 검색 GET /api/posts?keyword=
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -21,9 +23,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ChevronLeftIcon, CloseIcon, SearchIcon } from '@/components/common/icons';
-import { PostList, SEARCH_SWAP, searchMotion } from '@/components/community/parts';
-import { BOARDS, POPULAR_SEARCHES, POSTS, RECENT_SEARCHES, sortPosts } from '@/constants/community';
+import { PostPages, SEARCH_SWAP, searchMotion } from '@/components/community/parts';
+import { BOARDS } from '@/constants/community';
 import { Palette } from '@/constants/theme';
+import { usePostPages } from '@/hooks/use-posts';
+
+const RECENT_KEY = 'community.recentSearches'; // 폰에 저장하는 이름
+const RECENT_MAX = 8;
 
 const EXPAND_MS = 320; // ① 검색창이 길어지며 바탕이 깔리는 시간
 const REVEAL_MS = 250; // ② 내용이 나타나는 시간
@@ -123,20 +129,28 @@ export default function SearchScreen() {
   const inkIconStyle = useAnimatedStyle(() => ({ opacity: 1 - interpolate(progress.get(), [SEARCH_SWAP, 1], [0, 1], 'clamp') }));
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState(''); // 검색 버튼을 누른 검색어 (비어 있으면 첫 화면)
-  const [recent, setRecent] = useState(RECENT_SEARCHES);
+  const [recent, setRecentState] = useState<string[]>([]);
+  const results = usePostPages(searched ? `/api/posts?keyword=${encodeURIComponent(searched)}` : null);
+
+  // 폰에 저장해 둔 최근 검색어를 꺼내요 (못 꺼내면 빈 목록)
+  useEffect(() => {
+    AsyncStorage.getItem(RECENT_KEY)
+      .then((saved) => saved && setRecentState(JSON.parse(saved)))
+      .catch(() => {});
+  }, []);
+  // 바꿀 때마다 폰에도 저장해요
+  const setRecent = (list: string[]) => {
+    setRecentState(list);
+    AsyncStorage.setItem(RECENT_KEY, JSON.stringify(list)).catch(() => {});
+  };
 
   const search = (word: string) => {
     const w = word.trim();
     if (!w) return;
     setQuery(w);
     setSearched(w);
-    setRecent([w, ...recent.filter((r) => r !== w)].slice(0, 8)); // 같은 말은 맨 앞으로
+    setRecent([w, ...recent.filter((r) => r !== w)].slice(0, RECENT_MAX)); // 같은 말은 맨 앞으로
   };
-
-  const results = sortPosts(
-    POSTS.filter((p) => p.title.includes(searched) || p.body.includes(searched)),
-    'latest',
-  );
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
@@ -192,9 +206,9 @@ export default function SearchScreen() {
           {searched ? (
             <>
               <Text style={styles.sectionTitle}>
-                "{searched}" 검색 결과 {results.length}개
+                "{searched}" 검색 결과{results.posts ? ` ${results.total}개` : ''}
               </Text>
-              <PostList posts={results} showBoard fromSearch />
+              <PostPages list={results} showBoard fromSearch empty="검색 결과가 없어요" />
             </>
           ) : (
             <>
@@ -220,20 +234,6 @@ export default function SearchScreen() {
                 ))}
               </View>
 
-              <View style={styles.card}>
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle}>인기 검색어</Text>
-                  <Text style={styles.clearAll}>오늘 기준</Text>
-                </View>
-                {POPULAR_SEARCHES.map((p, i) => (
-                  <Pressable key={p.word} style={[styles.rankRow, i > 0 && styles.line]} onPress={() => search(p.word)} accessibilityRole="button">
-                    <Text style={[styles.rank, i < 3 && styles.rankTop]}>{i + 1}</Text>
-                    <Text style={styles.rankWord}>{p.word}</Text>
-                    <Text style={styles.rankChange}>{changeLabel(p.change)}</Text>
-                  </Pressable>
-                ))}
-              </View>
-
               <Text style={styles.sectionTitle}>게시판에서 찾기</Text>
               <View style={styles.wrap}>
                 {BOARDS.map((b) => (
@@ -252,14 +252,6 @@ export default function SearchScreen() {
       </Animated.View>
     </View>
   );
-}
-
-/** 순위 변화: ▲ 2 (올라감) / ▼ 1 (내려감) / — (그대로) / NEW */
-function changeLabel(change: number | 'new') {
-  if (change === 'new') return 'NEW';
-  if (change > 0) return `▲ ${change}`;
-  if (change < 0) return `▼ ${-change}`;
-  return '—';
 }
 
 const styles = StyleSheet.create({
@@ -357,49 +349,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
     color: Palette.ink,
-  },
-  card: {
-    gap: 4,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: Palette.surface,
-  },
-  rankRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  line: {
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-  },
-  rank: {
-    width: 24,
-    height: 24,
-    lineHeight: 24,
-    borderRadius: 6,
-    overflow: 'hidden',
-    textAlign: 'center',
-    fontSize: 14,
-    fontWeight: '700',
-    color: Palette.muted,
-  },
-  rankTop: {
-    color: Palette.ink,
-    backgroundColor: Palette.accent,
-  },
-  rankWord: {
-    flex: 1,
-    fontSize: 15,
-    color: Palette.ink,
-  },
-  rankChange: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Palette.muted,
   },
   boardChip: {
     paddingVertical: 8,

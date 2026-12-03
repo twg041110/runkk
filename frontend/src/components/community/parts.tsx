@@ -4,20 +4,26 @@
  * - SearchButton: 돋보기 (검색 화면으로). 누르면 검색창이 이 자리에서 옆으로 늘어나며 나타나요 (app/search.tsx)
  * - Chips: 최신순 · 인기순 같은 고르기 버튼 줄
  * - PostList: 글 목록 카드 (누르면 글 상세)
+ * - PostPages: 서버에서 20개씩 받는 글 목록 (받는 중 · 오류 · 빈 목록 · "더 보기"까지)
  * - Avatar: 이름 첫 글자 동그라미
  * - WriteFab: 오른쪽 아래 + 버튼. 누르면 +가 반 바퀴쯤 돌아 X가 되고,
  *   "글쓰기 · 내가 쓴 글"이 버튼 자리에서 위로 올라오며 펼쳐져요 (Figma: 글쓰기 메뉴 오버레이)
+ *   계정 없이 들어왔으면 메뉴를 눌렀을 때 "로그인이 필요해요" 시트가 떠요
  */
 import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, interpolate, makeMutable, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ChevronLeftIcon, CommunityIcon, HeartIcon, PencilIcon, PlusIcon, SearchIcon } from '@/components/common/icons';
-import { avatarColor, findBoard, type Post } from '@/constants/community';
+import { LoadState } from '@/components/common/load-state';
+import { useLoginGate } from '@/components/common/login-sheet';
+import { avatarColor, findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
+import type { usePostPages } from '@/hooks/use-posts';
+import type { Post } from '@/lib/posts';
 
 export function TopBar({ title, right, onBack }: { title: string; right?: ReactNode; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
@@ -91,15 +97,15 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
  * 글 목록 카드. showBoard면 아랫줄에 게시판 이름도 보여 줘요 (HOT · 내가 쓴 글 · 검색 결과)
  * fromSearch: 검색 화면 안에서 쓸 때. 글 상세를 검색 묶음 안의 주소로 열어요 (app/search/_layout.tsx 참고)
  */
-export function PostList({ posts, showBoard, fromSearch }: { posts: Post[]; showBoard?: boolean; fromSearch?: boolean }) {
-  if (posts.length === 0) return <Text style={styles.empty}>아직 글이 없어요</Text>;
+export function PostList({ posts, showBoard, fromSearch, empty = '아직 글이 없어요' }: { posts: Post[]; showBoard?: boolean; fromSearch?: boolean; empty?: string }) {
+  if (posts.length === 0) return <Text style={styles.empty}>{empty}</Text>;
   return (
     <View style={styles.card}>
       {posts.map((p, i) => (
         <Pressable
           key={p.id}
           style={[styles.row, i > 0 && styles.rowLine]}
-          onPress={() => router.push({ pathname: fromSearch ? '/search/post/[id]' : '/posts/[id]', params: { id: p.id } })}
+          onPress={() => router.push({ pathname: fromSearch ? '/search/post/[id]' : '/posts/[id]', params: { id: String(p.id) } })}
           accessibilityRole="button"
           accessibilityLabel={p.title}>
           <Text style={styles.rowTitle} numberOfLines={1}>
@@ -124,6 +130,35 @@ export function PostList({ posts, showBoard, fromSearch }: { posts: Post[]; show
   );
 }
 
+/**
+ * 서버에서 받는 글 목록 (usePostPages의 결과를 그대로 넘겨요)
+ * 처음 받는 중이면 빙글빙글, 못 받았으면 "다시 시도", 더 있으면 아래에 "더 보기"
+ */
+export function PostPages({
+  list,
+  showBoard,
+  fromSearch,
+  empty,
+}: {
+  list: ReturnType<typeof usePostPages>;
+  showBoard?: boolean;
+  fromSearch?: boolean;
+  empty?: string;
+}) {
+  if (!list.posts) return <LoadState error={list.error} onRetry={list.retry} />;
+  return (
+    <>
+      <PostList posts={list.posts} showBoard={showBoard} fromSearch={fromSearch} empty={empty} />
+      {list.error !== '' && <Text style={styles.moreError}>{list.error}</Text>}
+      {list.hasNext && (
+        <Pressable style={styles.more} onPress={list.loadMore} disabled={list.loadingMore} accessibilityRole="button" accessibilityLabel="더 보기">
+          {list.loadingMore ? <ActivityIndicator color={Palette.ink} /> : <Text style={styles.moreLabel}>더 보기</Text>}
+        </Pressable>
+      )}
+    </>
+  );
+}
+
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name) }]}>
@@ -137,6 +172,7 @@ export function WriteFab() {
   // 메뉴를 열 때 + 버튼 위치를 재 둬요. 메뉴(화면 전체를 덮는 창) 안에 같은 버튼을 같은 자리에 다시 그리려고요
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
   const progress = useSharedValue(0); // 0: 닫힘(+) → 1: 열림(X)
+  const gate = useLoginGate(); // 계정 없이 들어왔으면 "로그인이 필요해요" 시트
 
   const open = () => {
     if (spot) return;
@@ -156,7 +192,7 @@ export function WriteFab() {
   const go = (path: '/posts/write' | '/community/mine') => {
     progress.set(0);
     setSpot(null);
-    router.push(path);
+    if (gate.check()) router.push(path);
   };
 
   const dimStyle = useAnimatedStyle(() => ({ opacity: progress.get() }));
@@ -192,6 +228,7 @@ export function WriteFab() {
           </View>
         )}
       </Modal>
+      {gate.sheet}
     </>
   );
 }
@@ -321,6 +358,25 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
     color: Palette.hint,
+  },
+  more: {
+    height: 48,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  moreLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  moreError: {
+    textAlign: 'center',
+    fontSize: 13,
+    color: Palette.alert,
   },
   avatar: {
     alignItems: 'center',
