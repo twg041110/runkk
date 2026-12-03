@@ -4,7 +4,8 @@
  * 아래 버튼
  * - 달리는 중:  [잠금]  [일시정지(노랑)]  [종료]
  *     · 종료는 2초 동안 길게 눌러야 끝나요. 누르는 동안 버튼 둘레에 링이 차올라요.
- *     · 잠금을 누르면 화면이 어두워지고 다른 버튼이 안 눌려요. 잠금 버튼을 길게 누르면 풀려요.
+ *     · 잠금을 누르면 화면이 어두워지고, 일시정지 · 종료 버튼이 사라지고 아무것도 안 눌려요.
+ *       아래의 "밀어서 잠금 해제"(아이폰 전화 받기처럼)를 오른쪽에서 왼쪽 끝까지 밀면 풀려요 (slide-to-unlock.tsx).
  * - 일시정지:   [다시 시작(노랑)]  [종료]   ← 여기서도 종료는 2초 동안 길게 눌러야 끝나요 (실수로 끝나지 않게).
  *
  * 위쪽 안내
@@ -33,6 +34,7 @@ import { Toast } from '@/components/common/toast';
 import { GoalProgress } from '@/components/run/goal-progress';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
+import { SlideToUnlock } from '@/components/run/slide-to-unlock';
 import { Palette } from '@/constants/theme';
 import { useRunSession } from '@/hooks/use-run-session';
 import { distanceToRoute } from '@/utils/geo';
@@ -147,18 +149,16 @@ export default function RunActiveScreen() {
           <HoldToStopButton big onDone={end} onTap={() => setNotice('종료하려면 길게 눌러 주세요')} />
         </View>
       ) : (
-        // 잠겼을 때는 아래 버튼들을 화면 낭독기에서도 숨겨요 (덮개 위 잠금 버튼만 보이게)
+        // 잠겼을 때는 아래 버튼들을 안 보이게 하고 화면 낭독기에서도 숨겨요 (자리는 그대로 둬서 위 내용이 움직이지 않게)
         <View
-          style={styles.controls}
+          style={[styles.controls, locked && styles.hidden]}
           accessibilityElementsHidden={locked}
           importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
           <LockButton
-            locked={locked}
             onLock={() => {
               setLocked(true);
-              setNotice('잠금 버튼을 길게 누르면 풀려요');
+              setNotice('왼쪽으로 밀면 잠금이 풀려요');
             }}
-            onUnlock={() => setLocked(false)}
           />
           <Pressable style={[styles.bigButton, styles.primary]} onPress={pause} accessibilityRole="button" accessibilityLabel="일시정지">
             <PauseIcon color={Palette.ink} size={40} />
@@ -167,15 +167,11 @@ export default function RunActiveScreen() {
         </View>
       )}
 
-      {/* 잠금: 화면 전체를 덮어서 아무것도 안 눌리게 하고, 잠금 버튼만 위로 다시 그려요.
-          아래 버튼 줄과 똑같은 모양이 되도록 일시정지 · 종료 자리에 같은 크기의 빈 칸을 둬요
-          (빈 칸이 없으면 줄 높이가 달라져서 잠금 버튼이 아래로 밀려요) */}
+      {/* 잠금: 화면 전체를 어둡게 덮어서 아무것도 안 눌리게 하고, 버튼 줄 자리에 "밀어서 잠금 해제"를 띄워요 */}
       {locked && (
-        <Pressable style={styles.lockOverlay} onPress={() => setNotice('잠금 버튼을 길게 누르면 풀려요')}>
-          <View style={[styles.controls, styles.lockOnly, { bottom: insets.bottom + 24 }]}>
-            <LockButton locked onLock={() => {}} onUnlock={() => setLocked(false)} />
-            <View style={styles.bigButton} />
-            <View style={styles.holdWrap} />
+        <Pressable style={styles.lockOverlay} onPress={() => setNotice('왼쪽으로 밀면 잠금이 풀려요')}>
+          <View style={[styles.lockOnly, { bottom: insets.bottom + 24 }]}>
+            <SlideToUnlock onUnlock={() => setLocked(false)} />
           </View>
         </Pressable>
       )}
@@ -196,16 +192,10 @@ function Banner({ title, description }: { title: string; description: string }) 
   );
 }
 
-/** 잠금 버튼: 잠그기는 한 번 누르기, 풀기는 길게 누르기 */
-function LockButton({ locked, onLock, onUnlock }: { locked: boolean; onLock: () => void; onUnlock: () => void }) {
+/** 잠금 버튼: 한 번 누르면 잠겨요 (풀기는 SlideToUnlock) */
+function LockButton({ onLock }: { onLock: () => void }) {
   return (
-    <Pressable
-      style={[styles.smallButton, locked && styles.primary]}
-      onPress={locked ? undefined : onLock}
-      onLongPress={locked ? onUnlock : undefined}
-      delayLongPress={800}
-      accessibilityRole="button"
-      accessibilityLabel={locked ? '잠금 풀기 (길게 누르기)' : '화면 잠금'}>
+    <Pressable style={styles.smallButton} onPress={onLock} accessibilityRole="button" accessibilityLabel="화면 잠금">
       <LockIcon color={Palette.ink} size={24} />
     </Pressable>
   );
@@ -465,9 +455,15 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
+  // 버튼 줄(높이 92)과 같은 자리 · 높이에 밀어서 잠금 해제 막대를 가운데로
   lockOnly: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    left: 20,
+    right: 20,
+    height: 92,
+    justifyContent: 'center',
+  },
+  hidden: {
+    opacity: 0,
   },
 });
