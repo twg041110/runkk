@@ -66,13 +66,13 @@ function toServerGoal(goal: RunGoal | null) {
 
 export default function RunResultScreen() {
   const insets = useSafeAreaInsets();
-  const { startedAt, elapsedSec, distanceM, points, goal, goalReachedSec, course, reset } = useRunSession();
+  const { startedAt, elapsedSec, distanceM, points, goal, goalReachedSec, course, courseDoneM, reset } = useRunSession();
   // 목표 · 코스 러닝 결과 (바로 러닝이면 null). badge: 제목 위 작은 배지 글자 (없으면 안 보여요)
   const run = { distanceM, elapsedSec, goalReachedSec };
   const goalResult = !goal
     ? null
     : course
-      ? getCourseResult(course.name, goal, run)
+      ? getCourseResult(course.name, goal, run, courseDoneM)
       : { ...getGoalResult(goal, run), badge: null as string | null };
   const badge = goalResult && (course ? goalResult.badge : goalResult.success ? '목표 달성' : '목표 미달성');
   const { settings } = useSettings();
@@ -110,6 +110,8 @@ export default function RunResultScreen() {
       const serverGoal = toServerGoal(goal);
       const distanceKm = Number((distanceM / 1000).toFixed(2));
       const durationSec = Math.max(1, Math.round(elapsedSec)); // 서버는 1초 이상만 받아요
+      // 코스 러닝은 달성률을 코스를 따라 달린 만큼으로 보내요 (서버가 달린 거리 대신 이 값을 써요)
+      const completionRate = course ? Number(Math.min(100, (courseDoneM / course.distanceM) * 100).toFixed(1)) : undefined;
       try {
         if (hasToken()) {
           await api('POST', '/api/runs', {
@@ -119,6 +121,7 @@ export default function RunResultScreen() {
             durationSec,
             startedAt: toServerTime(startedAt),
             courseId: course?.id, // 코스 러닝이면 서버 코스 번호 (아니면 보내지 않아요)
+            completionRate,
             routePoints: points.map((p) => ({ lat: p.lat, lng: p.lng, recordedAt: toServerTime(new Date(p.at)) })),
           });
         } else {
@@ -134,6 +137,7 @@ export default function RunResultScreen() {
             runType,
             ...serverGoal,
             courseId: course?.id,
+            completionRate,
           });
         }
       } catch (e) {
@@ -233,7 +237,7 @@ export default function RunResultScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <RunMap points={points} live={false} course={course ? { route: course.route, doneM: distanceM } : undefined} />
+        <RunMap points={points} live={false} course={course ? { route: course.route, doneM: courseDoneM } : undefined} />
 
         <View style={styles.titleBox}>
           {goalResult && badge && (

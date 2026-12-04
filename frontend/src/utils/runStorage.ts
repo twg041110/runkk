@@ -14,6 +14,7 @@ export interface RunRecord {
   goalType?: 'NONE' | 'DISTANCE' | 'TIME' | 'DISTANCE_TIME'; // 목표 종류
   goalValue?: number | null; // 목표 값 (거리 목표는 km, 시간 목표는 분)
   courseId?: number; // 코스 러닝이면 서버 코스 번호
+  completionRate?: number; // 코스 러닝이면 코스를 따라 달린 비율(0~100)
 }
 
 export const STORAGE_KEYS = {

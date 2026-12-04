@@ -88,7 +88,7 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. |
+| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`, `completionRate`(0~100)입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. 단, 코스 러닝(`COURSE`, 시간 목표만 있는 경우 제외)에 `completionRate`를 보내면 달성률은 그 값을 씁니다. 앱이 "코스를 따라 달린 만큼"으로 계산한 값이라, 모퉁이를 안쪽으로 돌아 달린 거리가 조금 짧아도 끝까지 왔으면 100, 지름길로 건너뛰면 그만큼 빠집니다. 100이면 목표 달성입니다. |
 | GET | `/` | 내 기록 목록입니다. 최신 기록이 먼저 옵니다. |
 | GET | `/weekly` | 이번 주 요약입니다. 요일별 거리와 주간 목표 달성률(%)이 들어 있습니다. |
 | GET / DELETE | `/{recordId}` | 기록 상세(경로 포함)를 보거나 기록을 지웁니다. |
