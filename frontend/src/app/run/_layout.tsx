@@ -41,6 +41,8 @@ export default function RunLayout() {
           <Stack.Screen name="countdown" options={{ gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="active" options={{ gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="result" options={{ gestureEnabled: false, animation: 'fade' }} />
+          {/* 결과 화면 → 코스 평가 → 후기 쓰기 */}
+          <Stack.Screen name="review" />
         </Stack>
       </RunCloseProvider>
     </RunSessionProvider>

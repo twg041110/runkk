@@ -6,10 +6,12 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -68,16 +70,20 @@ public class CourseService {
     public record Detail(Long courseId, String name, String description, String region, String startPlace,
             Double startLat, Double startLng, Member.Level difficulty, BigDecimal distanceKm, Integer expectedMinutes,
             Integer elevationM, boolean loop, String beginnerTip, String routeData, String recommendedMonth,
-            List<Feature> features, double avgRating, long reviewCount, long weeklyRunners, boolean saved) {
+            List<Feature> features, double avgRating, long reviewCount, long weeklyRunners, boolean saved,
+            /** 내가 이 코스에 후기를 썼는지 (로그인 안 했으면 false) */
+            boolean reviewed) {
     }
 
-    public record Review(Long reviewId, MemberDto.Simple member, int rating, String content, LocalDateTime createdAt,
-            boolean mine) {
+    public record Review(Long reviewId, MemberDto.Simple member, int rating, String content,
+            List<CourseReview.GoodPoint> goodPoints, LocalDateTime createdAt, boolean mine) {
     }
 
     public record ReviewRequest(
             @NotNull(message = "별점을 골라 주세요.") @Min(value = 1, message = "별점은 1~5점이에요.") @Max(value = 5, message = "별점은 1~5점이에요.") Integer rating,
-            @Size(max = 1000, message = "후기는 1000자까지 쓸 수 있어요.") String content) {
+            @Size(max = 1000, message = "후기는 1000자까지 쓸 수 있어요.") String content,
+            /** 좋았던 점 (없어도 됨) */
+            @Size(max = 6) List<CourseReview.GoodPoint> goodPoints) {
     }
 
     public PageResponse<Summary> list(Long me, String region, Member.Level difficulty, BigDecimal maxKm,
@@ -94,7 +100,8 @@ public class CourseService {
         return new Detail(c.getCourseId(), c.getName(), c.getDescription(), c.getRegion(), c.getStartPlace(),
                 c.getStartLat(), c.getStartLng(), c.getDifficulty(), c.getDistanceKm(), c.getExpectedMinutes(),
                 c.getElevationM(), c.isLoop(), c.getBeginnerTip(), c.getRouteData(), c.getRecommendedMonth(),
-                s.features(courseId), s.avg(courseId), s.count(courseId), s.runners(courseId), s.saved(courseId));
+                s.features(courseId), s.avg(courseId), s.count(courseId), s.runners(courseId), s.saved(courseId),
+                me != null && reviews.existsByCourseCourseIdAndMemberMemberId(courseId, me));
     }
 
     public PageResponse<Review> reviews(Long me, Long courseId, int page, int size) {
@@ -105,11 +112,21 @@ public class CourseService {
     @Transactional
     public Review addReview(Long me, Long courseId, ReviewRequest req) {
         Member member = memberService.getActive(me);
+        Course course = get(courseId);
+        // 한 사람은 한 코스에 후기를 한 번만 (지우면 다시 쓸 수 있어요)
+        if (reviews.existsByCourseCourseIdAndMemberMemberId(courseId, me)) {
+            throw ApiException.conflict("이미 이 코스에 후기를 남겼어요.");
+        }
         CourseReview r = new CourseReview();
-        r.setCourse(get(courseId));
+        r.setCourse(course);
         r.setMember(member);
         r.setRating(req.rating());
         r.setContent(req.content() == null ? null : req.content().trim());
+        // 같은 것을 두 번 고르면 한 번만, 고른 순서는 그대로
+        List<CourseReview.GoodPoint> points = req.goodPoints() == null ? List.of()
+                : req.goodPoints().stream().filter(Objects::nonNull).distinct().toList();
+        r.setGoodPoints(points.isEmpty() ? null
+                : points.stream().map(Enum::name).collect(Collectors.joining(",")));
         reviews.save(r);
         return toReview(r, me);
     }
@@ -206,7 +223,9 @@ public class CourseService {
     }
 
     private static Review toReview(CourseReview r, Long me) {
-        return new Review(r.getReviewId(), MemberDto.Simple.of(r.getMember()), r.getRating(), r.getContent(),
+        List<CourseReview.GoodPoint> points = r.getGoodPoints() == null ? List.of()
+                : Arrays.stream(r.getGoodPoints().split(",")).map(CourseReview.GoodPoint::valueOf).toList();
+        return new Review(r.getReviewId(), MemberDto.Simple.of(r.getMember()), r.getRating(), r.getContent(), points,
                 r.getCreatedAt(), r.getMember().getMemberId().equals(me));
     }
 

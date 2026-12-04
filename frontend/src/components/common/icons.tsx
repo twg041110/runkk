@@ -285,3 +285,18 @@ export function ImageIcon(props: IconProps) {
     </LineIcon>
   );
 }
+
+// 별 (코스 평가). filled면 fill 색으로 채워요 (고른 별: 노랑 채움 + 진한 테두리, 안 고른 별: 연회색)
+export function StarIcon({ color, size = 22, fill = 'none' }: IconProps & { fill?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8L12 3.2Z"
+        fill={fill}
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
