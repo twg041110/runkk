@@ -29,6 +29,9 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       AUTH_VERIFY_CODE: ${AUTH_VERIFY_CODE}
+      # DB가 MySQL이라고 직접 알려 줘요. 안 적으면 MariaDB 드라이버 때문에 MariaDB로 착각해서,
+      # MySQL이 모르는 문장(alter table if exists)으로 새 칸을 추가하려다 실패해요 (새 칸이 안 생겨서 500 오류)
+      SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQLDialect
       TZ: Asia/Seoul
     # 앱이 공인 IP로 접속해요 (http://서버IP:8080). DB(3307)는 위처럼 서버 안에서만 열어요
     ports:

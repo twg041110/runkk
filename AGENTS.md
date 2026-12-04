@@ -156,6 +156,8 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
 
 - **`ddl-auto: update`**: 엔티티(`@Entity`) 클래스를 바꾸면 서버가 켜질 때 테이블이 자동으로 만들어지거나 컬럼이 추가됩니다. SQL 파일로 테이블을 따로 만들지 않습니다.
   - 컬럼 **추가**는 자동입니다. 하지만 컬럼 **이름 변경, 삭제, 타입 변경은 자동으로 되지 않습니다.** 옛 컬럼이 남아서 오류가 날 수 있습니다.
+  - 서버는 `docker-compose.yml`의 `SPRING_JPA_DATABASE_PLATFORM`으로 **MySQL 방언을 고정**합니다. 이 줄이 없으면 MariaDB 드라이버 때문에 Hibernate가 DB를 MariaDB로 착각해서, MySQL이 모르는 `alter table if exists`로 컬럼 추가 · 외래 키 추가를 하다가 **조용히 실패**합니다(경고 로그만 남고 서버는 켜짐). 2026-12-04까지 실제로 이랬고, 후기 `goodPoints` 칸이 안 생겨 후기 저장이 500이었습니다. 새 칸이 서버에 안 생긴 것 같으면 `docker logs runkk-backend-1 | grep "Error executing DDL"`로 확인합니다.
+  - MySQL에서는 enum 컬럼(`modify column ... enum(...)`)을 켤 때마다 다시 적용하는 로그가 나옵니다. 값이 같아서 데이터는 바뀌지 않습니다.
 - **`globally_quoted_identifiers: true`**: 테이블과 컬럼 이름을 따옴표로 감쌉니다. 그래서 **컬럼 이름이 자바 필드 이름 그대로 camelCase**입니다(예: `memberId`, snake_case 아님).
 - **과거 사고 사례**: 서버에 옛 snake_case로 만든 `member` 테이블이 남아 있어서 `Unknown column 'm1_0.memberId'` 500 오류가 났습니다. 당시 서버 노트북 담당자가 해당 테이블을 지우고 백엔드를 재시작해서 해결했습니다(지금 AWS 서버는 새 DB라 이 문제가 없음). 비슷한 오류가 나면 **AI가 마음대로 DB를 지우지 말고** 담당자에게 알려야 합니다.
 
