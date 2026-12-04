@@ -13,10 +13,13 @@
  * - 회색 선: 아직 안 달린 코스, 노란 선: 달린 만큼(doneM)의 코스
  * - 코스 상세 화면(아직 안 달림)에서는 출발점 옆에 "출발" 글자를 띄우고, 코스 전체가 보이게 맞춰요.
  *
+ * 지도 사진(snapshot): 결과 화면의 공유 카드에 넣으려고, 지도가 준비되면 "지도 사진 찍기" 함수를 snapshot에 넣어 줘요.
+ *   (공유 카드를 그림으로 찍을 때 진짜 지도는 같이 안 찍혀서, 지도만 따로 사진으로 찍어 이미지로 넣어요)
+ *
  * 웹은 react-native-maps를 지원하지 않아서 run-map.web.tsx(격자 그림)가 대신 쓰여요.
  * TODO: 앱을 APK · 앱스토어용으로 빌드할 때는 구글 지도 API 키가 필요해요. (Expo Go에서는 필요 없음)
  */
-import { useRef } from 'react';
+import { useRef, type RefObject } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 
@@ -29,11 +32,16 @@ const ZOOM_DELTA = 0.004; // 처음 보여줄 범위 (위도 0.004도 ≈ 450m)
 const FIT_PADDING = { top: 40, right: 40, bottom: 40, left: 40 }; // 경로가 카드 가장자리에 붙지 않게
 const COURSE_GRAY = '#A3A8B0'; // 아직 안 달린 코스
 
-type Props = { points: RunPoint[]; live: boolean; course?: { route: LatLng[]; doneM: number } };
+type Props = {
+  points: RunPoint[];
+  live: boolean;
+  course?: { route: LatLng[]; doneM: number };
+  snapshot?: RefObject<(() => Promise<string>) | null>; // 지도 사진 찍기 함수를 받을 곳 (결과 화면 공유 카드용)
+};
 
 const toCoord = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
 
-export function RunMap({ points, live, course }: Props) {
+export function RunMap({ points, live, course, snapshot }: Props) {
   const mapRef = useRef<MapView>(null);
   const coords = points.map(toCoord);
   const first = coords[0];
@@ -53,13 +61,19 @@ export function RunMap({ points, live, course }: Props) {
     mapRef.current?.fitToCoordinates(all, { edgePadding: FIT_PADDING, animated: false });
   };
 
+  const onMapReady = () => {
+    fitRoute();
+    // 지도 사진 찍기: 지금 보이는 지도를 PNG 파일로 저장하고 그 주소를 돌려줘요
+    if (snapshot) snapshot.current = () => mapRef.current?.takeSnapshot({ format: 'png', result: 'file' }) ?? Promise.reject(new Error('지도가 없어요'));
+  };
+
   return (
     <View style={styles.card}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
         initialRegion={{ ...(first ?? courseStart ?? SEOUL), latitudeDelta: ZOOM_DELTA, longitudeDelta: ZOOM_DELTA }}
-        onMapReady={fitRoute}
+        onMapReady={onMapReady}
         showsUserLocation={live}
         showsMyLocationButton={false}
         // 러닝 중: 내 위치가 바뀔 때마다 지도 가운데를 내 위치로 옮겨요

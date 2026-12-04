@@ -32,6 +32,13 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "러닝 기록 이미지를 앨범에 저장하려면 사진 권한이 필요해요.",
+          "photosPermission": "러닝 기록 이미지를 앨범에 저장하려면 사진 권한이 필요해요."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",

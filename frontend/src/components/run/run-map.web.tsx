@@ -12,6 +12,7 @@
  * 웹 전용 파일이에요. react-native-maps가 웹을 지원하지 않아서, 웹에서는 진짜 지도 대신
  * 연한 격자 바탕 위에 경로만 그려요. (폰에서는 run-map.tsx의 진짜 지도가 쓰여요)
  */
+import type { RefObject } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
@@ -25,7 +26,13 @@ const H = 220;
 const PAD = 28; // 경로가 카드 가장자리에 붙지 않게 두는 여백
 const COURSE_GRAY = '#A3A8B0'; // 아직 안 달린 코스
 
-type Props = { points: RunPoint[]; live: boolean; course?: { route: LatLng[]; doneM: number } };
+// snapshot(지도 사진)은 폰 전용이에요. 웹은 진짜 지도가 없어서 받기만 하고 쓰지 않아요 (공유 카드는 경로 그림으로 대신해요)
+type Props = {
+  points: RunPoint[];
+  live: boolean;
+  course?: { route: LatLng[]; doneM: number };
+  snapshot?: RefObject<(() => Promise<string>) | null>;
+};
 
 const toLine = (xy: { x: number; y: number }[]) => xy.map((p) => `${p.x},${p.y}`).join(' ');
 
