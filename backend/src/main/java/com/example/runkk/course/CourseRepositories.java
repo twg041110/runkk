@@ -49,6 +49,9 @@ public final class CourseRepositories {
                 countQuery = "select count(r) from CourseReview r where r.course.courseId = :courseId")
         Page<CourseReview> findByCourse(@Param("courseId") Long courseId, Pageable pageable);
 
+        /** 이 사람이 이 코스에 후기를 썼는지 (코스마다 한 번만 쓸 수 있어서) */
+        boolean existsByCourseCourseIdAndMemberMemberId(Long courseId, Long memberId);
+
         /** [코스번호, 평균별점, 후기수] */
         @Query("select r.course.courseId, avg(r.rating), count(r) from CourseReview r where r.course.courseId in :ids group by r.course.courseId")
         List<Object[]> stats(@Param("ids") Collection<Long> courseIds);

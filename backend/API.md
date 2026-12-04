@@ -77,11 +77,11 @@ cd backend
 | 방법 | 주소 | 설명 |
 |---|---|---|
 | GET | `/?region=&difficulty=BEGINNER\|INTERMEDIATE\|ADVANCED&maxKm=&keyword=` 🔓 | 코스 목록입니다. 별점 평균, 후기 수, 이번 주 러너 수, 저장 여부, 경로(`routeData`: `[[위도, 경도], ...]` JSON 글자), 추천 달(`recommendedMonth`: 예 `"4,5,9,10"`)이 함께 옵니다. |
-| GET | `/{courseId}` 🔓 | 코스 상세입니다. 특징 목록, 초보 팁, 경로(`routeData`)가 들어 있습니다. |
+| GET | `/{courseId}` 🔓 | 코스 상세입니다. 특징 목록, 초보 팁, 경로(`routeData`)가 들어 있습니다. `reviewed`는 내가 이 코스에 후기를 썼는지입니다(로그인 안 했으면 false). |
 | POST / DELETE | `/{courseId}/save` | 코스를 저장하거나 저장을 취소합니다. |
 | GET | `/saved` | 내가 저장한 코스입니다. |
-| GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. |
-| POST | `/{courseId}/reviews` | 후기를 씁니다. 본문은 `{ rating: 1~5, content }`입니다. |
+| GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. 각 후기에 좋았던 점(`goodPoints`)이 들어 있습니다. |
+| POST | `/{courseId}/reviews` | 후기를 씁니다. 본문은 `{ rating: 1~5, content?, goodPoints? }`입니다. `goodPoints`는 좋았던 점 목록이고 `LIGHTS`(가로등이 많아요), `FLAT`(평지라 편해요), `RESTROOM`(화장실이 가까워요), `SCENERY`(경치가 좋아요), `QUIET`(사람이 적어요), `WATER`(급수대가 있어요) 중에서 고릅니다. **한 사람은 한 코스에 후기를 한 번만** 쓸 수 있고, 두 번째는 409 "이미 이 코스에 후기를 남겼어요."입니다(지우면 다시 쓸 수 있음). |
 | DELETE | `/reviews/{reviewId}` | 내가 쓴 후기를 지웁니다. |
 
 ## 러닝 기록 `/api/runs`

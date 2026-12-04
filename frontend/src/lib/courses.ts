@@ -83,3 +83,31 @@ export async function fetchCourses() {
 export async function fetchCourse(id: number) {
   return toCourse(await api<ServerCourse>('GET', `/api/courses/${id}`));
 }
+
+// ───────── 코스 후기 (POST /api/courses/{id}/reviews) ─────────
+
+/** 별점 아래 설명 (1 ~ 5점) */
+export const RATING_LABELS = ['', '별로였어요', '아쉬웠어요', '보통이에요', '좋았어요', '최고예요'];
+
+/** "어떤 점이 좋았나요?" 고르기. key는 서버 값(CourseReview.GoodPoint), label은 화면 글자 (Figma 순서) */
+export const GOOD_POINTS = [
+  { key: 'LIGHTS', label: '가로등이 많아요' },
+  { key: 'FLAT', label: '평지라 편해요' },
+  { key: 'RESTROOM', label: '화장실이 가까워요' },
+  { key: 'SCENERY', label: '경치가 좋아요' },
+  { key: 'QUIET', label: '사람이 적어요' },
+  { key: 'WATER', label: '급수대가 있어요' },
+] as const;
+
+export type GoodPoint = (typeof GOOD_POINTS)[number]['key'];
+
+/** 후기 보내기. 글 · 좋았던 점은 없어도 돼요 (별점만 남기기). 한 코스에 한 번만 쓸 수 있어요 (두 번째는 서버가 거절) */
+export function sendCourseReview(courseId: number, review: { rating: number; content?: string; goodPoints?: GoodPoint[] }) {
+  return api('POST', `/api/courses/${courseId}/reviews`, review);
+}
+
+/** 내가 이 코스에 후기를 썼는지 (코스 상세의 reviewed) */
+export async function fetchCourseReviewed(courseId: number) {
+  const detail = await api<{ reviewed: boolean }>('GET', `/api/courses/${courseId}`);
+  return detail.reviewed;
+}

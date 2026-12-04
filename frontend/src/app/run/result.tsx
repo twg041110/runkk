@@ -17,16 +17,20 @@
  * - 완료를 누르면 기록(경로 포함)을 서버에 저장해요 (POST /api/runs). 저장에 실패하면 안내를 띄우고 이 화면에 남아서
  *   다시 누를 수 있어요. 페이스 · 칼로리 · 달성률은 서버가 계산해요.
  *   코스 러닝이면 서버 코스 번호(courseId)도 같이 보내요.
+ * - 코스를 완주했고 로그인했으면 "이 코스 평가하기" 버튼이 보여요 (Figma: 러닝 결과(성공) - 코스 평가)
+ *   누르면 별점 시트(components/run/course-rating.tsx) → "별점만 남기기"는 바로 서버에, "후기 쓰기"는 후기 쓰기 화면(run/review.tsx)으로.
+ *   한 코스에 후기는 한 번만 쓸 수 있어서, 이미 썼으면 "평가 완료"로 바뀌고 눌리지 않아요 (서버의 reviewed)
  * - 계정 없이 시작한 사람(토큰 없음)은 폰에 저장해요 (utils/runStorage.ts). 홈 화면도 이 기록을 읽어요.
  *   나중에 회원가입 · 로그인하면 "내 계정으로 옮길까요?"를 물어보고 서버로 옮겨요 (lib/guest-runs.ts).
  */
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CheckIcon, ShareIcon, TrophyIcon } from '@/components/common/icons';
+import { CheckIcon, ShareIcon, StarIcon, TrophyIcon } from '@/components/common/icons';
 import { Toast } from '@/components/common/toast';
+import { CourseRatingSheet } from '@/components/run/course-rating';
 import { useRunClose } from '@/components/run/run-close';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
@@ -34,6 +38,7 @@ import { Palette } from '@/constants/theme';
 import { useRunSession, type RunGoal } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
 import { api, errorMessage, hasToken, type WeeklySummary } from '@/lib/api';
+import { fetchCourseReviewed, sendCourseReview } from '@/lib/courses';
 import { estimateCalories, formatDistance, formatDuration, formatGoalLabel, toServerTime } from '@/utils/run-format';
 import { getCourseResult, getGoalResult } from '@/utils/run-goal';
 import { saveRunRecord } from '@/utils/runStorage';
@@ -144,6 +149,62 @@ export default function RunResultScreen() {
     });
   };
 
+  // 코스 평가: 코스를 완주했고(코스 거리에 도착) 로그인했을 때만
+  const canRate = course !== null && goalReachedSec !== null && hasToken();
+  const [reviewed, setReviewed] = useState<boolean | null>(null); // 이 코스에 후기를 썼는지 (받기 전에는 null)
+  const [ratingOpen, setRatingOpen] = useState(false);
+  const [rateSending, setRateSending] = useState(false);
+  const wentToReview = useRef(false); // 후기 쓰기 화면에 다녀왔는지 (돌아오면 "후기를 남겼어요")
+  // 화면이 보일 때마다 (처음 + 후기 쓰기에서 돌아왔을 때) 후기를 썼는지 서버에 물어봐요
+  useFocusEffect(
+    useCallback(() => {
+      if (!canRate || !course) return;
+      let cancelled = false;
+      fetchCourseReviewed(course.id)
+        .then((done) => {
+          if (cancelled) return;
+          setReviewed(done);
+          if (wentToReview.current && done) setNotice('후기를 남겼어요');
+          wentToReview.current = false;
+        })
+        .catch(() => !cancelled && setReviewed(false)); // 못 받으면 일단 평가할 수 있게 (이미 썼으면 서버가 알려 줘요)
+      return () => {
+        cancelled = true;
+      };
+    }, [canRate, course]),
+  );
+  const rateOnly = async (rating: number) => {
+    if (!course) return;
+    setRateSending(true);
+    try {
+      await sendCourseReview(course.id, { rating });
+      setReviewed(true);
+      setRatingOpen(false);
+      setNotice('별점을 남겼어요');
+    } catch (e) {
+      setRatingOpen(false);
+      setNotice(errorMessage(e));
+    } finally {
+      setRateSending(false);
+    }
+  };
+  const writeReview = (rating: number) => {
+    if (!course) return;
+    setRatingOpen(false);
+    wentToReview.current = true;
+    const unit = settings.distanceUnit;
+    router.push({
+      pathname: '/run/review',
+      params: {
+        courseId: String(course.id),
+        name: course.name,
+        // "4.80km · 28:41 · 오늘 완주" (시간은 코스 거리에 도착한 순간의 기록)
+        summary: `${formatDistance(distanceM, unit)}${unit} · ${formatDuration(goalReachedSec ?? elapsedSec)} · 오늘 완주`,
+        rating: String(rating),
+      },
+    });
+  };
+
   const share = async () => {
     const unit = settings.distanceUnit;
     try {
@@ -204,6 +265,19 @@ export default function RunResultScreen() {
         ) : (
           <RunStats distanceM={distanceM} elapsedSec={elapsedSec} label="달린 거리" />
         )}
+
+        {canRate && (
+          <Pressable
+            style={[styles.rateButton, reviewed !== false && styles.rateButtonDone]}
+            onPress={() => setRatingOpen(true)}
+            disabled={reviewed !== false}
+            accessibilityRole="button"
+            accessibilityLabel={reviewed ? '평가 완료' : '이 코스 평가하기'}
+            accessibilityState={{ disabled: reviewed !== false }}>
+            <StarIcon color={Palette.ink} fill={reviewed ? Palette.accent : 'none'} size={18} />
+            <Text style={styles.rateLabel}>{reviewed ? '평가 완료' : '이 코스 평가하기'}</Text>
+          </Pressable>
+        )}
       </ScrollView>
 
       <View style={[styles.buttons, { paddingBottom: insets.bottom + 20 }]}>
@@ -239,6 +313,16 @@ export default function RunResultScreen() {
           setNotice('주간 러닝 화면은 곧 만들 예정이에요');
         }}
       />
+      {course && (
+        <CourseRatingSheet
+          visible={ratingOpen}
+          courseName={course.name}
+          sending={rateSending}
+          onClose={() => setRatingOpen(false)}
+          onRateOnly={rateOnly}
+          onWrite={writeReview}
+        />
+      )}
       <Toast message={notice} onHide={() => setNotice('')} />
     </View>
   );
@@ -375,6 +459,26 @@ const styles = StyleSheet.create({
   date: {
     fontSize: 13,
     color: Palette.muted,
+  },
+  rateButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 52,
+    marginTop: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  rateButtonDone: {
+    opacity: 0.6,
+  },
+  rateLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
   },
   buttons: {
     flexDirection: 'row',
