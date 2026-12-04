@@ -172,6 +172,16 @@ export function ShareIcon(props: IconProps) {
   );
 }
 
+/** 이미지 저장 (아래 화살표 + 받침) */
+export function DownloadIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M12 4v11M8 11l4 4 4-4" />
+      <Path d="M5 19h14" />
+    </LineIcon>
+  );
+}
+
 export function TrophyIcon(props: IconProps) {
   return (
     <LineIcon {...props}>

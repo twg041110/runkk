@@ -2,7 +2,8 @@
  * 러닝 결과 (Figma: 러닝 결과, 러닝 결과 - 이번 주 목표 달성)
  *
  * - 지나온 경로, 날짜, 거리 · 시간 · 페이스 · 칼로리를 보여줘요.
- * - 공유하기: 폰의 공유 창(카카오톡, 메시지 등)을 열어요.
+ * - 공유하기: 공유 시트(components/run/share-sheet.tsx)를 열어요. 기록 카드 그림을 앨범에 저장하거나 공유 창으로 보내요.
+ *   카드의 지도는 이 화면 지도를 사진으로 찍어서 넣어요 (RunMap의 snapshot).
  * - 완료: 러닝 화면 전체가 흐려지며 홈으로 가요 (run-close.tsx의 fadeOut). 기록은 다 흐려진 뒤에 비워요.
  * - 이번 러닝으로 이번 주 목표를 넘기면 "이번 주 목표 달성!" 팝업이 떠요.
  *   화면이 열릴 때 서버의 이번 주 요약(GET /api/runs/weekly)을 받아요. 아직 저장 전이라 이번 러닝은 빠져 있어서,
@@ -25,7 +26,7 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckIcon, ShareIcon, StarIcon, TrophyIcon } from '@/components/common/icons';
@@ -34,12 +35,13 @@ import { CourseRatingSheet } from '@/components/run/course-rating';
 import { useRunClose } from '@/components/run/run-close';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
+import { ShareSheet } from '@/components/run/share-sheet';
 import { Palette } from '@/constants/theme';
 import { useRunSession, type RunGoal } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
 import { api, errorMessage, hasToken, type WeeklySummary } from '@/lib/api';
 import { fetchCourseReviewed, sendCourseReview } from '@/lib/courses';
-import { estimateCalories, formatDistance, formatDuration, formatGoalLabel, toServerTime } from '@/utils/run-format';
+import { estimateCalories, formatDistance, formatDuration, formatGoalLabel, formatPace, toServerTime } from '@/utils/run-format';
 import { getCourseResult, getGoalResult } from '@/utils/run-goal';
 import { saveRunRecord } from '@/utils/runStorage';
 
@@ -209,15 +211,29 @@ export default function RunResultScreen() {
     });
   };
 
-  const share = async () => {
-    const unit = settings.distanceUnit;
+  // 공유하기: 먼저 지도를 사진으로 찍고(폰만) 공유 시트를 열어요. 사진을 못 찍으면 카드에 경로 선만 그려요
+  const takeMapPhoto = useRef<(() => Promise<string>) | null>(null);
+  const [mapPhoto, setMapPhoto] = useState<string | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const openShare = async () => {
+    let photo: string | null = null;
     try {
-      await Share.share({
-        message: `런크크로 ${formatDistance(distanceM, unit)}${unit}를 ${formatDuration(elapsedSec)} 동안 달렸어요!`,
-      });
+      if (takeMapPhoto.current) photo = await takeMapPhoto.current();
     } catch {
-      setNotice('이 기기에서는 공유할 수 없어요');
+      photo = null;
     }
+    setMapPhoto(photo);
+    setShareOpen(true);
+  };
+  const unit = settings.distanceUnit;
+  const shareInfo = {
+    title: goalResult ? goalResult.title : '오늘의 러닝 완료!',
+    date: startedAt,
+    distance: `${formatDistance(distanceM, unit)}${unit}`,
+    time: formatDuration(elapsedSec),
+    pace: formatPace(distanceM, elapsedSec, unit),
+    route: course ? course.route : points,
+    textMessage: `런크크로 ${formatDistance(distanceM, unit)}${unit}를 ${formatDuration(elapsedSec)} 동안 달렸어요!`,
   };
 
   return (
@@ -237,7 +253,12 @@ export default function RunResultScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <RunMap points={points} live={false} course={course ? { route: course.route, doneM: courseDoneM } : undefined} />
+        <RunMap
+          points={points}
+          live={false}
+          course={course ? { route: course.route, doneM: courseDoneM } : undefined}
+          snapshot={takeMapPhoto}
+        />
 
         <View style={styles.titleBox}>
           {goalResult && badge && (
@@ -285,7 +306,7 @@ export default function RunResultScreen() {
       </ScrollView>
 
       <View style={[styles.buttons, { paddingBottom: insets.bottom + 20 }]}>
-        <Pressable style={[styles.button, styles.outline]} onPress={share} accessibilityRole="button">
+        <Pressable style={[styles.button, styles.outline]} onPress={openShare} accessibilityRole="button">
           <ShareIcon color={Palette.ink} size={18} />
           <Text style={styles.outlineLabel}>공유하기</Text>
         </Pressable>
@@ -327,6 +348,7 @@ export default function RunResultScreen() {
           onWrite={writeReview}
         />
       )}
+      <ShareSheet visible={shareOpen} info={shareInfo} mapPhoto={mapPhoto} onClose={() => setShareOpen(false)} onNotice={setNotice} />
       <Toast message={notice} onHide={() => setNotice('')} />
     </View>
   );
