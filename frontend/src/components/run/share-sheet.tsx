@@ -119,7 +119,8 @@ export function ShareSheet({
             <RouteSketch route={info.route} />
           )}
         </View>
-        <Text style={styles.cardTitle} numberOfLines={1}>
+        {/* 코스 이름이 길면 두 줄까지 (Figma는 한 줄이지만 실제 코스 이름이 더 길어요) */}
+        <Text style={styles.cardTitle} numberOfLines={2}>
           {info.title}
         </Text>
         <View style={styles.stats}>
