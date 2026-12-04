@@ -219,7 +219,7 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
     - 설정 화면의 안내(Toast)는 `settings/_layout.tsx`가 한 곳에서 띄웁니다(`settings.notice`)
   - `run/*`: 바로 러닝 흐름 (시작 → 위치 권한 → 카운트다운 → 러닝 중 → 결과, main에 합쳐짐). 러닝 상태는 `hooks/use-run-session.tsx`, 지도는 `components/run/run-map.tsx`(폰) · `run-map.web.tsx`(웹은 격자 그림)
     - 목표 정하고 달리기: `run/goal.tsx`(거리 · 시간 휠), 진행 막대 `components/run/goal-progress.tsx`, 달성 계산 `utils/run-goal.ts`
-    - 코스 정하고 달리기: `run/course.tsx`(목록) → `run/course-detail.tsx` → `run/course-time.tsx`(목표 시간). 코스는 서버에서 받습니다(GET /api/courses, `lib/courses.ts` · `hooks/use-courses.ts`). 왕복 · 순환 배지는 경로 모양으로 계산하고, 난이도는 서버 difficulty, "추천" 배지는 이번 달이 그 코스의 추천 달(`recommendedMonth`)일 때 뜹니다. 코스 이탈 안내는 `utils/geo.ts`
+    - 코스 정하고 달리기: `run/course.tsx`(목록) → `run/course-detail.tsx` → `run/course-time.tsx`(목표 시간). 코스는 서버에서 받습니다(GET /api/courses, `lib/courses.ts` · `hooks/use-courses.ts`). 완주는 코스 거리를 다 채우거나, 97% 넘게 달렸고 지금 위치가 코스 끝점에서 30m 안이면 인정합니다(GPS가 모퉁이를 가로질러 실제보다 조금 짧게 쌓여서 끝까지 와도 99%에서 멈추던 문제, `hooks/use-run-session.tsx`). 왕복 · 순환 배지는 경로 모양으로 계산하고, 난이도는 서버 difficulty, "추천" 배지는 이번 달이 그 코스의 추천 달(`recommendedMonth`)일 때 뜹니다. 코스 이탈 안내는 `utils/geo.ts`
     - 기록 저장: 결과 화면의 "완료"를 누르면 서버에 저장합니다(POST /api/runs, 경로 포함). 실패하면 안내가 뜨고 결과 화면에 남아서 다시 누를 수 있습니다. 코스 러닝은 서버 코스 번호(`courseId`)도 같이 저장합니다
     - 계정 없이 시작한 사람의 기록은 폰에 저장합니다(팀원 `utils/runStorage.ts`의 `saveRunRecord`, 홈 화면이 읽음. 서버로 옮길 때 쓰는 러닝 종류 · 목표 · 코스 번호 칸을 더함). 회원가입 · 로그인하면 "이 폰에 저장된 러닝 기록 N개를 내 계정으로 옮길까요?" 팝업(`components/common/guest-runs-move.tsx`)이 뜨고, "옮기기"를 누르면 하나씩 서버에 올리고 폰에서 지웁니다(`lib/guest-runs.ts`). "나중에"나 실패하면 폰에 남고 다음 로그인 때 다시 물어봅니다
     - 러닝 시작 화면의 "이번 주 러닝" 카드는 서버 요약(GET /api/runs/weekly)으로 그립니다(이번 주 거리 / 주간 목표, 달린 요일, 오늘 추천). 계정 없이 들어오면 0km입니다

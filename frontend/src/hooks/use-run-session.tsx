@@ -18,7 +18,10 @@
  *    (목표 시간을 정했으면 목표 시간도 같이) 바로 러닝 · 목표 러닝은 코스가 없어요(null).
  *
  * 서버 저장(POST /api/runs)은 결과 화면(run/result.tsx)의 완료 버튼이 해요.
- * TODO: 화면 꺼짐 방지 · 음성 안내 설정은 아직 반영하지 않았어요.
+ * 코스 완주: 코스 거리를 다 채우거나, 97% 넘게 달렸고 지금 위치가 코스 끝점에서 30m 안이면 완주로 쳐요.
+ *   (GPS는 1초마다 받은 위치를 직선으로 이어서 거리를 더해서, 꺾이는 곳에서 모퉁이를 가로지르며 실제 길보다 조금 짧게 쌓여요.
+ *    그래서 끝까지 와도 99%에서 멈출 수 있어요. 왕복 코스는 출발점 = 끝점이라 97% 조건이 있어야 출발하자마자 완주가 되지 않아요)
+ * TODO: 음성 안내 설정은 아직 반영하지 않았어요. (화면 켜짐 유지는 카운트다운 · 러닝 중 화면이 해요)
  */
 import * as Location from 'expo-location';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -39,6 +42,8 @@ const MAX_SPEED_MPS = 12; // 이보다 빠르면 GPS가 튄 것
 const MIN_STEP_M = 2; // 이보다 짧게 움직이면 제자리에서 흔들린 것으로 보고 더하지 않아요
 const AUTO_PAUSE_AFTER_MS = 10_000;
 const NO_FIX_WEAK_AFTER_MS = 10_000; // 10초 동안 위치가 안 오면 GPS 약함
+const COURSE_FINISH_RATIO = 0.97; // 코스 거리의 이만큼 넘게 달렸고
+const COURSE_FINISH_RADIUS_M = 30; // 코스 끝점에서 이 안에 있으면 완주
 
 type RunSession = {
   status: RunStatus;
@@ -62,7 +67,7 @@ type RunSession = {
 const RunSessionContext = createContext<RunSession | null>(null);
 
 /** 두 위치 사이의 거리(m). 지구를 반지름 6371km 공으로 보고 계산해요 */
-function distanceBetween(a: RunPoint, b: RunPoint) {
+function distanceBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6_371_000;
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const dLat = toRad(b.lat - a.lat);
@@ -100,6 +105,11 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
   const lastFixAtRef = useRef(0);
   const distanceRef = useRef(0); // 지금까지 거리 (GPS 콜백에서 목표 거리를 넘었는지 확인할 때 써요)
   const goalRef = useRef<RunGoal | null>(null);
+  // 코스 끝점을 위치 이벤트 안에서 읽으려고 적어 둬요
+  const courseRef = useRef(course);
+  useEffect(() => {
+    courseRef.current = course;
+  }, [course]);
   const goalReachedRef = useRef(false);
 
   const changeStatus = (next: RunStatus) => {
@@ -159,8 +169,15 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
     setPoints((list) => [...list, point]);
 
     // 목표 거리를 처음 넘은 순간: 그때까지 달린 시간을 기억해요
+    // 코스 러닝은 끝점 근처(30m)에 왔고 코스의 97% 넘게 달렸어도 완주로 쳐요 (위 설명 참고)
     const goalM = goalRef.current?.distanceM;
-    if (goalM && !goalReachedRef.current && distanceRef.current >= goalM) {
+    const route = courseRef.current?.route;
+    const nearFinish =
+      !!goalM &&
+      !!route &&
+      distanceRef.current >= goalM * COURSE_FINISH_RATIO &&
+      distanceBetween(point, route[route.length - 1]) <= COURSE_FINISH_RADIUS_M;
+    if (goalM && !goalReachedRef.current && (distanceRef.current >= goalM || nearFinish)) {
       goalReachedRef.current = true;
       const runningMs = segmentStartRef.current === null ? 0 : at - segmentStartRef.current;
       setGoalReachedSec((savedMsRef.current + runningMs) / 1000);
