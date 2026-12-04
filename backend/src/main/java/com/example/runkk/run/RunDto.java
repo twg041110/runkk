@@ -38,7 +38,9 @@ public final class RunDto {
             Long courseId,
             Long inviteId,
             Long meetupId,
-            @Size(max = 20000) List<@Valid Point> routePoints) {
+            @Size(max = 20000) List<@Valid Point> routePoints,
+            /** 코스 러닝이면 앱이 계산한 코스 진행률(0~100). 뛴 거리가 아니라 코스를 따라 어디까지 왔는지 (없어도 됨) */
+            @DecimalMin(value = "0", message = "진행률을 확인해 주세요.") @DecimalMax(value = "100", message = "진행률을 확인해 주세요.") BigDecimal completionRate) {
     }
 
     public record Summary(Long recordId, RunRecord.RunType runType, BigDecimal distanceKm, Integer durationSec,

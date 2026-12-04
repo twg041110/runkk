@@ -5,6 +5,7 @@
  * - routeLength: 경로 전체 길이(m)
  * - splitRoute: 경로를 "처음부터 몇 m까지(달린 부분)"와 "나머지"로 나눠요 (지도에서 노란 선 / 회색 선)
  * - distanceToRoute: 지금 위치가 경로에서 몇 m 떨어져 있는지 (코스 이탈 안내)
+ * - locateOnRoute: 지금 위치가 경로를 따라 몇 m 지점인지 (코스 진행 · 완주 판단)
  */
 export type LatLng = { lat: number; lng: number };
 
@@ -67,6 +68,51 @@ export function distanceToRoute(point: LatLng, route: LatLng[]) {
     const len2 = dx * dx + dy * dy;
     const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, -(a.x * dx + a.y * dy) / len2));
     best = Math.min(best, Math.hypot(a.x + dx * t, a.y + dy * t));
+  }
+  return best;
+}
+
+/**
+ * 지금 위치가 경로의 어디쯤인지: 출발점에서 경로를 따라 몇 m 지점인지(alongM)와 그곳에서 몇 m 떨어졌는지(offM).
+ * 경로 중 fromM ~ toM 부분만 봐요 (코스 진행 계산에서 "지금 있을 수 있는 곳"만 보려고).
+ *
+ * 경로가 같은 곳을 두 번 지나면(왕복 코스의 가는 길 · 오는 길) 가까운 곳이 둘이 돼요.
+ * 그럴 땐 앞쪽(먼저 지나는 길)을 골라요. 그래야 출발하자마자 돌아오는 길로 잡혀서 거의 다 온 것처럼 되지 않아요.
+ * 두 곳이 비슷하게 가까우면(10m 안 차이) 앞쪽, 뒤쪽이 확실히 더 가까우면 뒤쪽이에요.
+ * 볼 부분이 없으면 null
+ */
+export function locateOnRoute(point: LatLng, route: LatLng[], fromM: number, toM: number) {
+  const mPerLat = (Math.PI / 180) * EARTH_R;
+  const mPerLng = mPerLat * Math.cos(toRad(point.lat));
+  const xy = (p: LatLng) => ({ x: (p.lng - point.lng) * mPerLng, y: (p.lat - point.lat) * mPerLat });
+
+  // 1. 볼 부분에 걸친 구간(선분)마다 지금 위치와 가장 가까운 곳
+  const spots: { alongM: number; offM: number }[] = [];
+  let startM = 0; // 이 구간이 시작하는 곳 (출발점에서 경로를 따라 몇 m)
+  for (let i = 1; i < route.length; i++) {
+    const len = distanceBetween(route[i - 1], route[i]);
+    // 구간 안에서 볼 수 있는 범위 (0 = 구간 시작, 1 = 구간 끝)
+    const lo = Math.max(0, (fromM - startM) / len);
+    const hi = Math.min(1, (toM - startM) / len);
+    if (len > 0 && lo <= hi) {
+      const a = xy(route[i - 1]);
+      const b = xy(route[i]);
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const t = Math.min(hi, Math.max(lo, -(a.x * dx + a.y * dy) / (dx * dx + dy * dy)));
+      spots.push({ alongM: startM + t * len, offM: Math.hypot(a.x + dx * t, a.y + dy * t) });
+    }
+    startM += len;
+  }
+  if (spots.length === 0) return null;
+
+  // 2. 앞에서부터 보다가, 가장 가까운 곳과 비슷하게(10m 안) 가까운 곳을 찾고
+  //    거기서 다시 멀어지기 시작하면(= 그 길을 지나쳤으면) 멈춰요
+  const nearest = Math.min(...spots.map((s) => s.offM));
+  let best = spots[0];
+  for (const s of spots) {
+    if (best.offM <= nearest + 10 && s.offM > best.offM + 10) break;
+    if (s.offM < best.offM) best = s;
   }
   return best;
 }

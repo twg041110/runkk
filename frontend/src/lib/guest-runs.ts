@@ -6,7 +6,7 @@
  *
  * - 기록을 하나씩 서버에 올리고(POST /api/runs), 올린 기록은 바로 폰에서 지워요.
  *   그래서 중간에 실패해도 이미 올린 기록이 다음에 또 올라가지 않아요 (남은 것만 다음에 다시 물어봐요).
- * - 달린 날짜는 원래 날짜 그대로 들어가요. 페이스 · 칼로리 · 달성률은 서버가 다시 계산해요.
+ * - 달린 날짜는 원래 날짜 그대로 들어가요. 페이스 · 칼로리 · 달성률은 서버가 다시 계산해요 (코스 러닝 달성률만 앱 값 그대로).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -24,6 +24,7 @@ function toServerRun(r: RunRecord) {
     durationSec: Math.max(1, Math.round(Number(r.durationSec) || 0)), // 서버는 1초 이상만 받아요
     startedAt: toServerTime(new Date(r.date)),
     courseId: r.courseId,
+    completionRate: r.completionRate, // 코스 러닝 달성률은 앱이 계산한 값을 그대로 (서버가 다시 계산하지 않아요)
     routePoints: (r.route ?? []).map((p) => ({ lat: p.latitude, lng: p.longitude })),
   };
 }

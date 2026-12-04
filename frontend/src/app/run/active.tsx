@@ -69,7 +69,7 @@ const STATUS_LABEL = {
 
 export default function RunActiveScreen() {
   const insets = useSafeAreaInsets();
-  const { status, elapsedSec, distanceM, points, gpsWeak, goal, goalReachedSec, course, pause, resume, finish } = useRunSession();
+  const { status, elapsedSec, distanceM, points, gpsWeak, goal, goalReachedSec, course, courseDoneM, pause, resume, finish } = useRunSession();
   const { settings } = useSettings();
   const [locked, setLocked] = useState(false);
   const [notice, setNotice] = useState('');
@@ -156,7 +156,7 @@ export default function RunActiveScreen() {
 
       <View style={styles.body}>
         <View>
-          <RunMap points={points} live course={course ? { route: course.route, doneM: distanceM } : undefined} />
+          <RunMap points={points} live course={course ? { route: course.route, doneM: courseDoneM } : undefined} />
           {/* 지도 위에 겹쳐 뜨는 안내. 자동 일시정지가 GPS 약함보다 먼저 보여요 */}
           {shown === 'autoPaused' ? (
             <Banner title="멈춰서 기록도 잠시 멈췄어요" description="다시 달리면 자동으로 이어서 기록해요" />
@@ -169,11 +169,11 @@ export default function RunActiveScreen() {
           distanceM={distanceM}
           elapsedSec={elapsedSec}
           primary={goal && !goal.distanceM && goal.timeSec ? 'time' : 'distance'}
-          remainingM={course ? Math.max(course.distanceM - distanceM, 0) : undefined}>
+          remainingM={course ? Math.max(course.distanceM - courseDoneM, 0) : undefined}>
           {goal && (
             <GoalProgress
               goal={goal}
-              distanceM={distanceM}
+              distanceM={course ? courseDoneM : distanceM} // 코스 러닝은 코스를 따라 달린 만큼
               elapsedSec={elapsedSec}
               goalReachedSec={goalReachedSec}
               caption={course ? `코스 ${(course.distanceM / 1000).toFixed(1)}km` : undefined}

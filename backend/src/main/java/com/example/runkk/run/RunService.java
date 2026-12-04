@@ -106,7 +106,7 @@ public class RunService {
             r.setCalories(weight.multiply(r.getDistanceKm()).multiply(new BigDecimal("1.036"))
                     .setScale(0, RoundingMode.HALF_UP).intValue());
         }
-        applyGoal(r);
+        applyGoal(r, req.completionRate());
         records.save(r);
 
         List<RoutePoint> saved = new ArrayList<>();
@@ -239,13 +239,19 @@ public class RunService {
                 .orElseThrow(() -> ApiException.notFound("러닝 기록을 찾을 수 없어요."));
     }
 
-    /** 목표 달성률: 거리 목표는 km, 시간 목표는 분. 거리+시간은 거리를 채우고 시간 안에 들어왔는지 */
-    private static void applyGoal(RunRecord r) {
+    /**
+     * 목표 달성률: 거리 목표는 km, 시간 목표는 분. 거리+시간은 거리를 채우고 시간 안에 들어왔는지
+     * 코스 러닝은 앱이 보낸 코스 진행률(appCompletionRate)을 그대로 쓴다. GPS가 모퉁이를 가로지르거나 안쪽으로 짧게 뛰면
+     * 뛴 거리가 코스 길이보다 조금 짧아도 코스 끝까지 온 것이기 때문. 안 보냈으면 예전처럼 거리로 계산한다
+     */
+    private static void applyGoal(RunRecord r, BigDecimal appCompletionRate) {
         BigDecimal goal = r.getGoalValue();
         if (r.getGoalType() == RunRecord.GoalType.NONE || goal == null || goal.signum() <= 0) {
             return;
         }
-        BigDecimal rate = switch (r.getGoalType()) {
+        boolean courseProgress = r.getRunType() == RunRecord.RunType.COURSE && appCompletionRate != null
+                && r.getGoalType() != RunRecord.GoalType.TIME;
+        BigDecimal rate = courseProgress ? appCompletionRate.setScale(1, RoundingMode.HALF_UP) : switch (r.getGoalType()) {
             case TIME -> BigDecimal.valueOf(r.getDurationSec())
                     .multiply(BigDecimal.valueOf(100))
                     .divide(goal.multiply(BigDecimal.valueOf(60)), 1, RoundingMode.HALF_UP);
