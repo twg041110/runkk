@@ -10,6 +10,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 
 import { BellIcon, LocationOffIcon, ProfileIcon, SunIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
+import { api, hasToken, type WeeklySummary } from '@/lib/api';
 import { fetchMyRuns } from '@/lib/runs';
 import { STORAGE_KEYS } from '@/utils/runStorage';
 
@@ -42,7 +43,7 @@ export default function HomeScreen() {
 
   // 실시간 누적 데이터 상태 (기본값 0)
   const [weeklyKm, setWeeklyKm] = useState(0);
-  const [goalKm, setGoalKm] = useState(15);
+  const [goalKm, setGoalKm] = useState<number | null>(null); // 주간 목표 (목표가 없거나 아직 못 받았으면 null)
   const [bestWeekKm, setBestWeekKm] = useState(0);
   const [runDays, setRunDays] = useState<string[]>([]);
   const [hasUnreadNoti, setHasUnreadNoti] = useState(false);
@@ -53,24 +54,37 @@ export default function HomeScreen() {
   const [placeAddress, setPlaceAddress] = useState('GPS 신호를 수신하고 있습니다');
 
   const todayLabel = getTodayLabel();
-  const leftKm = Math.max(goalKm - weeklyKm, 0);
+  const leftKm = Math.max((goalKm ?? 0) - weeklyKm, 0);
 
   const [permission, requestPermission, getPermission] = Location.useForegroundPermissions();
   const locationOff = permission !== null && !permission.granted;
 
-  // 화면 포커스될 때마다 runStorage에서 실제 러닝 기록 불러오기
+  // 화면이 보일 때마다 이번 주 러닝을 불러와요
+  // - 로그인했으면: 서버 이번 주 요약 (GET /api/runs/weekly) — 이번 주 거리 · 회원가입 때 정한 주간 목표 · 요일별 거리
+  // - 계정 없이 들어왔으면: 폰에 저장된 기록으로 계산하고, 목표는 폰에 저장된 값(없으면 15km)
   const loadDashboardData = useCallback(async () => {
     try {
-      const records = await fetchMyRuns(); // 로그인했으면 서버 기록, 계정 없이면 폰 기록
       const [savedGoal, savedBest, unreadRaw] = await Promise.all([
         AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM),
         AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM),
         AsyncStorage.getItem(STORAGE_KEYS.UNREAD_NOTI),
       ]);
-
-      const currentGoal = savedGoal ? Number(savedGoal) : 15;
-      setGoalKm(currentGoal);
       setHasUnreadNoti(unreadRaw === 'true');
+      const prevBest = savedBest ? Number(savedBest) : 0;
+
+      if (hasToken()) {
+        const week = await api<WeeklySummary>('GET', '/api/runs/weekly');
+        const total = Number(week.totalKm) || 0;
+        setWeeklyKm(total);
+        setGoalKm(week.weeklyGoalKm ? Number(week.weeklyGoalKm) : null);
+        // days는 월요일부터 7개. 1m라도 달린 날만 노란 동그라미
+        setRunDays(WEEK.filter((_, i) => Number(week.days[i]?.distanceKm) > 0));
+        setBestWeekKm(Math.max(prevBest, total));
+        return;
+      }
+
+      const records = await fetchMyRuns(); // 계정 없이: 폰에 저장된 기록
+      setGoalKm(savedGoal ? Number(savedGoal) : 15);
 
       const { monday, sunday } = getCurrentWeekRange();
       let thisWeekTotal = 0;
@@ -88,7 +102,6 @@ export default function HomeScreen() {
       setWeeklyKm(thisWeekTotal);
       setRunDays(Array.from(activeDaySet));
 
-      const prevBest = savedBest ? Number(savedBest) : 0;
       const updatedBest = Math.max(prevBest, thisWeekTotal);
       setBestWeekKm(updatedBest);
     } catch (e) {
@@ -172,7 +185,7 @@ export default function HomeScreen() {
     );
   };
 
-  const bestDenominator = Math.max(bestWeekKm, goalKm, 1);
+  const bestDenominator = Math.max(bestWeekKm, goalKm ?? 0, 1);
 
   return (
     <View style={styles.screen}>
@@ -213,20 +226,24 @@ export default function HomeScreen() {
             <View style={styles.distanceRow}>
               <View style={styles.distanceValue}>
                 <Text style={styles.distance}>
-                  {weeklyKm.toFixed(1)} / {goalKm}
+                  {/* 주간 목표를 안 정했으면 이번 주 거리만 보여요 (러닝 시작 화면 카드와 같아요) */}
+                  {weeklyKm.toFixed(1)}
+                  {goalKm !== null && ` / ${goalKm}`}
                 </Text>
                 <Text style={styles.distanceUnit}>km</Text>
               </View>
-              <Text style={styles.leftText}>{leftKm.toFixed(1)}km 남았어요</Text>
+              {goalKm !== null && <Text style={styles.leftText}>{leftKm.toFixed(1)}km 남았어요</Text>}
             </View>
-            <View style={styles.track}>
-              <View
-                style={[
-                  styles.trackFill,
-                  { width: `${Math.min(weeklyKm / Math.max(goalKm, 1), 1) * 100}%` },
-                ]}
-              />
-            </View>
+            {goalKm !== null && (
+              <View style={styles.track}>
+                <View
+                  style={[
+                    styles.trackFill,
+                    { width: `${Math.min(weeklyKm / Math.max(goalKm, 1), 1) * 100}%` },
+                  ]}
+                />
+              </View>
+            )}
           </View>
 
           <View style={styles.week}>
