@@ -9,12 +9,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
-import {
-  getRunRecords,
-  formatPace,
-  formatDuration,
-  RunRecord,
-} from '../utils/runStorage';
+import { fetchMyRuns, type RunItem } from '@/lib/runs';
+import { formatPace, formatDuration } from '../utils/runStorage';
 
 const Palette = {
   background: '#F4F5F7',
@@ -34,11 +30,12 @@ export default function RecordStatsScreen() {
   const router = useRouter();
 
   const [tab, setTab] = useState<'weekly' | 'monthly'>('weekly');
-  const [records, setRecords] = useState<RunRecord[]>([]);
+  const [records, setRecords] = useState<RunItem[]>([]);
 
   useFocusEffect(
     useCallback(() => {
-      getRunRecords().then(setRecords);
+      // 로그인했으면 서버 기록, 계정 없이면 폰 기록. 서버에 연결되지 않으면 빈 기록
+      fetchMyRuns().then(setRecords).catch(() => setRecords([]));
     }, [])
   );
 
@@ -60,12 +57,12 @@ export default function RecordStatsScreen() {
 
       const dailyDistances = [0, 0, 0, 0, 0, 0, 0]; // 월~일
       const filtered = records.filter((r) => {
-        const d = new Date(r.isoDate);
+        const d = new Date(r.date);
         return d >= monday && d <= sunday;
       });
 
       filtered.forEach((r) => {
-        const d = new Date(r.isoDate);
+        const d = new Date(r.date);
         const idx = d.getDay() === 0 ? 6 : d.getDay() - 1;
         dailyDistances[idx] += r.distanceKm;
       });
@@ -98,12 +95,12 @@ export default function RecordStatsScreen() {
       const weekBuckets = [0, 0, 0, 0, 0];
 
       const filtered = records.filter((r) => {
-        const d = new Date(r.isoDate);
+        const d = new Date(r.date);
         return d.getFullYear() === year && d.getMonth() === month;
       });
 
       filtered.forEach((r) => {
-        const d = new Date(r.isoDate);
+        const d = new Date(r.date);
         const weekIdx = Math.min(4, Math.floor((d.getDate() - 1) / 7));
         weekBuckets[weekIdx] += r.distanceKm;
       });

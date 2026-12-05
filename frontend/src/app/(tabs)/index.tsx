@@ -10,7 +10,8 @@ import Svg, { Circle, Line } from 'react-native-svg';
 
 import { BellIcon, LocationOffIcon, ProfileIcon, SunIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
-import { getRunRecords, STORAGE_KEYS } from '@/utils/runStorage';
+import { fetchMyRuns } from '@/lib/runs';
+import { STORAGE_KEYS } from '@/utils/runStorage';
 
 const DARK_TRACK = '#2E3137';
 const DARK_TEXT = '#C9CBD1';
@@ -60,7 +61,7 @@ export default function HomeScreen() {
   // 화면 포커스될 때마다 runStorage에서 실제 러닝 기록 불러오기
   const loadDashboardData = useCallback(async () => {
     try {
-      const records = await getRunRecords();
+      const records = await fetchMyRuns(); // 로그인했으면 서버 기록, 계정 없이면 폰 기록
       const [savedGoal, savedBest, unreadRaw] = await Promise.all([
         AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM),
         AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM),
