@@ -11,10 +11,15 @@ export default function ProfileScreen() {
     <View style={styles.screen}>
       <ScreenHeader title="내 정보" />
       <ComingSoon title="내 정보" />
-      {/* TODO(임시 입구): 내 정보 화면이 만들어지면 그 화면의 설정 버튼으로 옮기고 이 버튼은 지워요 */}
-      <Pressable style={styles.button} onPress={() => router.push('/settings')} accessibilityRole="button">
-        <Text style={styles.label}>설정 열기 (임시)</Text>
-      </Pressable>
+      {/* TODO(임시 입구): 내 정보 화면이 만들어지면 그 화면의 메뉴(내 러닝 기록 · 설정)로 옮기고 이 버튼들은 지워요 */}
+      <View style={styles.buttons}>
+        <Pressable style={styles.button} onPress={() => router.push('/my-records')} accessibilityRole="button">
+          <Text style={styles.label}>내 러닝 기록 (임시)</Text>
+        </Pressable>
+        <Pressable style={styles.button} onPress={() => router.push('/settings')} accessibilityRole="button">
+          <Text style={styles.label}>설정 열기 (임시)</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -24,10 +29,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Palette.background,
   },
-  button: {
+  buttons: {
     position: 'absolute',
     alignSelf: 'center',
     bottom: 140,
+    gap: 10,
+  },
+  button: {
+    alignItems: 'center',
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 999,
