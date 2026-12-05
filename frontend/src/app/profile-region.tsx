@@ -1,0 +1,284 @@
+/**
+ * 활동 지역 (Figma: 활동 지역 선택)
+ * 들어오는 곳: 프로필 수정 → 활동 지역 (주소의 region = 지금 지역, 예: "서울 마포구")
+ *
+ * - 왼쪽에서 시 · 도, 오른쪽에서 구 · 시 · 군을 골라요 (목록은 constants/regions.ts)
+ * - 검색: 구 · 시 · 군 이름으로 찾아요 (예: 마포). 동 이름 목록은 없어서 동으로는 못 찾아요
+ * - 현재 위치로 찾기: 폰 위치의 주소로 골라 줘요 (위치 권한이 필요해요)
+ * - "서울 마포구로 설정": 프로필 수정 화면으로 돌아가요. 저장은 프로필 수정 화면의 "저장"에서 해요
+ */
+import * as Location from 'expo-location';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { CheckIcon, LocateIcon, SearchIcon } from '@/components/common/icons';
+import { ScreenHeader } from '@/components/common/screen-header';
+import { Toast } from '@/components/common/toast';
+import { matchRegion, REGIONS } from '@/constants/regions';
+import { Palette } from '@/constants/theme';
+import { setPickedRegion } from '@/lib/me';
+
+const SIDO_BG = '#ECEEF1'; // 왼쪽 시 · 도 칸 바탕 (Figma)
+
+/** 받침이 있으면 "으로", 없거나 ㄹ 받침이면 "로" (서울 마포구로 · 강원 양구군으로 · 세종으로) */
+function withRo(word: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const final = code >= 0 && code < 11172 ? code % 28 : 0;
+  return `${word}${final === 0 || final === 8 ? '로' : '으로'}`;
+}
+
+export default function ProfileRegionScreen() {
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ region?: string }>();
+  const [initSido, initGu] = (params.region ?? '').split(' ');
+  const init = REGIONS.find((r) => r.sido === initSido); // 지금 지역이 목록에 있으면 그걸 고른 채로 시작해요
+  const [sido, setSido] = useState(init?.sido ?? REGIONS[0].sido);
+  const [gu, setGu] = useState<string | null>(init?.list.includes(initGu) ? initGu : null);
+  const [query, setQuery] = useState('');
+  const [notice, setNotice] = useState('');
+  const [locating, setLocating] = useState(false);
+
+  const list = REGIONS.find((r) => r.sido === sido)?.list ?? [];
+  const ready = gu !== null || list.length === 0; // 세종은 아래가 없어서 시 · 도만 골라도 돼요
+  const label = gu ? `${sido} ${gu}` : sido;
+  const q = query.trim();
+  const results = q === '' ? [] : REGIONS.flatMap((r) => r.list.filter((g) => g.includes(q)).map((g) => ({ sido: r.sido, gu: g })));
+
+  const pick = (nextSido: string, nextGu: string | null) => {
+    setSido(nextSido);
+    setGu(nextGu);
+    setQuery('');
+  };
+
+  const findHere = async () => {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const { granted } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) return setNotice('위치 권한을 허용하면 찾을 수 있어요');
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const [g] = await Location.reverseGeocodeAsync(pos.coords);
+      const found = g ? matchRegion(g.region, [g.district, g.subregion, g.city]) : null;
+      if (found) pick(found.sido, found.gu);
+      else setNotice('지금 위치의 지역을 찾지 못했어요. 목록에서 골라 주세요');
+    } catch {
+      setNotice('지금 위치를 찾지 못했어요. 목록에서 골라 주세요');
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const done = () => {
+    if (!ready) return;
+    setPickedRegion(label);
+    router.back();
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader title="활동 지역" />
+      <View style={styles.content}>
+        <View style={styles.search}>
+          <SearchIcon color={Palette.hint} size={20} />
+          <TextInput
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            placeholder="구 · 시 · 군 이름으로 검색 (예: 마포구)"
+            placeholderTextColor={Palette.hint}
+            returnKeyType="search"
+          />
+        </View>
+        <Pressable style={styles.locate} onPress={findHere} accessibilityRole="button" accessibilityState={{ busy: locating }}>
+          <LocateIcon color={Palette.ink} size={18} />
+          <Text style={styles.locateLabel}>{locating ? '찾는 중…' : '현재 위치로 찾기'}</Text>
+        </Pressable>
+
+        <View style={styles.box}>
+          {q !== '' ? (
+            // 검색 결과
+            <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
+              {results.length === 0 && <Text style={styles.empty}>찾는 지역이 없어요</Text>}
+              {results.map((r) => (
+                <Pressable key={`${r.sido} ${r.gu}`} style={styles.guRow} onPress={() => pick(r.sido, r.gu)} accessibilityRole="button">
+                  <Text style={styles.guText}>
+                    {r.sido} {r.gu}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : (
+            <>
+              <ScrollView style={styles.sidoColumn}>
+                {REGIONS.map((r) => {
+                  const on = r.sido === sido;
+                  return (
+                    <Pressable
+                      key={r.sido}
+                      style={[styles.sidoRow, on && styles.sidoRowOn]}
+                      onPress={() => on || pick(r.sido, null)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}>
+                      <Text style={[styles.sidoText, on && styles.sidoTextOn]}>{r.sido}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <ScrollView style={styles.flex}>
+                {list.length === 0 && <Text style={styles.empty}>{sido}은 아래 지역이 없어요</Text>}
+                {list.map((g) => {
+                  const on = g === gu;
+                  return (
+                    <Pressable
+                      key={g}
+                      style={styles.guRow}
+                      onPress={() => setGu(g)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}>
+                      <Text style={[styles.guText, on && styles.guTextOn]}>{g}</Text>
+                      {on && <CheckIcon color={Palette.ink} size={18} />}
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </>
+          )}
+        </View>
+      </View>
+
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + 32 }]}>
+        <Pressable
+          style={[styles.button, !ready && styles.buttonOff]}
+          onPress={done}
+          disabled={!ready}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !ready }}>
+          <Text style={[styles.buttonLabel, !ready && styles.buttonLabelOff]}>{ready ? `${withRo(label)} 설정` : '지역을 골라 주세요'}</Text>
+        </Pressable>
+      </View>
+      <Toast message={notice} onHide={() => setNotice('')} bottom={100} />
+    </View>
+  );
+}
+
+// Figma 크기 · 색 그대로
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: Palette.background,
+  },
+  flex: {
+    flex: 1,
+  },
+  content: {
+    flex: 1,
+    gap: 12,
+    paddingTop: 8,
+    paddingHorizontal: 20,
+  },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 14,
+    fontSize: 15,
+    color: Palette.ink,
+  },
+  locate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: Palette.ink,
+  },
+  locateLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  box: {
+    flex: 1,
+    flexDirection: 'row',
+    overflow: 'hidden',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  sidoColumn: {
+    flexGrow: 0,
+    width: 112,
+    backgroundColor: SIDO_BG,
+  },
+  sidoRow: {
+    paddingLeft: 18,
+    paddingVertical: 13,
+  },
+  sidoRowOn: {
+    backgroundColor: Palette.surface,
+  },
+  sidoText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: Palette.muted,
+  },
+  sidoTextOn: {
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  guRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 18,
+    paddingRight: 16,
+    paddingVertical: 13,
+  },
+  guText: {
+    fontSize: 15,
+    color: Palette.ink,
+  },
+  guTextOn: {
+    fontWeight: '700',
+  },
+  empty: {
+    padding: 18,
+    fontSize: 14,
+    color: Palette.hint,
+  },
+  bottom: {
+    paddingTop: 8,
+    paddingHorizontal: 20,
+  },
+  button: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 56,
+    borderRadius: 14,
+    backgroundColor: Palette.ink,
+  },
+  buttonOff: {
+    backgroundColor: Palette.border,
+  },
+  buttonLabel: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: Palette.background,
+  },
+  buttonLabelOff: {
+    color: Palette.hint,
+  },
+});

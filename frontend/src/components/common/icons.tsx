@@ -33,6 +33,17 @@ export function LocationOffIcon(props: IconProps) {
   );
 }
 
+// 현재 위치 (과녁 모양)
+export function LocateIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Circle cx={12} cy={12} r={6.5} />
+      <Circle cx={12} cy={12} r={2} />
+      <Path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+    </LineIcon>
+  );
+}
+
 // 깃발 (크루 탭)
 export function FlagIcon(props: IconProps) {
   return (
@@ -227,6 +238,15 @@ export function PlusIcon(props: IconProps) {
   return (
     <LineIcon {...props}>
       <Path d="M12 5v14M5 12h14" />
+    </LineIcon>
+  );
+}
+
+// 빼기 (−)
+export function MinusIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M5 12h14" />
     </LineIcon>
   );
 }
