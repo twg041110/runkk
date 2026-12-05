@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Palette } from '@/constants/theme';
-import { getRunRecords, STORAGE_KEYS } from '@/utils/runStorage';
+import { fetchMyRuns } from '@/lib/runs';
+import { STORAGE_KEYS } from '@/utils/runStorage';
 
 const CHALLENGE_GOAL_KM = 10;
 
@@ -32,7 +33,7 @@ export default function ChallengeScreen() {
 
   const loadChallengeData = useCallback(async () => {
     try {
-      const records = await getRunRecords();
+      const records = await fetchMyRuns(); // 로그인했으면 서버 기록, 계정 없이면 폰 기록
       const savedBest = await AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM);
 
       const { monday, sunday } = getCurrentWeekRange();

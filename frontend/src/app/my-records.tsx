@@ -9,13 +9,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
-import {
-  getRunRecords,
-  calculateRunStats,
-  formatDuration,
-  formatPace,
-  RunRecord,
-} from '../utils/runStorage';
+import { fetchMyRuns, type RunItem } from '@/lib/runs';
+import { formatDuration, formatPace } from '../utils/runStorage';
 
 const Palette = {
   background: '#F4F5F7',
@@ -27,14 +22,34 @@ const Palette = {
   accent: '#D9FA4B',
 };
 
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** 목록 날짜: "10.19 (월)" */
+function dateLabel(date: string) {
+  const d = new Date(date);
+  return `${d.getMonth() + 1}.${d.getDate()} (${WEEKDAYS[d.getDay()]})`;
+}
+
+/** 위쪽 요약: 누적 거리 · 총 횟수 · 평균 페이스 */
+function calculateRunStats(records: RunItem[]) {
+  const totalKm = records.reduce((s, r) => s + r.distanceKm, 0);
+  const totalSec = records.reduce((s, r) => s + r.durationSec, 0);
+  return {
+    totalDistanceText: totalKm.toFixed(2),
+    count: records.length,
+    avgPaceText: formatPace(totalKm > 0 ? totalSec / totalKm : 0),
+  };
+}
+
 export default function MyRecordsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [records, setRecords] = useState<RunRecord[]>([]);
+  const [records, setRecords] = useState<RunItem[]>([]);
 
   useFocusEffect(
     useCallback(() => {
-      getRunRecords().then(setRecords);
+      // 로그인했으면 서버 기록, 계정 없이면 폰 기록. 서버에 연결되지 않으면 빈 기록
+      fetchMyRuns().then(setRecords).catch(() => setRecords([]));
     }, [])
   );
 
@@ -94,7 +109,7 @@ export default function MyRecordsScreen() {
                 ]}
               >
                 <View style={styles.rowLeft}>
-                  <Text style={styles.recordDate}>{item.dateLabel}</Text>
+                  <Text style={styles.recordDate}>{dateLabel(item.date)}</Text>
                   <Text style={styles.recordTitle}>{item.title}</Text>
                 </View>
 
