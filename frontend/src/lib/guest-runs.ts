@@ -8,11 +8,9 @@
  *   그래서 중간에 실패해도 이미 올린 기록이 다음에 또 올라가지 않아요 (남은 것만 다음에 다시 물어봐요).
  * - 달린 날짜는 원래 날짜 그대로 들어가요. 페이스 · 칼로리 · 달성률은 서버가 다시 계산해요 (코스 러닝 달성률만 앱 값 그대로).
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 import { api } from '@/lib/api';
 import { toServerTime } from '@/utils/run-format';
-import { getRunRecords, STORAGE_KEYS, type RunRecord } from '@/utils/runStorage';
+import { getRunRecords, removeRunRecord, type RunRecord } from '@/utils/runStorage';
 
 /** 폰 기록 하나를 서버가 받는 모양으로 */
 function toServerRun(r: RunRecord) {
@@ -29,12 +27,6 @@ function toServerRun(r: RunRecord) {
   };
 }
 
-/** 올린 기록 하나를 폰에서 지워요 */
-async function removeFromPhone(id: string) {
-  const left = (await getRunRecords()).filter((r) => r.id !== id);
-  await AsyncStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(left));
-}
-
 /**
  * 폰 기록을 모두 서버로 옮겨요. 옮긴 개수와 남은 개수를 돌려줘요.
  * 하나라도 실패하면 거기서 멈춰요 (서버 연결이 끊긴 경우 등). 남은 기록은 폰에 그대로 있어요.
@@ -48,7 +40,7 @@ export async function moveGuestRuns(): Promise<{ moved: number; left: number }> 
     } catch {
       break;
     }
-    await removeFromPhone(r.id);
+    await removeRunRecord(r.id); // 올린 기록은 바로 폰에서 지워요
     moved += 1;
   }
   return { moved, left: records.length - moved };

@@ -78,6 +78,12 @@ export async function saveRunRecord(record: RunRecord): Promise<void> {
   }
 }
 
+/** 폰 기록 하나 지우기 (내 러닝 기록에서 삭제, 계정으로 옮긴 기록 지우기) */
+export async function removeRunRecord(id: string): Promise<void> {
+  const left = (await getRunRecords()).filter((r) => r.id !== id);
+  await AsyncStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(left));
+}
+
 export async function clearAllRunRecords(): Promise<void> {
   await AsyncStorage.multiSet([
     [STORAGE_KEYS.RECORDS, JSON.stringify([])],

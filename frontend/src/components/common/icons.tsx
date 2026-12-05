@@ -43,6 +43,16 @@ export function FlagIcon(props: IconProps) {
   );
 }
 
+/** 달리는 사람 (내 러닝 기록 빈 화면) */
+export function RunnerIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Circle cx={14.5} cy={4.5} r={1.8} />
+      <Path d="M9 21l2.5-5 2.5 2v3M7 11.5l3-3h4l2.5 3 2.5 1M11.5 16L13 8.5" />
+    </LineIcon>
+  );
+}
+
 // 해 (홈 화면 날씨)
 export function SunIcon(props: IconProps) {
   return (
