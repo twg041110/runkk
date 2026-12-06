@@ -14,7 +14,8 @@
  * 2. snapToInterval: 손을 떼면 한 칸(ITEM_HEIGHT) 단위로 딱 맞춰 멈춰요.
  * 3. 스크롤 위치(y) ÷ 한 칸 높이 = 지금 가운데 있는 칸 번호예요.
  *    숫자 크기 · 진하기는 스크롤 위치에 맞춰 계속 바뀌어서(가운데일수록 크고 진하게) 부드럽게 굴러가요.
- * 4. 손을 뗀 뒤 움직임이 멈추고 0.15초 지나면 그 칸을 "선택"으로 확정해요(onSelect).
+ * 4. 굴리는 동안 가운데 띠를 지나는 칸이 바뀌면 바로 그 값으로 알려요(onSelect). 멈출 때까지 기다리지 않아요.
+ *    손을 뗀 뒤 움직임이 멈추고 0.15초 지나면 가장 가까운 칸에 딱 맞춰요.
  * 5. 끝 숫자 너머에 여유 칸(OVERSCROLL_ROWS)이 있어서, 끝에서 더 굴려도 바깥 화면은 그대로이고
  *    손을 떼면 기다리지 않고 바로 끝 숫자로 부드럽게 되돌아와요.
  *
@@ -95,6 +96,8 @@ function WheelColumn({ items, selected, onSelect }: Column) {
     y: (Math.max(0, items.indexOf(selected)) + OVERSCROLL_ROWS) * ITEM_HEIGHT,
   }));
   const lastY = useRef((Math.max(0, items.indexOf(selected)) + OVERSCROLL_ROWS) * ITEM_HEIGHT); // 마지막으로 받은 스크롤 위치
+  // 굴리는 동안 마지막으로 알린 칸 번호. 바깥 값이 이 칸으로 바뀐 건 휠이 알린 거라서, 휠을 다시 굴리지 않아요(손가락과 싸우지 않게)
+  const reportedIndex = useRef(Math.max(0, items.indexOf(selected)));
 
   const selectedIndex = Math.max(0, items.indexOf(selected));
   // 지금 스크롤 위치(y). 숫자마다 이 값을 보고 크기 · 진하기를 계속 바꿔서,
@@ -140,6 +143,8 @@ function WheelColumn({ items, selected, onSelect }: Column) {
 
   // 바깥에서 선택값이 바뀌면(예: 시작 → 종료 칸으로 바꿈, 칩을 누름) 휠도 그 값으로 굴려요.
   useEffect(() => {
+    if (selectedIndex === reportedIndex.current) return; // 휠이 굴리면서 알린 값이에요
+    reportedIndex.current = selectedIndex;
     // 이미 그 칸에 있으면(사용자가 굴려서 고른 값) 목표로 기억할 필요가 없어요
     if (Math.abs(lastY.current - yOf(selectedIndex)) > 1) pendingTarget.current = selectedIndex;
     scrollToIndex(selectedIndex, true);
@@ -159,6 +164,14 @@ function WheelColumn({ items, selected, onSelect }: Column) {
       pendingTarget.current = null;
       if (settleTimer.current) clearTimeout(settleTimer.current);
       return;
+    }
+    // 사용자가 굴리는 중이면, 가운데 띠에 걸린 칸이 바뀌는 순간 바로 알려요 (코드가 굴리는 중에는 중간 값을 알리지 않아요)
+    if (pendingTarget.current === null) {
+      const index = Math.min(items.length - 1, Math.max(0, Math.round(y / ITEM_HEIGHT) - OVERSCROLL_ROWS));
+      if (index !== reportedIndex.current) {
+        reportedIndex.current = index;
+        if (items[index] !== selected) onSelect(items[index]);
+      }
     }
     if (dragging.current) return; // 손가락으로 끄는 중에는 끝 너머로도 움직일 수 있어요
     const edge = overscrolledTo(y);
