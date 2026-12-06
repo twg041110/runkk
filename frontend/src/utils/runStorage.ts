@@ -90,24 +90,3 @@ export async function clearAllRunRecords(): Promise<void> {
     [STORAGE_KEYS.BEST_WEEK_KM, '0'],
   ]);
 }
-
-export function formatDuration(totalSeconds: number): string {
-  const sec = Math.max(0, Math.floor(totalSeconds));
-  const hrs = Math.floor(sec / 3600);
-  const mins = Math.floor((sec % 3600) / 60);
-  const secs = sec % 60;
-
-  if (hrs > 0) {
-    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-export function formatPace(paceSecPerKm: number): string {
-  if (!paceSecPerKm || !Number.isFinite(paceSecPerKm) || paceSecPerKm <= 0) {
-    return `0'00"`;
-  }
-  const mins = Math.floor(paceSecPerKm / 60);
-  const secs = Math.floor(paceSecPerKm % 60);
-  return `${mins}'${String(secs).padStart(2, '0')}"`;
-}
