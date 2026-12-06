@@ -22,6 +22,30 @@ import { setPickedRegion } from '@/lib/me';
 
 const SIDO_BG = '#ECEEF1'; // 왼쪽 시 · 도 칸 바탕 (Figma)
 
+/** 아래 구 · 시 · 군이 없는 시 · 도인지 (세종) */
+const noGu = (sido: string) => REGIONS.find((r) => r.sido === sido)?.list.length === 0;
+
+/**
+ * 위치 → 주소 글자들 (구를 찾을 재료)
+ * 1. 새 주소 기능(expo-location/next)의 "한 줄 주소": "서울특별시 강동구 올림픽로98가길 68-5"처럼 구까지 들어 있어요
+ * 2. 안 되면 예전 주소 기능. 아이폰은 여기서 구 칸(subregion)을 비워 줘서 시 · 도까지만 알 때가 많아요.
+ *    잠깐 실패할 때가 있어서 1초 뒤 한 번 더 해요
+ */
+async function addressOf(coords: { latitude: number; longitude: number }) {
+  try {
+    // 새 기능이 없는 앱(예: 웹)에서는 불러오다 실패해요 → 2번으로
+    const { Location: Next } = await import('expo-location/next');
+    const [a] = await Next.reverseGeocode(coords);
+    if (a?.formattedAddress) return [a.formattedAddress, a.city, a.name];
+  } catch {}
+  const places = await Location.reverseGeocodeAsync(coords).catch(async () => {
+    await new Promise((r) => setTimeout(r, 1000));
+    return Location.reverseGeocodeAsync(coords);
+  });
+  const g = places[0];
+  return g ? [g.region, g.subregion, g.city, g.district, g.name, g.street] : [];
+}
+
 /** 받침이 있으면 "으로", 없거나 ㄹ 받침이면 "로" (서울 마포구로 · 강원 양구군으로 · 세종으로) */
 function withRo(word: string) {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
@@ -62,17 +86,17 @@ export default function ProfileRegionScreen() {
       if (!granted) return setNotice('위치 권한을 허용하면 찾을 수 있어요');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       step = '주소';
-      // 위도 · 경도만 넘겨요. 주소 바꾸기는 폰(아이폰은 애플)이 해 주는데, 잠깐 실패할 때가 있어서 1초 뒤 한 번 더 해요
       const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-      const places = await Location.reverseGeocodeAsync(coords).catch(async () => {
-        await new Promise((r) => setTimeout(r, 1000));
-        return Location.reverseGeocodeAsync(coords);
-      });
-      const g = places[0];
-      const found = g ? matchRegion([g.region, g.subregion, g.city, g.district, g.name, g.street]) : null;
-      if (found) pick(found.sido, found.gu);
-      else {
-        console.warn('현재 위치로 찾기: 목록에 맞는 지역이 없어요', g); // npx expo start 터미널에 받은 주소가 보여요
+      const fields = await addressOf(coords);
+      const found = matchRegion(fields);
+      if (found && (found.gu || noGu(found.sido))) pick(found.sido, found.gu);
+      else if (found) {
+        // 시 · 도까지만 알았으면 그 시 · 도를 골라 두고 구는 사람이 골라요
+        console.warn('현재 위치로 찾기: 구를 못 찾았어요', fields); // npx expo start 터미널에 받은 주소가 보여요
+        pick(found.sido, null);
+        setNotice(`${found.sido}까지 찾았어요. 구를 골라 주세요`);
+      } else {
+        console.warn('현재 위치로 찾기: 목록에 맞는 지역이 없어요', fields);
         setNotice('지금 위치의 지역을 찾지 못했어요. 목록에서 골라 주세요');
       }
     } catch (e) {

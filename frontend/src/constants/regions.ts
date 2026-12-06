@@ -72,14 +72,15 @@ const SIDO_FULL: Record<string, string[]> = {
 };
 
 /**
- * 현재 위치 주소 → 목록에 있는 지역. 못 찾으면 null
+ * 현재 위치 주소 → 목록에 있는 지역. 못 찾으면 null, 시 · 도까지만 찾으면 gu가 null
  * 폰마다(아이폰 · 안드로이드) 시 · 도와 구가 들어 있는 칸이 달라서, 받은 주소 칸을 모두 띄어쓰기로 나눠 하나씩 맞춰 봐요.
  * - 시 · 도: "서울특별시" 또는 "서울"과 똑같은 조각
  * - 구 · 시 · 군: 그 시 · 도 목록에 있는 이름과 똑같은 조각 ("강서구"가 "서구"로 잘못 맞지 않게 똑같을 때만)
  * - 시 · 도를 못 찾았어도 구 이름이 전국에 하나뿐이면(예: 강동구) 그 지역이에요 ("중구"처럼 여러 곳에 있으면 못 정해요)
  */
 export function matchRegion(fields: (string | null | undefined)[]) {
-  const words = fields.flatMap((f) => (f ?? '').split(/\s+/)).filter(Boolean);
+  // 한 줄 주소는 "서울특별시 강동구, 대한민국"처럼 쉼표도 있어서 띄어쓰기와 쉼표로 나눠요
+  const words = fields.flatMap((f) => (f ?? '').split(/[\s,]+/)).filter(Boolean);
   const sidoRegion = REGIONS.find((r) => words.some((w) => w === r.sido || SIDO_FULL[r.sido].includes(w)));
   if (sidoRegion) {
     if (sidoRegion.list.length === 0) return { sido: sidoRegion.sido, gu: null };
@@ -91,5 +92,5 @@ export function matchRegion(fields: (string | null | undefined)[]) {
     const owners = REGIONS.filter((r) => r.list.includes(w));
     if (owners.length === 1 && (!sidoRegion || owners[0] === sidoRegion)) return { sido: owners[0].sido, gu: w };
   }
-  return null;
+  return sidoRegion ? { sido: sidoRegion.sido, gu: null } : null; // 시 · 도까지만
 }
