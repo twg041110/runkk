@@ -4,6 +4,7 @@
  *
  * - 맨 위 "< 12월 1주차 >": 주를 넘겨요. 이번 주보다 뒤(미래)로는 못 가요
  *   몇째 주인지는 그 주 목요일이 있는 달로 세요 (10.26 ~ 11.1 → 목요일 10.29 → 10월 5주차)
+ *   가운데 "12월 1주차"를 누르면 아래에서 휠(년 · 월 · 주차)이 올라와서 바로 그 주로 갈 수 있어요
  * - 검은 카드: 그 주 거리 / 주간 목표, 진행 막대, 달린 요일(오늘은 흰 동그라미)
  *   이번 주는 "6.6km 남았어요", 지난 주들은 "7.8km 부족했어요", 목표를 넘으면 "목표 달성!"
  * - 러닝 횟수 · 총 시간 · 평균 페이스, 요일별 거리 막대, 그 주 기록(누르면 기록 상세)
@@ -17,10 +18,12 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChevronLeftIcon, ChevronRightIcon } from '@/components/common/icons';
+import { BottomSheet } from '@/components/common/bottom-sheet';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/common/icons';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Toast } from '@/components/common/toast';
+import { WheelPicker } from '@/components/common/wheel-picker';
 import { Palette } from '@/constants/theme';
 import { hasToken } from '@/lib/api';
 import { fetchMe, takeProfileNotice } from '@/lib/me';
@@ -32,6 +35,8 @@ const WEEK = ['월', '화', '수', '목', '금', '토', '일'];
 const DARK_TRACK = '#2E3137'; // 검은 카드 안 빈 막대 · 쉰 날 (Figma, 홈 카드와 같아요)
 const DARK_TEXT = '#C9CBD1';
 const BAR_MAX = 110; // 가장 많이 달린 날 막대 높이 (Figma)
+const FIRST_YEAR = 2026; // 휠에서 고를 수 있는 가장 이른 해 (런크크를 쓰기 시작한 해)
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** 오늘에서 offset주 전 월요일 0시 (offset 0 = 이번 주) */
 function mondayOf(offset: number) {
@@ -41,11 +46,39 @@ function mondayOf(offset: number) {
   return monday;
 }
 
-/** "12월 1주차": 그 주 목요일이 있는 달, 그 달 몇째 목요일인지 */
-function weekName(monday: Date) {
+type WeekId = { year: number; month: number; week: number }; // month: 1 ~ 12
+
+/** 그 주가 몇 년 몇 월 몇째 주인지: 그 주 목요일이 있는 달, 그 달 몇째 목요일인지 */
+function weekIdOf(monday: Date): WeekId {
   const thursday = new Date(monday);
   thursday.setDate(monday.getDate() + 3);
-  return `${thursday.getMonth() + 1}월 ${Math.ceil(thursday.getDate() / 7)}주차`;
+  return { year: thursday.getFullYear(), month: thursday.getMonth() + 1, week: Math.ceil(thursday.getDate() / 7) };
+}
+
+/** "12월 1주차" */
+function weekName(monday: Date) {
+  const { month, week } = weekIdOf(monday);
+  return `${month}월 ${week}주차`;
+}
+
+/** 그 달 첫 목요일 */
+function firstThursday(year: number, month: number) {
+  const d = new Date(year, month - 1, 1);
+  d.setDate(1 + ((4 - d.getDay() + 7) % 7));
+  return d;
+}
+
+/** 그 달에 몇 주가 있는지 (목요일 수: 4 또는 5) */
+function weeksIn(year: number, month: number) {
+  const first = firstThursday(year, month);
+  return new Date(year, month - 1, first.getDate() + 28).getMonth() === month - 1 ? 5 : 4;
+}
+
+/** 몇 년 몇 월 몇째 주 → 그 주가 이번 주에서 몇 주 전인지 (offset) */
+function offsetOf({ year, month, week }: WeekId) {
+  const monday = firstThursday(year, month);
+  monday.setDate(monday.getDate() - 3 + (week - 1) * 7);
+  return Math.round((mondayOf(0).getTime() - monday.getTime()) / WEEK_MS);
 }
 
 const monthDay = (d: Date) => `${d.getMonth() + 1}.${d.getDate()}`;
@@ -64,6 +97,7 @@ export default function WeeklyRunScreen() {
   const [records, setRecords] = useState<RunItem[] | null>(null); // null = 받는 중
   const [goalKm, setGoalKm] = useState<number | null>(null); // 주간 목표 (안 정했으면 null)
   const [notice, setNotice] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false); // 주 고르기 휠 시트가 열려 있는지
 
   const monday = mondayOf(offset);
   const nextMonday = mondayOf(offset - 1);
@@ -118,12 +152,15 @@ export default function WeeklyRunScreen() {
           <Pressable onPress={() => moveWeek(1)} hitSlop={10} accessibilityRole="button" accessibilityLabel="지난주">
             <ChevronLeftIcon color={Palette.ink} size={18} />
           </Pressable>
-          <View style={styles.weekText}>
-            <Text style={styles.weekName}>{weekName(monday)}</Text>
+          <Pressable style={styles.weekText} onPress={() => setPickerOpen(true)} accessibilityRole="button" accessibilityLabel="주 고르기">
+            <View style={styles.weekNameRow}>
+              <Text style={styles.weekName}>{weekName(monday)}</Text>
+              <ChevronDownIcon color={Palette.ink} size={14} />
+            </View>
             <Text style={styles.weekRange}>
               {monthDay(monday)} ~ {monthDay(sunday)}
             </Text>
-          </View>
+          </Pressable>
           <Pressable
             onPress={() => moveWeek(-1)}
             disabled={offset === 0}
@@ -253,7 +290,66 @@ export default function WeeklyRunScreen() {
         </Pressable>
       </ScrollView>
       <Toast message={notice} onHide={() => setNotice('')} />
+      <BottomSheet visible={pickerOpen} onClose={() => setPickerOpen(false)}>
+        {/* key: 열 때마다 새로 만들어서, 고르다 닫은 값이 남지 않게 해요 */}
+        <WeekPicker
+          key={String(pickerOpen)}
+          initial={weekIdOf(monday)}
+          onPick={(id) => {
+            setPickerOpen(false);
+            const next = offsetOf(id);
+            if (next !== offset) {
+              setRecords(null);
+              setOffset(next);
+            }
+          }}
+        />
+      </BottomSheet>
       {gate.sheet}
+    </View>
+  );
+}
+
+/** 주 고르기 (시트 안 내용): 년 · 월 · 주차 휠. 이번 주보다 뒤(미래)는 목록에 없어요 */
+function WeekPicker({ initial, onPick }: { initial: WeekId; onPick: (id: WeekId) => void }) {
+  // 휠에 없는 해(2026년보다 전)를 보고 있었으면 고를 수 있는 첫 주에서 시작해요
+  const [draft, setDraft] = useState(initial.year < FIRST_YEAR ? { year: FIRST_YEAR, month: 1, week: 1 } : initial);
+  const latest = weekIdOf(mondayOf(0)); // 이번 주 = 고를 수 있는 마지막 주
+  const years = Array.from({ length: latest.year - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
+  const lastMonth = draft.year === latest.year ? latest.month : 12;
+  const lastWeek = draft.year === latest.year && draft.month === latest.month ? latest.week : weeksIn(draft.year, draft.month);
+  const range = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
+
+  // 년 · 월을 바꿨을 때 그 달에 없는 주(예: 5주차)나 미래 주를 골라 둔 상태면, 고를 수 있는 마지막 주로 맞춰요
+  const change = (next: Partial<WeekId>) => {
+    const d = { ...draft, ...next };
+    const maxMonth = d.year === latest.year ? latest.month : 12;
+    d.month = Math.min(d.month, maxMonth);
+    const maxWeek = d.year === latest.year && d.month === latest.month ? latest.week : weeksIn(d.year, d.month);
+    d.week = Math.min(d.week, maxWeek);
+    setDraft(d);
+  };
+
+  const monday = mondayOf(offsetOf(draft));
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+
+  return (
+    <View style={styles.picker}>
+      <Text style={styles.pickerTitle}>몇째 주를 볼까요?</Text>
+      <Text style={styles.pickerRange}>
+        {monthDay(monday)} ~ {monthDay(sunday)}
+      </Text>
+      <WheelPicker
+        columns={[
+          { items: years.map(String), selected: String(draft.year), onSelect: (v) => change({ year: Number(v) }), unit: '년' },
+          { items: range(lastMonth), selected: String(draft.month), onSelect: (v) => change({ month: Number(v) }), unit: '월' },
+          { items: range(lastWeek), selected: String(draft.week), onSelect: (v) => change({ week: Number(v) }), unit: '주차' },
+        ]}
+      />
+      <Pressable style={styles.pickerButton} onPress={() => onPick(draft)} accessibilityRole="button">
+        <Text style={styles.pickerButtonLabel}>이 주 보기</Text>
+      </Pressable>
     </View>
   );
 }
@@ -289,6 +385,11 @@ const styles = StyleSheet.create({
   },
   weekText: {
     alignItems: 'center',
+  },
+  weekNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   weekName: {
     fontSize: 15,
@@ -555,5 +656,33 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: Palette.ink,
+  },
+  // 주 고르기 시트 (설정 방해 금지 시간 시트와 같은 모양)
+  picker: {
+    gap: 12,
+  },
+  pickerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  pickerRange: {
+    marginTop: -6,
+    fontSize: 14,
+    fontWeight: '500',
+    color: Palette.muted,
+  },
+  pickerButton: {
+    height: 56,
+    marginTop: 8,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.ink,
+  },
+  pickerButtonLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Palette.background,
   },
 });
