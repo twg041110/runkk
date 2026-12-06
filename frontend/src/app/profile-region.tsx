@@ -55,16 +55,33 @@ export default function ProfileRegionScreen() {
   const findHere = async () => {
     if (locating) return;
     setLocating(true);
+    // 어느 단계에서 실패했는지 (안내 문구와 터미널 기록을 나눠요): 위치(GPS) → 주소(위치 → 주소 바꾸기)
+    let step: '위치' | '주소' = '위치';
     try {
       const { granted } = await Location.requestForegroundPermissionsAsync();
       if (!granted) return setNotice('위치 권한을 허용하면 찾을 수 있어요');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const [g] = await Location.reverseGeocodeAsync(pos.coords);
-      const found = g ? matchRegion(g.region, [g.district, g.subregion, g.city]) : null;
+      step = '주소';
+      // 위도 · 경도만 넘겨요. 주소 바꾸기는 폰(아이폰은 애플)이 해 주는데, 잠깐 실패할 때가 있어서 1초 뒤 한 번 더 해요
+      const coords = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
+      const places = await Location.reverseGeocodeAsync(coords).catch(async () => {
+        await new Promise((r) => setTimeout(r, 1000));
+        return Location.reverseGeocodeAsync(coords);
+      });
+      const g = places[0];
+      const found = g ? matchRegion(g.region, [g.district, g.subregion, g.city, g.name]) : null;
       if (found) pick(found.sido, found.gu);
-      else setNotice('지금 위치의 지역을 찾지 못했어요. 목록에서 골라 주세요');
-    } catch {
-      setNotice('지금 위치를 찾지 못했어요. 목록에서 골라 주세요');
+      else {
+        console.warn('현재 위치로 찾기: 목록에 맞는 지역이 없어요', g); // npx expo start 터미널에 받은 주소가 보여요
+        setNotice('지금 위치의 지역을 찾지 못했어요. 목록에서 골라 주세요');
+      }
+    } catch (e) {
+      console.warn(`현재 위치로 찾기 실패 (${step})`, e); // npx expo start 터미널에 실제 오류가 보여요
+      setNotice(
+        step === '위치'
+          ? '지금 위치를 찾지 못했어요. 위치(GPS)가 켜져 있는지 확인해 주세요'
+          : '지금 위치의 주소를 찾지 못했어요. 목록에서 골라 주세요',
+      );
     } finally {
       setLocating(false);
     }
