@@ -50,16 +50,46 @@ export const REGIONS: { sido: string; list: string[] }[] = [
   { sido: '제주', list: ['서귀포시', '제주시'] },
 ];
 
-// 폰이 알려 주는 긴 이름("충청북도", "전북특별자치도")의 앞 세 글자 → 짧은 이름. 나머지는 앞 두 글자("서울특별시" → 서울)
-const LONG_SIDO: Record<string, string> = { 충청북: '충북', 충청남: '충남', 전라북: '전북', 전라남: '전남', 경상북: '경북', 경상남: '경남' };
+// 시 · 도의 긴 이름들 (폰이 알려 주는 주소에 이렇게 들어 있어요). 짧은 이름("서울")은 그대로도 맞춰요
+const SIDO_FULL: Record<string, string[]> = {
+  서울: ['서울특별시'],
+  경기: ['경기도'],
+  인천: ['인천광역시'],
+  부산: ['부산광역시'],
+  대구: ['대구광역시'],
+  광주: ['광주광역시'],
+  대전: ['대전광역시'],
+  울산: ['울산광역시'],
+  세종: ['세종특별자치시'],
+  강원: ['강원특별자치도', '강원도'],
+  충북: ['충청북도'],
+  충남: ['충청남도'],
+  전북: ['전북특별자치도', '전라북도'],
+  전남: ['전라남도'],
+  경북: ['경상북도'],
+  경남: ['경상남도'],
+  제주: ['제주특별자치도', '제주도'],
+};
 
-/** 현재 위치 주소(시 · 도 이름, 구 · 시 · 군 후보들) → 목록에 있는 지역. 못 찾으면 null */
-export function matchRegion(sidoName: string | null, names: (string | null)[]) {
-  if (!sidoName) return null;
-  const sido = LONG_SIDO[sidoName.slice(0, 3)] ?? sidoName.slice(0, 2);
-  const found = REGIONS.find((r) => r.sido === sido);
-  if (!found) return null;
-  if (found.list.length === 0) return { sido, gu: null };
-  const gu = found.list.find((g) => names.includes(g));
-  return gu ? { sido, gu } : null;
+/**
+ * 현재 위치 주소 → 목록에 있는 지역. 못 찾으면 null
+ * 폰마다(아이폰 · 안드로이드) 시 · 도와 구가 들어 있는 칸이 달라서, 받은 주소 칸을 모두 띄어쓰기로 나눠 하나씩 맞춰 봐요.
+ * - 시 · 도: "서울특별시" 또는 "서울"과 똑같은 조각
+ * - 구 · 시 · 군: 그 시 · 도 목록에 있는 이름과 똑같은 조각 ("강서구"가 "서구"로 잘못 맞지 않게 똑같을 때만)
+ * - 시 · 도를 못 찾았어도 구 이름이 전국에 하나뿐이면(예: 강동구) 그 지역이에요 ("중구"처럼 여러 곳에 있으면 못 정해요)
+ */
+export function matchRegion(fields: (string | null | undefined)[]) {
+  const words = fields.flatMap((f) => (f ?? '').split(/\s+/)).filter(Boolean);
+  const sidoRegion = REGIONS.find((r) => words.some((w) => w === r.sido || SIDO_FULL[r.sido].includes(w)));
+  if (sidoRegion) {
+    if (sidoRegion.list.length === 0) return { sido: sidoRegion.sido, gu: null };
+    const gu = sidoRegion.list.find((g) => words.includes(g));
+    if (gu) return { sido: sidoRegion.sido, gu };
+  }
+  // 시 · 도 없이 구 이름만으로: 그 이름이 있는 시 · 도가 딱 하나일 때만
+  for (const w of words) {
+    const owners = REGIONS.filter((r) => r.list.includes(w));
+    if (owners.length === 1 && (!sidoRegion || owners[0] === sidoRegion)) return { sido: owners[0].sido, gu: w };
+  }
+  return null;
 }

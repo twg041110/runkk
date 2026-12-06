@@ -69,7 +69,7 @@ export default function ProfileRegionScreen() {
         return Location.reverseGeocodeAsync(coords);
       });
       const g = places[0];
-      const found = g ? matchRegion(g.region, [g.district, g.subregion, g.city, g.name]) : null;
+      const found = g ? matchRegion([g.region, g.subregion, g.city, g.district, g.name, g.street]) : null;
       if (found) pick(found.sido, found.gu);
       else {
         console.warn('현재 위치로 찾기: 목록에 맞는 지역이 없어요', g); // npx expo start 터미널에 받은 주소가 보여요
