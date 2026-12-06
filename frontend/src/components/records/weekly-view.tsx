@@ -91,7 +91,7 @@ export function WeeklyView({ top, navigable = true }: { top?: ReactNode; navigab
       const from = mondayOf(offset);
       const to = mondayOf(offset - 1);
       fetchMyRuns(from)
-        .then((list) => !cancelled && setRecords(list.filter((r) => new Date(r.date) < to).reverse())) // 오래된 기록부터
+        .then((list) => !cancelled && setRecords(list.filter((r) => new Date(r.date) < to))) // 최신 기록부터 (받은 순서 그대로)
         .catch(() => !cancelled && setRecords([])); // 서버에 연결되지 않으면 빈 화면
       // 주간 목표: 로그인했으면 서버, 계정 없이면 폰에 저장된 값(없으면 15km, 홈과 같아요)
       (hasToken()
