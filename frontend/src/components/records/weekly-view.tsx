@@ -1,8 +1,9 @@
 /**
  * 주간 기록 (Figma: 주간 러닝, 주간 러닝 - 지난 주 · 목표 달성 · 빈 화면, 기록 통계 / 주간)
  * 주간 러닝 화면(weekly-run.tsx)과 기록 통계 주간 탭(record-stats.tsx)이 같이 써요. top: 맨 위에 둘 것(기록 통계의 주간 · 월간 버튼)
+ * navigable: 주를 넘길 수 있는지. 홈에서 들어오는 주간 러닝은 이번 주만 보여서 false, 기록 통계 주간 탭은 true
  *
- * - "< 12월 1주차 >": 주를 넘겨요. 이번 주보다 뒤(미래)로는 못 가요
+ * - "< 12월 1주차 >": (기록 통계에서만) 주를 넘겨요. 이번 주보다 뒤(미래)로는 못 가요
  *   몇째 주인지는 그 주 목요일이 있는 달로 세요 (10.26 ~ 11.1 → 목요일 10.29 → 10월 5주차)
  *   가운데 "12월 1주차"를 누르면 아래에서 휠(년 · 월 · 주차)이 올라와서 바로 그 주로 갈 수 있어요
  * - 검은 카드: 그 주 거리 / 주간 목표, 진행 막대, 달린 요일(오늘은 흰 동그라미)
@@ -68,7 +69,7 @@ function timeLabel(d: Date) {
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function WeeklyView({ top }: { top?: ReactNode }) {
+export function WeeklyView({ top, navigable = true }: { top?: ReactNode; navigable?: boolean }) {
   const insets = useSafeAreaInsets();
   const gate = useLoginGate();
   const [offset, setOffset] = useState(0); // 0 = 이번 주, 1 = 지난 주, ...
@@ -125,14 +126,24 @@ export function WeeklyView({ top }: { top?: ReactNode }) {
     <View style={styles.flex}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
         {top}
-        <PeriodNav
-          title={weekName(monday)}
-          range={`${monthDay(monday)} ~ ${monthDay(sunday)}`}
-          unit="주"
-          canNext={offset > 0}
-          onMove={(diff) => goTo(offset + diff)}
-          onPick={() => setPickerOpen(true)}
-        />
+        {navigable ? (
+          <PeriodNav
+            title={weekName(monday)}
+            range={`${monthDay(monday)} ~ ${monthDay(sunday)}`}
+            unit="주"
+            canNext={offset > 0}
+            onMove={(diff) => goTo(offset + diff)}
+            onPick={() => setPickerOpen(true)}
+          />
+        ) : (
+          // 이번 주만: 화살표 · 주 고르기 없이 몇째 주인지만 보여요
+          <View style={parts.navText}>
+            <Text style={parts.navTitle}>{weekName(monday)}</Text>
+            <Text style={parts.navRange}>
+              {monthDay(monday)} ~ {monthDay(sunday)}
+            </Text>
+          </View>
+        )}
 
         {/* 검은 요약 카드 (홈 "이번 주 러닝" 카드와 같은 모양) */}
         <View style={parts.card}>
