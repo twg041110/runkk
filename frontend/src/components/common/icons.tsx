@@ -74,6 +74,57 @@ export function SunIcon(props: IconProps) {
   );
 }
 
+// ── 날씨 (홈 이번 주 러닝 카드, 해 아이콘과 같은 선 굵기) ──
+
+// 달 (밤에 맑을 때)
+export function MoonIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10Z" />
+    </LineIcon>
+  );
+}
+
+// 구름
+export function CloudIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 11.5a3.5 3.5 0 0 0 0 7Z" />
+    </LineIcon>
+  );
+}
+
+// 구름 조금 (해 + 구름)
+export function PartlyCloudyIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M8.2 9.6A3.5 3.5 0 0 1 14 7.6" />
+      <Path d="M9 2.5v1.5M3.5 8H5M4.8 3.8l1 1M13.2 3.8l-1 1" />
+      <Path d="M8.5 20h8.5a3.5 3.5 0 0 0 .5-6.96A4.8 4.8 0 0 0 8.5 14a3 3 0 0 0 0 6Z" />
+    </LineIcon>
+  );
+}
+
+// 비 (구름 + 빗줄기)
+export function RainIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M7 15h10a3.8 3.8 0 0 0 .6-7.55A5.2 5.2 0 0 0 7 8.2a3.4 3.4 0 0 0 0 6.8Z" />
+      <Path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5" />
+    </LineIcon>
+  );
+}
+
+// 눈 (눈송이)
+export function SnowIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+      <Path d="M10 4.5l2 1.5 2-1.5M10 19.5l2-1.5 2 1.5" />
+    </LineIcon>
+  );
+}
+
 export function CommunityIcon(props: IconProps) {
   return (
     <LineIcon {...props}>

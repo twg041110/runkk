@@ -8,10 +8,21 @@ import MapView, { Marker, PROVIDER_DEFAULT } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 
-import { BellIcon, LocationOffIcon, ProfileIcon, SunIcon } from '@/components/common/icons';
+import {
+  BellIcon,
+  CloudIcon,
+  LocationOffIcon,
+  MoonIcon,
+  PartlyCloudyIcon,
+  ProfileIcon,
+  RainIcon,
+  SnowIcon,
+  SunIcon,
+} from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { api, hasToken, type WeeklySummary } from '@/lib/api';
 import { fetchMyRuns } from '@/lib/runs';
+import { fetchWeather, WEATHER_LABEL, type Weather } from '@/lib/weather';
 import { STORAGE_KEYS } from '@/utils/runStorage';
 
 const DARK_TRACK = '#2E3137';
@@ -30,6 +41,16 @@ function getCurrentWeekRange() {
   sunday.setDate(monday.getDate() + 6);
   sunday.setHours(23, 59, 59, 999);
   return { monday, sunday };
+}
+
+/** 날씨 아이콘: 맑은 밤은 달, 나머지는 날씨 종류대로 */
+function WeatherIcon({ weather }: { weather: Weather }) {
+  const props = { color: Palette.surface, size: 28 };
+  if (weather.kind === 'clear') return weather.isDay ? <SunIcon {...props} /> : <MoonIcon {...props} />;
+  if (weather.kind === 'partly') return <PartlyCloudyIcon {...props} />;
+  if (weather.kind === 'cloudy') return <CloudIcon {...props} />;
+  if (weather.kind === 'snow') return <SnowIcon {...props} />;
+  return <RainIcon {...props} />;
 }
 
 function getTodayLabel() {
@@ -52,6 +73,8 @@ export default function HomeScreen() {
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [placeName, setPlaceName] = useState('현재 위치 확인 중...');
   const [placeAddress, setPlaceAddress] = useState('GPS 신호를 수신하고 있습니다');
+  // 지금 날씨 (lib/weather.ts). 위치를 모르거나 못 받았으면 null → 카드에서 날씨 칸을 숨겨요
+  const [weather, setWeather] = useState<Weather | null>(null);
 
   const todayLabel = getTodayLabel();
   const leftKm = Math.max((goalKm ?? 0) - weeklyKm, 0);
@@ -113,6 +136,20 @@ export default function HomeScreen() {
     useCallback(() => {
       loadDashboardData();
     }, [loadDashboardData])
+  );
+
+  // 화면이 보일 때마다 지금 위치의 날씨를 받아요 (30분 안이면 받아 둔 값을 써서 서버에 다시 묻지 않아요)
+  useFocusEffect(
+    useCallback(() => {
+      if (!coords) return;
+      let cancelled = false;
+      fetchWeather(coords.latitude, coords.longitude)
+        .then((w) => !cancelled && setWeather(w))
+        .catch(() => !cancelled && setWeather(null)); // 인터넷이 안 되면 날씨 칸을 숨겨요
+      return () => {
+        cancelled = true;
+      };
+    }, [coords])
   );
 
   // 앱 복귀 시 위치 권한 재확인
@@ -217,10 +254,13 @@ export default function HomeScreen() {
           onPress={() => router.push('/record-stats' as any)}
           accessibilityRole="button">
           <Text style={styles.weekLabel}>이번 주 러닝</Text>
-          <View style={styles.weather}>
-            <SunIcon color={Palette.surface} size={28} />
-            <Text style={styles.weatherText}>맑음</Text>
-          </View>
+          {/* 지금 날씨: 위치 권한이 없거나 날씨를 못 받았으면 숨겨요 */}
+          {!locationOff && weather && (
+            <View style={styles.weather} accessibilityLabel={`지금 날씨 ${WEATHER_LABEL[weather.kind]} ${weather.tempC}도`}>
+              <WeatherIcon weather={weather} />
+              <Text style={styles.weatherText}>{weather.tempC}°C</Text>
+            </View>
+          )}
 
           <View style={styles.progress}>
             <View style={styles.distanceRow}>
