@@ -248,10 +248,10 @@ export default function HomeScreen() {
       </View>
 
       <View style={styles.content}>
-        {/* 이번 주 러닝 요약 -> 누르면 주간 러닝 기록 통계(/record-stats)로 이동 */}
+        {/* 이번 주 러닝 요약 -> 누르면 주간 러닝(weekly-run.tsx). 기록 통계는 내 정보 메뉴에서 들어가요 */}
         <Pressable
           style={styles.weekCard}
-          onPress={() => router.push('/record-stats' as any)}
+          onPress={() => router.push('/weekly-run')}
           accessibilityRole="button">
           <Text style={styles.weekLabel}>이번 주 러닝</Text>
           {/* 지금 날씨: 위치 권한이 없거나 날씨를 못 받았으면 숨겨요 */}
