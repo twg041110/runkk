@@ -111,7 +111,7 @@ export default function ProfileRegionScreen() {
             </ScrollView>
           ) : (
             <>
-              <ScrollView style={styles.sidoColumn}>
+              <ScrollView style={styles.sidoColumn} keyboardShouldPersistTaps="handled">
                 {REGIONS.map((r) => {
                   const on = r.sido === sido;
                   return (
@@ -126,7 +126,7 @@ export default function ProfileRegionScreen() {
                   );
                 })}
               </ScrollView>
-              <ScrollView style={styles.flex}>
+              <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
                 {list.length === 0 && <Text style={styles.empty}>{sido}은 아래 지역이 없어요</Text>}
                 {list.map((g) => {
                   const on = g === gu;

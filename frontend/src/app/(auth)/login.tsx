@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/common/bottom-sheet';
@@ -60,7 +60,12 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 16 }]}>
+    // 입력칸 · 버튼이 아닌 빈 곳을 누르면 키보드를 내려요 (아이폰은 뒤로가기 버튼이 없어서 이렇게 내려요)
+    // 웹은 빈 곳을 누르면 브라우저가 알아서 입력칸 선택을 풀어 주고, 여기서 또 내리면 입력칸을 누를 때도 풀려 버려서 폰에서만 해요
+    <Pressable
+      style={[styles.screen, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 16 }]}
+      onPress={Platform.OS === 'web' ? undefined : Keyboard.dismiss}
+      accessible={false}>
       <StatusBar style="dark" />
 
       <View style={styles.content}>
@@ -189,7 +194,7 @@ export default function LoginScreen() {
           </View>
         </View>
       </BottomSheet>
-    </View>
+    </Pressable>
   );
 }
 
