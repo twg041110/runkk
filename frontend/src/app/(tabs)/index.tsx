@@ -19,9 +19,11 @@ import {
   SnowIcon,
   SunIcon,
 } from '@/components/common/icons';
+import { useLoginGate } from '@/components/common/login-sheet';
 import { Palette } from '@/constants/theme';
 import { api, hasToken, type WeeklySummary } from '@/lib/api';
 import { bestWeekOf, type BestWeek } from '@/lib/best-week';
+import { fetchUnreadCount } from '@/lib/notifications';
 import { fetchMyRuns } from '@/lib/runs';
 import { fetchWeather, WEATHER_LABEL, type Weather } from '@/lib/weather';
 import { STORAGE_KEYS } from '@/utils/runStorage';
@@ -61,6 +63,7 @@ function getTodayLabel() {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const gate = useLoginGate(); // 계정 없이 들어왔으면 알림 버튼에서 로그인 시트
   const mapRef = useRef<MapView | null>(null);
 
   // 실시간 누적 데이터 상태 (기본값 0)
@@ -88,13 +91,13 @@ export default function HomeScreen() {
   // - 계정 없이 들어왔으면: 폰에 저장된 기록으로 계산하고, 목표는 폰에 저장된 값(없으면 15km)
   const loadDashboardData = useCallback(async () => {
     try {
-      const [savedGoal, unreadRaw] = await Promise.all([
-        AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM),
-        AsyncStorage.getItem(STORAGE_KEYS.UNREAD_NOTI),
-      ]);
-      setHasUnreadNoti(unreadRaw === 'true');
+      const savedGoal = await AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM);
 
       if (hasToken()) {
+        // 알림 버튼 빨간 점: 서버의 안 읽은 알림 수 (못 받으면 점 없이)
+        fetchUnreadCount()
+          .then((count) => setHasUnreadNoti(count > 0))
+          .catch(() => {});
         // 챌린지 바: 지난 기록까지 모두 받아서 주간 최고기록을 계산해요 (못 받아도 이번 주 카드는 그려요)
         fetchMyRuns()
           .then((runs) => setBest(bestWeekOf(runs)))
@@ -233,7 +236,7 @@ export default function HomeScreen() {
         <View style={styles.headerButtons}>
           <Pressable
             style={styles.iconButton}
-            onPress={() => router.push('/settings/notifications')}
+            onPress={() => gate.check() && router.push('/notifications')}
             accessibilityRole="button"
             accessibilityLabel="알림">
             <BellIcon color={Palette.ink} size={24} />
@@ -400,6 +403,7 @@ export default function HomeScreen() {
           )}
         </View>
       </View>
+      {gate.sheet}
     </View>
   );
 }

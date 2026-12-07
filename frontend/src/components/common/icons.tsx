@@ -254,6 +254,15 @@ export function DownloadIcon(props: IconProps) {
   );
 }
 
+/** 번개 (알림: 같이 달리기 초대) */
+export function BoltIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />
+    </LineIcon>
+  );
+}
+
 export function TrophyIcon(props: IconProps) {
   return (
     <LineIcon {...props}>

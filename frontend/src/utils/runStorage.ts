@@ -20,7 +20,6 @@ export interface RunRecord {
 export const STORAGE_KEYS = {
   RECORDS: '@runkk_run_records',
   GOAL_KM: '@runkk_weekly_goal_km',
-  UNREAD_NOTI: '@runkk_unread_notifications',
   INITIALIZED_ZERO: '@runkk_v2_clean_zero',
 };
 
