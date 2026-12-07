@@ -80,6 +80,32 @@ class CourseCreateTest {
     }
 
     @Test
+    @DisplayName("내가 뛴 길(route)을 같이 보내면 지도 경로와 출발 좌표로 저장되고, 이상한 좌표는 거절한다")
+    void createWithRoute() throws Exception {
+        String me = signup("coursef");
+        String res = mvc.perform(post("/api/courses").header("Authorization", me)
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"name":"내가 뛴 길","startPlace":"잠실동","distanceKm":2.1,"difficulty":"BEGINNER","region":"서울특별시 송파구 잠실동",
+                         "route":[[37.5101,127.1001],[37.5112,127.1013],[37.5120,127.1002]]}
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.routeData").value("[[37.5101,127.1001],[37.5112,127.1013],[37.512,127.1002]]"))
+                .andExpect(jsonPath("$.startLat").value(37.5101))
+                .andExpect(jsonPath("$.startLng").value(127.1001))
+                .andExpect(jsonPath("$.region").value("서울특별시 송파구 잠실동"))
+                .andReturn().getResponse().getContentAsString();
+        Matcher m = COURSE_ID.matcher(res);
+        m.find();
+
+        mvc.perform(post("/api/courses").header("Authorization", me).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"이상한 길\",\"startPlace\":\"어딘가\",\"distanceKm\":3,\"difficulty\":\"BEGINNER\",\"route\":[[137.5,127.1],[37.5,127.1]]}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/courses").header("Authorization", me).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"점 하나\",\"startPlace\":\"어딘가\",\"distanceKm\":3,\"difficulty\":\"BEGINNER\",\"route\":[[37.5,127.1]]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("로그인 안 하면 등록할 수 없고, 빈 이름 · 너무 긴 거리 · 같은 이름은 거절한다")
     void rejectBadInput() throws Exception {
         mvc.perform(post("/api/courses").contentType(MediaType.APPLICATION_JSON)

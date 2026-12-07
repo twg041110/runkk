@@ -5,7 +5,8 @@
  * 이 탭은 지도 경로 대신 별점 · 후기 · 저장 여부를 보여 줘서, 필요한 값이 달라 파일을 나눴어요.
  *
  * 코스는 두 가지예요: 운영자가 backend의 courses.json에 적어 둔 코스(지도 경로 있음)와,
- * 회원이 이 탭에서 등록한 코스(지도 경로 없음. 그래서 러닝 시작 > 코스 정하기에는 안 보여요).
+ * 회원이 이 탭에서 등록한 코스. 등록할 때 "내가 뛴 코스"를 고르면 그 길이 지도 경로로 같이 저장돼요.
+ * (경로 없이 등록한 코스는 러닝 시작 > 코스 정하기에는 안 보여요)
  */
 import { api } from '@/lib/api';
 
@@ -71,7 +72,19 @@ export type NewCourse = {
   terrain: string; // 길 모양 (평지 · 언덕 ...). 서버에는 코스 특징(SURFACE)으로 저장해요
   loop: boolean; // true면 순환, false면 왕복
   tip: string; // 처음 달리는 사람에게 한마디 (없어도 돼요)
+  route?: { lat: number; lng: number }[]; // 내가 뛴 코스를 골랐으면 그 길
+  region?: string; // 달린 곳 (동까지)
 };
+
+// 서버에 보내는 경로 점 수. 러닝 기록은 점이 수천 개일 수 있어서 고르게 덜어 내요
+const MAX_ROUTE_POINTS = 500;
+
+function thinRoute(route: { lat: number; lng: number }[]) {
+  if (route.length <= MAX_ROUTE_POINTS) return route;
+  const step = (route.length - 1) / (MAX_ROUTE_POINTS - 1);
+  // 처음 점과 마지막 점은 꼭 들어가요
+  return Array.from({ length: MAX_ROUTE_POINTS }, (_, i) => route[Math.round(i * step)]);
+}
 
 /** 코스 등록 (같은 이름이 있으면 서버가 막아요) */
 export const addCourse = (form: NewCourse) =>
@@ -83,6 +96,9 @@ export const addCourse = (form: NewCourse) =>
     loop: form.loop,
     beginnerTip: form.tip || null,
     features: [{ type: 'SURFACE', name: form.terrain }],
+    region: form.region ? form.region.slice(0, 50) : null, // 서버는 50자까지 받아요
+    // 서버는 [[위도, 경도], ...] 모양으로 받아요 (courses.json과 같은 모양)
+    route: form.route && form.route.length >= 2 ? thinRoute(form.route).map((p) => [p.lat, p.lng]) : null,
   });
 
 /** 내가 등록한 코스 지우기 (후기 · 저장도 같이 지워져요) */

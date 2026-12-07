@@ -97,7 +97,7 @@ public class CourseService {
             @Size(max = 6) List<CourseReview.GoodPoint> goodPoints) {
     }
 
-    /** 회원이 앱에서 코스를 등록할 때 보내는 값. 지도 경로는 없어도 된다 */
+    /** 회원이 앱에서 코스를 등록할 때 보내는 값. 지도 경로(route)는 없어도 된다 */
     public record CreateRequest(
             @NotBlank(message = "코스 이름을 적어 주세요.") @Size(max = 100, message = "코스 이름은 100자까지예요.") String name,
             @NotBlank(message = "출발하는 곳을 적어 주세요.") @Size(max = 100, message = "출발하는 곳은 100자까지예요.") String startPlace,
@@ -108,7 +108,9 @@ public class CourseService {
             @Size(max = 500, message = "팁은 500자까지예요.") String beginnerTip,
             @Size(max = 50, message = "지역은 50자까지예요.") String region,
             /** 코스 특징 (예: SURFACE/평지). 없어도 됨 */
-            @Size(max = 10, message = "특징은 10개까지예요.") List<Feature> features) {
+            @Size(max = 10, message = "특징은 10개까지예요.") List<Feature> features,
+            /** 지도에 그릴 경로 [[위도, 경도], ...]. 내가 뛴 기록에서 고르면 앱이 보낸다 (없어도 됨) */
+            @Size(max = 1000, message = "경로가 너무 길어요.") List<List<Double>> route) {
     }
 
     @Transactional
@@ -128,6 +130,11 @@ public class CourseService {
         c.setLoop(Boolean.TRUE.equals(req.loop()));
         c.setBeginnerTip(blankToNull(req.beginnerTip()));
         c.setCreator(member);
+        if (req.route() != null && !req.route().isEmpty()) {
+            c.setRouteData(toRouteData(req.route()));
+            c.setStartLat(req.route().get(0).get(0));
+            c.setStartLng(req.route().get(0).get(1));
+        }
         courses.save(c);
         if (req.features() != null) {
             req.features().stream()
@@ -150,6 +157,25 @@ public class CourseService {
         runs.detachCourse(courseId);
         invites.detachCourse(courseId);
         courses.delete(c);
+    }
+
+    /** 경로를 courses.json과 같은 모양의 글자 "[[위도,경도],...]"로 바꾼다. 점이 2개 미만이거나 좌표가 이상하면 거절 */
+    private static String toRouteData(List<List<Double>> route) {
+        if (route.size() < 2) {
+            throw ApiException.badRequest("경로는 점이 2개 이상이어야 해요.");
+        }
+        StringBuilder sb = new StringBuilder("[");
+        for (List<Double> p : route) {
+            if (p == null || p.size() != 2 || p.get(0) == null || p.get(1) == null || !Double.isFinite(p.get(0))
+                    || !Double.isFinite(p.get(1)) || Math.abs(p.get(0)) > 90 || Math.abs(p.get(1)) > 180) {
+                throw ApiException.badRequest("경로 좌표를 확인해 주세요.");
+            }
+            if (sb.length() > 1) {
+                sb.append(',');
+            }
+            sb.append('[').append(p.get(0)).append(',').append(p.get(1)).append(']');
+        }
+        return sb.append(']').toString();
     }
 
     private static String clip(String s, int max) {

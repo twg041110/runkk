@@ -8,8 +8,10 @@
  * - 후기는 한 코스에 한 번만 쓸 수 있어요 (서버 규칙). 지우면 다시 쓸 수 있어요
  *
  * - 오른쪽 위 "코스 등록": 이름 · 출발하는 곳 · 거리 · 난이도 · 길 모양 · 코스 형태를 적어 서버에 올려요.
+ *   맨 위 "내가 뛴 코스에서 고르기"(components/course/my-run-picker.tsx)에서 러닝 기록을 고르면
+ *   거리 · 출발하는 곳 · 코스 형태가 채워지고, 달린 길이 코스의 지도 경로로 같이 저장돼요
  *   내가 등록한 코스는 상세 시트 맨 아래 "코스 지우기"로 지울 수 있어요
- *   (등록한 코스는 지도 경로가 없어서 러닝 시작 > 코스 정하기에는 안 보여요)
+ *   (경로 없이 등록한 코스는 러닝 시작 > 코스 정하기에는 안 보여요)
  *
  * 코스 목록 · 후기 보기는 계정 없이도 돼요. 저장 · 후기 쓰기 · 코스 등록은 로그인이 필요해요.
  */
@@ -17,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useLoginGate } from '@/components/common/login-sheet';
+import { MyRunPicker, type MyRun } from '@/components/course/my-run-picker';
 import { Toast } from '@/components/common/toast';
 import { Choice, EmptyState, Field, FormSheet, PrimaryButton, SectionHeader, SmallButton, TabHeader } from '@/components/form/form-parts';
 import { Palette } from '@/constants/theme';
@@ -35,6 +38,7 @@ import {
   type CourseItem,
   type Difficulty,
 } from '@/lib/course-tab';
+import { distanceBetween } from '@/utils/geo';
 import { formatAgo } from '@/utils/when';
 
 type Filter = 'ALL' | Difficulty;
@@ -52,6 +56,9 @@ const SHAPE_OPTIONS: { value: 'LOOP' | 'ROUND'; label: string }[] = [
   { value: 'LOOP', label: '순환' },
   { value: 'ROUND', label: '왕복' },
 ];
+
+// 달리기 시작한 곳과 끝난 곳이 이만큼(m) 안이면 한 바퀴 도는 순환 코스로 봐요
+const LOOP_GAP_M = 150;
 
 // 서버에 예상 시간이 없는 코스는 1km에 6분으로 계산해요 (러닝 시작 > 코스 정하기와 같은 기준)
 const EASY_PACE_MIN_PER_KM = 6;
@@ -240,6 +247,17 @@ function AddCourseForm({ onDone }: { onDone: (name: string) => void }) {
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false); // 서버에 올리는 중 (두 번 눌러 두 개 등록되지 않게)
   const [serverError, setServerError] = useState(''); // 서버가 거절한 이유 (예: 같은 이름의 코스가 이미 있어요)
+  const [picked, setPicked] = useState<MyRun | null>(null); // 고른 내 러닝 기록 (없으면 직접 적어요)
+
+  /** 내가 뛴 코스를 고르면 거리 · 출발하는 곳 · 코스 형태를 그 기록으로 채워요. 채운 뒤에 고쳐 써도 돼요 */
+  const pickRun = (run: MyRun | null) => {
+    setPicked(run);
+    if (!run) return;
+    setKm(String(Math.round(run.distanceKm * 10) / 10));
+    if (run.place) setStartPlace(run.place.slice(0, 30));
+    const gap = distanceBetween(run.route[0], run.route[run.route.length - 1]);
+    setShape(gap <= LOOP_GAP_M ? 'LOOP' : 'ROUND');
+  };
 
   // "5,5"처럼 쉼표로 써도 소수점으로 읽어요
   const distanceKm = Number(km.replace(',', '.'));
@@ -263,6 +281,8 @@ function AddCourseForm({ onDone }: { onDone: (name: string) => void }) {
         terrain,
         loop: shape === 'LOOP',
         tip: tip.trim(),
+        route: picked?.route,
+        region: picked?.place,
       });
       onDone(name.trim());
     } catch (e) {
@@ -273,6 +293,7 @@ function AddCourseForm({ onDone }: { onDone: (name: string) => void }) {
 
   return (
     <>
+      <MyRunPicker selectedId={picked?.id ?? null} onSelect={pickRun} />
       <Field label="코스 이름" value={name} onChangeText={setName} placeholder="예: 석촌호수 한 바퀴" maxLength={30} error={tried ? errors.name : ''} />
       <Field
         label="출발하는 곳"
