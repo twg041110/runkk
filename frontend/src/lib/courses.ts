@@ -8,6 +8,7 @@
  * - routeData("[[위도, 경도], ...]" 글자) → route
  * - 왕복 / 순환: 경로가 갔다가 같은 길로 그대로 돌아오면(앞뒤가 대칭) 왕복, 출발점으로 돌아오기만 하면 순환,
  *   출발점으로 안 돌아오는 코스(loop = false)는 배지 없음(null)
+ * - 특징 · 초보 팁 · 고도 · 별점 · 저장 여부는 저장한 코스 화면(saved-courses/)에서 써요
  * - difficulty(BEGINNER 등) → 초급 · 중급 · 상급
  * - recommendedMonth("4,5,9,10") → 이번 달이 들어 있으면 "추천" 배지
  */
@@ -24,6 +25,13 @@ export type Course = {
   route: LatLng[];
   distanceM: number; // 경로를 따라 잰 길이 (완주 판단에 써요)
   minutes: number; // 예상 시간
+  region: string; // "서울 강동구"
+  features: string[]; // 코스 특징 ("편의점", "한강뷰")
+  tip: string; // 초보 팁 (상세에만 있어요. 목록에서는 '')
+  elevationM: number | null; // 고도 차이 (모르면 null)
+  rating: number; // 별점 평균
+  reviewCount: number;
+  saved: boolean; // 내가 저장했는지 (로그인 안 했으면 false)
 };
 
 /** 서버가 주는 코스 (목록 · 상세 공통으로 쓰는 값만) */
@@ -37,6 +45,13 @@ type ServerCourse = {
   loop: boolean;
   routeData: string | null;
   recommendedMonth: string | null;
+  region: string | null;
+  features: { type: string; name: string }[];
+  beginnerTip?: string | null; // 상세에만 있어요
+  elevationM: number | null;
+  avgRating: number;
+  reviewCount: number;
+  saved: boolean;
 };
 
 const LEVEL = { BEGINNER: '초급', INTERMEDIATE: '중급', ADVANCED: '상급' } as const;
@@ -70,6 +85,13 @@ function toCourse(c: ServerCourse): Course | null {
     // 서버 distanceKm(예: 3.18)는 반올림한 값이라, 경로를 그대로 다 달려도 몇 m 모자랄 수 있어요. 경로로 직접 재요
     distanceM: routeLength(route),
     minutes: c.expectedMinutes ?? Math.round(Number(c.distanceKm) * 6), // 없으면 1km에 6분으로 계산
+    region: c.region ?? '',
+    features: (c.features ?? []).map((f) => f.name),
+    tip: c.beginnerTip ?? '',
+    elevationM: c.elevationM,
+    rating: Number(c.avgRating) || 0,
+    reviewCount: c.reviewCount ?? 0,
+    saved: c.saved,
   };
 }
 
@@ -82,6 +104,26 @@ export async function fetchCourses() {
 /** 코스 하나 (상세 · 목표 시간 화면) */
 export async function fetchCourse(id: number) {
   return toCourse(await api<ServerCourse>('GET', `/api/courses/${id}`));
+}
+
+// ───────── 저장한 코스 (내 정보 → 저장한 코스) ─────────
+
+/** 내가 저장한 코스 (최근에 저장한 것부터, 50개까지) */
+export async function fetchSavedCourses() {
+  const page = await api<{ content: ServerCourse[] }>('GET', '/api/courses/saved?size=50');
+  return page.content.map(toCourse).filter((c): c is Course => c !== null);
+}
+
+/** 코스 저장하기(true) · 저장 취소(false) */
+export function saveCourse(courseId: number, save: boolean) {
+  return api(save ? 'POST' : 'DELETE', `/api/courses/${courseId}/save`);
+}
+
+/** 코스 후기 (저장한 코스 상세 아래 2개만) */
+export type CourseReview = { reviewId: number; member: { nickname: string }; rating: number; content: string | null; createdAt: string };
+
+export async function fetchCourseReviews(courseId: number, size = 2) {
+  return (await api<{ content: CourseReview[] }>('GET', `/api/courses/${courseId}/reviews?size=${size}`)).content;
 }
 
 // ───────── 코스 후기 (POST /api/courses/{id}/reviews) ─────────
