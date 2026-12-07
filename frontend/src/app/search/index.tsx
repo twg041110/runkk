@@ -240,7 +240,12 @@ export default function SearchScreen() {
                   <Pressable
                     key={b.key}
                     style={styles.boardChip}
-                    onPress={() => router.push({ pathname: '/community/board/[board]', params: { board: b.key } })}
+                    onPress={() => {
+                      // 검색은 투명하게 겹쳐 연 화면이라, 닫지 않고 게시판을 열면 안 보이는 검색 화면이 위에 남아서
+                      // 게시판 · 커뮤니티를 눌러도 검색 화면이 눌려요. 그래서 검색을 먼저 닫고 게시판을 열어요
+                      router.back();
+                      router.push({ pathname: '/community/board/[board]', params: { board: b.key } });
+                    }}
                     accessibilityRole="button">
                     <Text style={styles.boardChipText}>{b.name}</Text>
                   </Pressable>
