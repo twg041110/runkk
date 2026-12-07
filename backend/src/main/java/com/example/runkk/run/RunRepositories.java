@@ -47,6 +47,11 @@ public final class RunRepositories {
         @Modifying
         @Query("update RunRecord r set r.meetup = null where r.meetup.meetupId in :ids")
         void detachMeetups(@Param("ids") Collection<Long> meetupIds);
+
+        /** 코스가 지워질 때: 러닝 기록은 남기고 코스 연결만 끊는다 */
+        @Modifying
+        @Query("update RunRecord r set r.course = null where r.course.courseId = :courseId")
+        void detachCourse(@Param("courseId") Long courseId);
     }
 
     public interface RoutePointRepository extends JpaRepository<RoutePoint, Long> {
@@ -67,5 +72,10 @@ public final class RunRepositories {
         @Query("select i from RunInvite i join fetch i.invitee left join fetch i.course where i.inviter.memberId = :memberId and i.status in :statuses order by i.runAt asc")
         List<RunInvite> findSent(@Param("memberId") Long memberId,
                 @Param("statuses") Collection<RunInvite.Status> statuses);
+
+        /** 코스가 지워질 때: 약속은 남기고 코스 연결만 끊는다 */
+        @Modifying
+        @Query("update RunInvite i set i.course = null where i.course.courseId = :courseId")
+        void detachCourse(@Param("courseId") Long courseId);
     }
 }

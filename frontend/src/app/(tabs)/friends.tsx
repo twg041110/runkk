@@ -1,16 +1,19 @@
 /**
- * 친구와 러닝 (탭)
+ * 친구와 러닝 (탭) — 서버와 연결돼 있어요 (lib/friends.ts)
  *
- * 처음에는 친구가 한 명도 없는 빈 화면이에요. 직접 입력한 친구와 약속만 화면에 나와요.
- * - "친구 추가": 닉네임(필수)과 친구 코드(선택)를 입력해요
- * - 친구 줄의 "같이 달리기"를 누르면 시트가 열려서 약속을 잡거나, 맨 아래에서 친구를 끊을 수 있어요
- * - 잡은 약속은 위쪽 "같이 달리기 약속"에 시간 순서로 보이고, 지난 약속은 흐리게 보여요
+ * - 맨 위에 내 친구 코드가 보여요. 친구에게 이 코드를 알려 주면 돼요
+ * - "친구 추가": 친구 코드(RKK-XXXX)를 넣으면 바로 요청을 보내고, 닉네임을 넣으면 찾은 사람 중에서 골라요
+ * - 친구는 상대가 요청을 수락해야 맺어져요. 받은 요청은 수락 / 거절, 보낸 요청은 취소할 수 있어요
+ * - 친구 줄의 "같이 달리기"를 누르면 시트가 열려서 약속을 보내거나, 맨 아래에서 친구를 끊을 수 있어요
+ * - 약속은 받은 사람이 수락 / 거절해요. 보낸 사람은 취소할 수 있어요
  *
- * 데이터는 hooks/use-local-data.tsx에 있어요. 서버를 붙일 때는 그 파일의 TODO(API)를 보세요.
+ * 계정 없이 들어오면 로그인 안내만 보여요.
  */
+import { Image } from 'expo-image';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useLoginGate } from '@/components/common/login-sheet';
 import { Toast } from '@/components/common/toast';
 import {
   Choice,
@@ -24,13 +27,30 @@ import {
   WhenPicker,
 } from '@/components/form/form-parts';
 import { Palette } from '@/constants/theme';
-import { useLocalData, type Friend } from '@/hooks/use-local-data';
+import { useServerData } from '@/hooks/use-server-data';
+import { errorMessage, hasToken } from '@/lib/api';
+import {
+  acceptFriendRequest,
+  acceptRunInvite,
+  cancelRunInvite,
+  fetchFriendsScreen,
+  rejectFriendRequest,
+  rejectRunInvite,
+  removeFriendship,
+  searchMembers,
+  sendFriendRequest,
+  sendRunInvite,
+  type Friend,
+  type MemberProfile,
+  type MemberSimple,
+  type RunInvite,
+} from '@/lib/friends';
 import { formatWhen, isPast, nextRoundTime } from '@/utils/when';
 
 // 친구 코드 모양: RKK- 뒤에 영문 대문자 · 숫자 4~8자 (서버의 friendCode와 같은 모양)
 const FRIEND_CODE = /^RKK-[A-Z0-9]{4,8}$/;
 
-// 목표 페이스 고르기 (1km에 몇 초). 0은 "상관없어요" (저장할 때 null로 바꿔요)
+// 목표 페이스 고르기 (1km에 몇 초). 0은 "상관없어요" (보낼 때 null로 바꿔요)
 const PACE_OPTIONS: { value: number; label: string }[] = [
   { value: 0, label: '상관없어요' },
   { value: 300, label: '5분대' },
@@ -39,68 +59,146 @@ const PACE_OPTIONS: { value: number; label: string }[] = [
 ];
 
 export default function FriendsScreen() {
-  const { friends, invites, removeFriend, cancelInvite } = useLocalData();
+  const signedIn = hasToken();
+  const gate = useLoginGate();
+  const { data, loading, error, reload } = useServerData(fetchFriendsScreen, signedIn);
   const [addOpen, setAddOpen] = useState(false);
   const [selected, setSelected] = useState<Friend | null>(null); // 시트를 연 친구
   const [toast, setToast] = useState('');
 
-  const nameOf = (id: string) => friends.find((f) => f.id === id)?.nickname ?? '알 수 없는 친구';
+  /** 서버에 무언가 바꾸고 → 안내를 띄우고 → 목록을 다시 받아요. 실패하면 서버가 준 이유를 보여 줘요 */
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    try {
+      await action();
+      setToast(done);
+      await reload();
+      return true;
+    } catch (e) {
+      setToast(errorMessage(e));
+      return false;
+    }
+  };
+
+  if (!signedIn) {
+    return (
+      <View style={styles.screen}>
+        <TabHeader title="친구와 러닝" />
+        <View style={styles.content}>
+          <EmptyState
+            title="로그인이 필요해요"
+            text={'로그인하면 친구를 추가하고\n같이 달리기 약속을 잡을 수 있어요.'}
+            actionLabel="로그인하기"
+            onAction={gate.check}
+          />
+        </View>
+        {gate.sheet}
+      </View>
+    );
+  }
+
+  const friends = data?.friends ?? [];
   // 약속은 가까운 시간부터. 지난 약속은 맨 아래로 보내요
-  const sortedInvites = [...invites].sort((a, b) => {
+  const invites = [...(data?.invites ?? [])].sort((a, b) => {
     if (isPast(a.runAt) !== isPast(b.runAt)) return isPast(a.runAt) ? 1 : -1;
     return a.runAt - b.runAt;
   });
 
   return (
     <View style={styles.screen}>
-      <TabHeader title="친구와 러닝" actionLabel={friends.length > 0 ? '친구 추가' : undefined} onAction={() => setAddOpen(true)} />
+      <TabHeader title="친구와 러닝" actionLabel="친구 추가" onAction={() => setAddOpen(true)} />
 
       <FlatList
         data={friends}
-        keyExtractor={(f) => f.id}
+        keyExtractor={(f) => String(f.friendshipId)}
         contentContainerStyle={styles.content}
         ListEmptyComponent={
-          <EmptyState
-            title="아직 친구가 없어요"
-            text={'닉네임이나 친구 코드로 친구를 추가해 보세요.\n친구와 같이 달리기 약속을 잡을 수 있어요.'}
-            actionLabel="첫 친구 추가하기"
-            onAction={() => setAddOpen(true)}
-          />
+          loading ? (
+            <ActivityIndicator style={styles.loading} color={Palette.muted} />
+          ) : error ? (
+            <EmptyState title="친구 목록을 불러오지 못했어요" text={error} actionLabel="다시 시도" onAction={reload} />
+          ) : (
+            <EmptyState
+              title="아직 친구가 없어요"
+              text={'친구 코드나 닉네임으로 친구 요청을 보내 보세요.\n상대가 수락하면 같이 달리기 약속을 잡을 수 있어요.'}
+              actionLabel="첫 친구 추가하기"
+              onAction={() => setAddOpen(true)}
+            />
+          )
         }
         ListHeaderComponent={
-          friends.length > 0 ? (
+          data ? (
             <View style={styles.inviteBlock}>
-              <SectionHeader title="같이 달리기 약속" />
-              {sortedInvites.length === 0 ? (
-                <Text style={styles.muted}>아직 잡은 약속이 없어요. 아래 친구 줄의 &quot;같이 달리기&quot;를 눌러 약속을 잡아 보세요.</Text>
-              ) : (
-                sortedInvites.map((invite) => {
-                  const past = isPast(invite.runAt);
-                  return (
-                    <View key={invite.id} style={[styles.invite, past && styles.invitePast]}>
-                      <View style={styles.inviteTexts}>
-                        <Text style={styles.inviteWhen}>{formatWhen(invite.runAt)}</Text>
-                        <Text style={styles.inviteDetail}>
-                          {nameOf(invite.friendId)} · {invite.meetingPlace || '장소 미정'}
-                          {invite.targetPaceSec ? ` · 1km ${paceLabel(invite.targetPaceSec)}` : ''}
-                        </Text>
+              {data.myCode ? (
+                <View style={styles.myCode}>
+                  <Text style={styles.myCodeLabel}>내 친구 코드</Text>
+                  <Text style={styles.myCodeValue} selectable>
+                    {data.myCode}
+                  </Text>
+                </View>
+              ) : null}
+
+              {data.received.length > 0 ? (
+                <>
+                  <SectionHeader title={`받은 친구 요청 ${data.received.length}개`} />
+                  {data.received.map((r) => (
+                    <View key={r.friendshipId} style={styles.friend}>
+                      <Avatar member={r.member} />
+                      <View style={styles.friendTexts}>
+                        <Text style={styles.friendName}>{r.member.nickname}</Text>
+                        <Text style={styles.friendCode}>{r.member.friendCode ?? ''}</Text>
                       </View>
-                      {past ? (
-                        <Text style={styles.pastLabel}>지난 약속</Text>
-                      ) : (
-                        <SmallButton
-                          label="취소"
-                          onPress={() => {
-                            cancelInvite(invite.id);
-                            setToast('약속을 취소했어요');
-                          }}
-                        />
-                      )}
+                      <SmallButton
+                        label="거절"
+                        onPress={() => run(() => rejectFriendRequest(r.friendshipId), '요청을 거절했어요')}
+                      />
+                      <SmallButton
+                        label="수락"
+                        onPress={() => run(() => acceptFriendRequest(r.friendshipId), `${r.member.nickname} 님과 친구가 됐어요`)}
+                      />
                     </View>
-                  );
-                })
-              )}
-              <SectionHeader title={`친구 ${friends.length}명`} />
+                  ))}
+                </>
+              ) : null}
+
+              {data.sent.length > 0 ? (
+                <>
+                  <SectionHeader title="보낸 친구 요청" />
+                  {data.sent.map((r) => (
+                    <View key={r.friendshipId} style={styles.friend}>
+                      <Avatar member={r.member} />
+                      <View style={styles.friendTexts}>
+                        <Text style={styles.friendName}>{r.member.nickname}</Text>
+                        <Text style={styles.friendCode}>수락을 기다리는 중</Text>
+                      </View>
+                      <SmallButton
+                        label="요청 취소"
+                        onPress={() => run(() => removeFriendship(r.friendshipId), '친구 요청을 취소했어요')}
+                      />
+                    </View>
+                  ))}
+                </>
+              ) : null}
+
+              {friends.length > 0 || invites.length > 0 ? (
+                <>
+                  <SectionHeader title="같이 달리기 약속" />
+                  {invites.length === 0 ? (
+                    <Text style={styles.muted}>아직 잡은 약속이 없어요. 아래 친구 줄의 &quot;같이 달리기&quot;를 눌러 약속을 보내 보세요.</Text>
+                  ) : (
+                    invites.map((invite) => (
+                      <InviteRow
+                        key={invite.inviteId}
+                        invite={invite}
+                        onAccept={() => run(() => acceptRunInvite(invite.inviteId), '약속을 수락했어요')}
+                        onReject={() => run(() => rejectRunInvite(invite.inviteId), '약속을 거절했어요')}
+                        onCancel={() => run(() => cancelRunInvite(invite.inviteId), '약속을 취소했어요')}
+                      />
+                    ))
+                  )}
+                </>
+              ) : null}
+
+              {friends.length > 0 ? <SectionHeader title={`친구 ${friends.length}명`} /> : null}
             </View>
           ) : undefined
         }
@@ -108,13 +206,10 @@ export default function FriendsScreen() {
           // 줄 전체를 버튼으로 만들면 안의 "같이 달리기" 버튼과 겹쳐서(버튼 안에 버튼) 웹에서 오류가 나요.
           // 그래서 줄은 그냥 칸이고, 오른쪽 버튼으로 시트를 열어요
           <View style={styles.friend}>
-            {/* 프로필 사진 대신 닉네임 첫 글자 (설정 > 차단한 친구와 같은 모양) */}
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{item.nickname.slice(0, 1)}</Text>
-            </View>
+            <Avatar member={item.friend} />
             <View style={styles.friendTexts}>
-              <Text style={styles.friendName}>{item.nickname}</Text>
-              <Text style={styles.friendCode}>{item.friendCode || '친구 코드 없음'}</Text>
+              <Text style={styles.friendName}>{item.friend.nickname}</Text>
+              <Text style={styles.friendCode}>{item.friend.friendCode ?? ''}</Text>
             </View>
             <SmallButton label="같이 달리기" onPress={() => setSelected(item)} />
           </View>
@@ -125,19 +220,21 @@ export default function FriendsScreen() {
       <AddFriendSheet
         visible={addOpen}
         onClose={() => setAddOpen(false)}
-        onAdded={(name) => setToast(`${name} 님을 친구로 추가했어요`)}
+        onSent={(message) => {
+          setToast(message);
+          reload();
+        }}
       />
 
-      {/* "같이 달리기"를 누르면 열리는 시트: 약속 잡기 + 맨 아래 친구 끊기
+      {/* "같이 달리기"를 누르면 열리는 시트: 약속 보내기 + 맨 아래 친구 끊기
           (시트를 닫고 바로 다른 팝업을 열면 iOS에서 안 뜰 때가 있어서, 한 시트 안에서 다 해요) */}
       <FriendSheet
         friend={selected}
         onClose={() => setSelected(null)}
-        onSaved={(name) => setToast(`${name} 님과 약속을 잡았어요`)}
-        onRemove={(friend) => {
-          removeFriend(friend.id);
-          setToast(`${friend.nickname} 님과 친구를 끊었어요`);
-        }}
+        onInvite={(friend, invite) =>
+          run(() => sendRunInvite({ inviteeId: friend.friend.memberId, ...invite }), `${friend.friend.nickname} 님에게 약속을 보냈어요`)
+        }
+        onRemove={(friend) => run(() => removeFriendship(friend.friendshipId), `${friend.friend.nickname} 님과 친구를 끊었어요`)}
       />
 
       <Toast message={toast} onHide={() => setToast('')} />
@@ -149,37 +246,94 @@ function paceLabel(sec: number) {
   return `${Math.floor(sec / 60)}분대`;
 }
 
+/** 프로필 사진. 사진이 없으면 닉네임 첫 글자를 보여 줘요 */
+function Avatar({ member }: { member: MemberSimple }) {
+  return (
+    <View style={styles.avatar}>
+      {member.profileImageUrl ? (
+        <Image source={member.profileImageUrl} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <Text style={styles.avatarText}>{member.nickname.slice(0, 1)}</Text>
+      )}
+    </View>
+  );
+}
+
+// ───────────────────────── 약속 한 줄 ─────────────────────────
+
+function InviteRow({ invite, onAccept, onReject, onCancel }: { invite: RunInvite; onAccept: () => void; onReject: () => void; onCancel: () => void }) {
+  const past = isPast(invite.runAt);
+  const accepted = invite.status === 'ACCEPTED';
+  // 누가 보냈고 지금 어떤 상태인지
+  const state = accepted ? '약속 확정' : invite.mine ? '답을 기다리는 중' : '약속을 받았어요';
+  return (
+    <View style={[styles.invite, past && styles.invitePast]}>
+      <View style={styles.inviteTexts}>
+        <Text style={styles.inviteWhen}>{formatWhen(invite.runAt)}</Text>
+        <Text style={styles.inviteDetail}>
+          {invite.other.nickname} · {invite.meetingPlace || '장소 미정'}
+          {invite.targetPaceSec ? ` · 1km ${paceLabel(invite.targetPaceSec)}` : ''}
+        </Text>
+        <Text style={styles.inviteState}>{past ? '지난 약속' : state}</Text>
+      </View>
+      {past ? null : invite.mine ? (
+        <SmallButton label="취소" onPress={onCancel} />
+      ) : accepted ? null : (
+        <View style={styles.inviteButtons}>
+          <SmallButton label="거절" onPress={onReject} />
+          <SmallButton label="수락" onPress={onAccept} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 // ───────────────────────── 친구 추가 시트 ─────────────────────────
 
-function AddFriendSheet({ visible, onClose, onAdded }: { visible: boolean; onClose: () => void; onAdded: (name: string) => void }) {
-  const { friends, addFriend } = useLocalData();
-  const [nickname, setNickname] = useState('');
-  const [code, setCode] = useState('');
-  const [tried, setTried] = useState(false); // "추가"를 한 번 눌렀는지. 누르기 전에는 오류를 보여 주지 않아요
+function AddFriendSheet({ visible, onClose, onSent }: { visible: boolean; onClose: () => void; onSent: (message: string) => void }) {
+  const [text, setText] = useState('');
+  const [found, setFound] = useState<MemberProfile[] | null>(null); // 닉네임으로 찾은 사람들. null이면 아직 안 찾음
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const name = nickname.trim();
-  const friendCode = code.trim().toUpperCase();
-  const nameError =
-    name.length < 2
-      ? '닉네임을 2자 이상 입력해 주세요'
-      : friends.some((f) => f.nickname === name)
-        ? '이미 친구로 추가한 닉네임이에요'
-        : '';
-  const codeError = friendCode && !FRIEND_CODE.test(friendCode) ? '친구 코드는 RKK-1234 같은 모양이에요' : '';
+  const value = text.trim();
+  const isCode = FRIEND_CODE.test(value.toUpperCase());
 
   const close = () => {
-    setNickname('');
-    setCode('');
-    setTried(false);
+    setText('');
+    setFound(null);
+    setError('');
     onClose();
   };
 
-  const submit = () => {
-    setTried(true);
-    if (nameError || codeError) return;
-    addFriend(name, friendCode);
-    onAdded(name);
-    close();
+  // 요청 보내기. 성공하면 시트를 닫고 안내를 띄워요
+  const send = async (target: { friendCode: string } | { memberId: number }, name: string) => {
+    setBusy(true);
+    try {
+      await sendFriendRequest(target);
+      onSent(`${name}에게 친구 요청을 보냈어요`);
+      close();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async () => {
+    setError('');
+    if (isCode) return send({ friendCode: value.toUpperCase() }, value.toUpperCase());
+    if (value.length < 2) return setError('친구 코드나 닉네임(2자 이상)을 입력해 주세요');
+    setBusy(true);
+    try {
+      const list = await searchMembers(value);
+      setFound(list);
+      if (list.length === 0) setError('그 닉네임을 쓰는 사람을 찾지 못했어요');
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -187,68 +341,69 @@ function AddFriendSheet({ visible, onClose, onAdded }: { visible: boolean; onClo
       visible={visible}
       onClose={close}
       title="친구 추가"
-      subtitle="친구의 닉네임과 친구 코드를 입력해요"
-      footer={<PrimaryButton label="추가" onPress={submit} disabled={name.length === 0} />}>
+      subtitle="상대가 요청을 수락하면 친구가 돼요"
+      footer={<PrimaryButton label={isCode ? '요청 보내기' : '찾기'} onPress={submit} disabled={value.length === 0 || busy} />}>
       <Field
-        label="닉네임"
-        value={nickname}
-        onChangeText={setNickname}
-        placeholder="2~12자"
+        label="친구 코드 또는 닉네임"
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          setFound(null);
+          setError('');
+        }}
+        placeholder="RKK-1234 또는 닉네임"
+        autoCapitalize="none"
         maxLength={12}
-        error={tried ? nameError : ''}
+        error={error}
+        hint="친구 코드는 친구의 이 화면 맨 위에 적혀 있어요"
       />
-      <Field
-        label="친구 코드"
-        optional
-        value={code}
-        onChangeText={setCode}
-        placeholder="RKK-1234"
-        autoCapitalize="characters"
-        maxLength={12}
-        error={tried ? codeError : ''}
-        hint="코드를 알면 같은 닉네임의 다른 사람과 헷갈리지 않아요"
-      />
+      {found?.map((m) => (
+        <View key={m.memberId} style={styles.friend}>
+          <Avatar member={m} />
+          <View style={styles.friendTexts}>
+            <Text style={styles.friendName}>{m.nickname}</Text>
+            <Text style={styles.friendCode}>{m.friendCode ?? ''}</Text>
+          </View>
+          <SmallButton label="요청 보내기" onPress={() => send({ memberId: m.memberId }, `${m.nickname} 님`)} />
+        </View>
+      ))}
     </FormSheet>
   );
 }
 
 // ───────────────────────── 친구 시트 (같이 달리기 약속 · 친구 끊기) ─────────────────────────
 
+type InviteInput = { runAt: number; meetingPlace: string; targetPaceSec: number | null };
+
 type FriendSheetProps = {
   friend: Friend | null;
   onClose: () => void;
-  onSaved: (name: string) => void;
-  onRemove: (friend: Friend) => void;
+  onInvite: (friend: Friend, invite: InviteInput) => Promise<boolean>;
+  onRemove: (friend: Friend) => Promise<boolean>;
 };
 
-function FriendSheet({ friend, onClose, onSaved, onRemove }: FriendSheetProps) {
+function FriendSheet({ friend, onClose, onInvite, onRemove }: FriendSheetProps) {
   return (
     <FormSheet
       visible={friend !== null}
       onClose={onClose}
-      title={friend ? `${friend.nickname} 님과 같이 달리기` : ''}
-      subtitle="언제, 어디서 만날지 정해요">
+      title={friend ? `${friend.friend.nickname} 님과 같이 달리기` : ''}
+      subtitle="언제, 어디서 만날지 정해서 보내요">
       {/* key: 다른 친구로 열 때마다 입력칸을 새로 만들어서 이전 값이 남지 않게 해요 */}
       {friend ? (
         <FriendForm
-          key={friend.id}
+          key={friend.friendshipId}
           friend={friend}
-          onSaved={() => {
-            onSaved(friend.nickname);
-            onClose();
-          }}
-          onRemove={() => {
-            onRemove(friend);
-            onClose();
-          }}
+          // 성공했을 때만 시트를 닫아요. 실패하면 안내를 보고 다시 고칠 수 있게 열어 둬요
+          onInvite={async (invite) => (await onInvite(friend, invite)) && onClose()}
+          onRemove={async () => (await onRemove(friend)) && onClose()}
         />
       ) : null}
     </FormSheet>
   );
 }
 
-function FriendForm({ friend, onSaved, onRemove }: { friend: Friend; onSaved: () => void; onRemove: () => void }) {
-  const { addInvite } = useLocalData();
+function FriendForm({ friend, onInvite, onRemove }: { friend: Friend; onInvite: (invite: InviteInput) => void; onRemove: () => void }) {
   const [runAt, setRunAt] = useState(nextRoundTime);
   const [place, setPlace] = useState('');
   const [pace, setPace] = useState(0);
@@ -262,19 +417,16 @@ function FriendForm({ friend, onSaved, onRemove }: { friend: Friend; onSaved: ()
       <Field label="만나는 곳" optional value={place} onChangeText={setPlace} placeholder="예: 잠실한강공원 2번 출입구" maxLength={30} />
       <Choice label="목표 페이스 (1km)" options={PACE_OPTIONS} value={pace} onChange={setPace} />
       <PrimaryButton
-        label="약속 잡기"
+        label="약속 보내기"
         disabled={past}
-        onPress={() => {
-          addInvite({ friendId: friend.id, runAt, meetingPlace: place.trim(), targetPaceSec: pace || null });
-          onSaved();
-        }}
+        onPress={() => onInvite({ runAt, meetingPlace: place.trim(), targetPaceSec: pace || null })}
       />
 
       {/* 친구 끊기: 실수로 누르지 않게 한 번 더 확인해요 */}
       <View style={styles.removeArea}>
         {confirmRemove ? (
           <>
-            <Text style={styles.muted}>{friend.nickname} 님과 잡은 약속도 함께 사라져요.</Text>
+            <Text style={styles.muted}>{friend.friend.nickname} 님과 친구를 끊어요. 다시 친구가 되려면 요청을 새로 보내야 해요.</Text>
             <View style={styles.removeButtons}>
               <SmallButton label="그대로 두기" onPress={() => setConfirmRemove(false)} />
               <SmallButton label="친구 끊기" tone="danger" onPress={onRemove} />
@@ -302,6 +454,41 @@ const styles = StyleSheet.create({
   },
   inviteBlock: {
     gap: 10,
+  },
+  loading: {
+    marginTop: 60,
+  },
+  myCode: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  myCodeLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.muted,
+  },
+  myCodeValue: {
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    color: Palette.ink,
+  },
+  inviteState: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: '700',
+    color: Palette.hint,
+  },
+  inviteButtons: {
+    flexDirection: 'row',
+    gap: 6,
   },
   muted: {
     fontSize: 14,
@@ -334,11 +521,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#C9CBD1',
   },
-  pastLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Palette.muted,
-  },
   friend: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -355,6 +537,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     backgroundColor: '#FCE3C3',
   },
   avatarText: {

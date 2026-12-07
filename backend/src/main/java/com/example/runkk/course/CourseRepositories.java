@@ -41,6 +41,10 @@ public final class CourseRepositories {
     public interface CourseFeatureRepository extends JpaRepository<CourseFeature, Long> {
 
         List<CourseFeature> findByCourseCourseIdIn(Collection<Long> courseIds);
+
+        @Modifying
+        @Query("delete from CourseFeature f where f.course.courseId = :courseId")
+        void deleteByCourse(@Param("courseId") Long courseId);
     }
 
     public interface CourseReviewRepository extends JpaRepository<CourseReview, Long> {
@@ -55,6 +59,10 @@ public final class CourseRepositories {
         /** [코스번호, 평균별점, 후기수] */
         @Query("select r.course.courseId, avg(r.rating), count(r) from CourseReview r where r.course.courseId in :ids group by r.course.courseId")
         List<Object[]> stats(@Param("ids") Collection<Long> courseIds);
+
+        @Modifying
+        @Query("delete from CourseReview r where r.course.courseId = :courseId")
+        void deleteByCourse(@Param("courseId") Long courseId);
     }
 
     public interface SavedCourseRepository extends JpaRepository<SavedCourse, Long> {
@@ -71,5 +79,9 @@ public final class CourseRepositories {
         @Modifying
         @Query("delete from SavedCourse s where s.member.memberId = :memberId and s.course.courseId = :courseId")
         int deleteMine(@Param("memberId") Long memberId, @Param("courseId") Long courseId);
+
+        @Modifying
+        @Query("delete from SavedCourse s where s.course.courseId = :courseId")
+        void deleteByCourse(@Param("courseId") Long courseId);
     }
 }

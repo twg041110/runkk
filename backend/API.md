@@ -78,6 +78,8 @@ cd backend
 |---|---|---|
 | GET | `/?region=&difficulty=BEGINNER\|INTERMEDIATE\|ADVANCED&maxKm=&keyword=` 🔓 | 코스 목록입니다. 별점 평균, 후기 수, 이번 주 러너 수, 저장 여부, 경로(`routeData`: `[[위도, 경도], ...]` JSON 글자), 추천 달(`recommendedMonth`: 예 `"4,5,9,10"`)이 함께 옵니다. |
 | GET | `/{courseId}` 🔓 | 코스 상세입니다. 특징 목록, 초보 팁, 경로(`routeData`)가 들어 있습니다. `reviewed`는 내가 이 코스에 후기를 썼는지입니다(로그인 안 했으면 false). |
+| POST | `/` | 회원이 코스를 등록합니다. 본문은 `{ name, startPlace, distanceKm(0.5~100), difficulty, loop?, beginnerTip?, region?, features?: [{type, name}] }`입니다. 지도 경로는 받지 않습니다. 같은 이름이 있으면 409 "같은 이름의 코스가 이미 있어요."입니다. 목록 · 상세의 `mine`은 내가 등록한 코스인지입니다. |
+| DELETE | `/{courseId}` | 내가 등록한 코스를 지웁니다(남의 코스 · 운영자 코스는 403). 후기 · 저장 · 특징은 같이 지워지고, 러닝 기록 · 약속은 남고 코스 연결만 끊깁니다. |
 | POST / DELETE | `/{courseId}/save` | 코스를 저장하거나 저장을 취소합니다. |
 | GET | `/saved` | 내가 저장한 코스입니다. |
 | GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. 각 후기에 좋았던 점(`goodPoints`)이 들어 있습니다. |

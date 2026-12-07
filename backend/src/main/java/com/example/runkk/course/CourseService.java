@@ -29,10 +29,14 @@ import com.example.runkk.course.CourseRepositories.SavedCourseRepository;
 import com.example.runkk.member.Member;
 import com.example.runkk.member.MemberDto;
 import com.example.runkk.member.MemberService;
+import com.example.runkk.run.RunRepositories.RunInviteRepository;
 import com.example.runkk.run.RunRepositories.RunRecordRepository;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -45,15 +49,18 @@ public class CourseService {
     private final CourseReviewRepository reviews;
     private final SavedCourseRepository saved;
     private final RunRecordRepository runs;
+    private final RunInviteRepository invites;
     private final MemberService memberService;
 
     public CourseService(CourseRepository courses, CourseFeatureRepository features, CourseReviewRepository reviews,
-            SavedCourseRepository saved, RunRecordRepository runs, MemberService memberService) {
+            SavedCourseRepository saved, RunRecordRepository runs, RunInviteRepository invites,
+            MemberService memberService) {
         this.courses = courses;
         this.features = features;
         this.reviews = reviews;
         this.saved = saved;
         this.runs = runs;
+        this.invites = invites;
         this.memberService = memberService;
     }
 
@@ -64,7 +71,9 @@ public class CourseService {
     public record Summary(Long courseId, String name, String region, String startPlace, Double startLat,
             Double startLng, Member.Level difficulty, BigDecimal distanceKm, Integer expectedMinutes,
             Integer elevationM, boolean loop, String routeData, String recommendedMonth, List<Feature> features,
-            double avgRating, long reviewCount, long weeklyRunners, boolean saved) {
+            double avgRating, long reviewCount, long weeklyRunners, boolean saved,
+            /** 내가 등록한 코스인지 (로그인 안 했으면 false) */
+            boolean mine) {
     }
 
     public record Detail(Long courseId, String name, String description, String region, String startPlace,
@@ -72,7 +81,9 @@ public class CourseService {
             Integer elevationM, boolean loop, String beginnerTip, String routeData, String recommendedMonth,
             List<Feature> features, double avgRating, long reviewCount, long weeklyRunners, boolean saved,
             /** 내가 이 코스에 후기를 썼는지 (로그인 안 했으면 false) */
-            boolean reviewed) {
+            boolean reviewed,
+            /** 내가 등록한 코스인지 (로그인 안 했으면 false) */
+            boolean mine) {
     }
 
     public record Review(Long reviewId, MemberDto.Simple member, int rating, String content,
@@ -86,12 +97,71 @@ public class CourseService {
             @Size(max = 6) List<CourseReview.GoodPoint> goodPoints) {
     }
 
+    /** 회원이 앱에서 코스를 등록할 때 보내는 값. 지도 경로는 없어도 된다 */
+    public record CreateRequest(
+            @NotBlank(message = "코스 이름을 적어 주세요.") @Size(max = 100, message = "코스 이름은 100자까지예요.") String name,
+            @NotBlank(message = "출발하는 곳을 적어 주세요.") @Size(max = 100, message = "출발하는 곳은 100자까지예요.") String startPlace,
+            @NotNull(message = "거리를 적어 주세요.") @DecimalMin(value = "0.5", message = "거리는 0.5km부터 100km까지예요.") @DecimalMax(value = "100", message = "거리는 0.5km부터 100km까지예요.") BigDecimal distanceKm,
+            @NotNull(message = "난이도를 골라 주세요.") Member.Level difficulty,
+            /** 출발점으로 돌아오는 순환 코스인지. 안 보내면 왕복(false) */
+            Boolean loop,
+            @Size(max = 500, message = "팁은 500자까지예요.") String beginnerTip,
+            @Size(max = 50, message = "지역은 50자까지예요.") String region,
+            /** 코스 특징 (예: SURFACE/평지). 없어도 됨 */
+            @Size(max = 10, message = "특징은 10개까지예요.") List<Feature> features) {
+    }
+
+    @Transactional
+    public Detail create(Long me, CreateRequest req) {
+        Member member = memberService.getActive(me);
+        String name = req.name().trim();
+        // 이름이 같으면 목록에서 구분이 안 되고, courses.json 코스와도 헷갈려서 막아요
+        if (courses.existsByName(name)) {
+            throw ApiException.conflict("같은 이름의 코스가 이미 있어요.");
+        }
+        Course c = new Course();
+        c.setName(name);
+        c.setStartPlace(req.startPlace().trim());
+        c.setRegion(blankToNull(req.region()));
+        c.setDistanceKm(req.distanceKm().setScale(2, RoundingMode.HALF_UP));
+        c.setDifficulty(req.difficulty());
+        c.setLoop(Boolean.TRUE.equals(req.loop()));
+        c.setBeginnerTip(blankToNull(req.beginnerTip()));
+        c.setCreator(member);
+        courses.save(c);
+        if (req.features() != null) {
+            req.features().stream()
+                    .filter(f -> f != null && blankToNull(f.type()) != null && blankToNull(f.name()) != null)
+                    .forEach(f -> features.save(new CourseFeature(c, clip(f.type().trim(), 30), clip(f.name().trim(), 50))));
+        }
+        return detail(me, c.getCourseId());
+    }
+
+    /** 내가 등록한 코스만 지울 수 있다. 후기 · 저장 · 특징은 같이 지우고, 러닝 기록 · 약속은 남기고 코스 연결만 끊는다 */
+    @Transactional
+    public void delete(Long me, Long courseId) {
+        Course c = get(courseId);
+        if (c.getCreator() == null || !c.getCreator().getMemberId().equals(me)) {
+            throw ApiException.forbidden("내가 등록한 코스만 지울 수 있어요.");
+        }
+        reviews.deleteByCourse(courseId);
+        saved.deleteByCourse(courseId);
+        features.deleteByCourse(courseId);
+        runs.detachCourse(courseId);
+        invites.detachCourse(courseId);
+        courses.delete(c);
+    }
+
+    private static String clip(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max);
+    }
+
     public PageResponse<Summary> list(Long me, String region, Member.Level difficulty, BigDecimal maxKm,
             String keyword, int page, int size) {
         Page<Course> result = courses.search(blankToNull(region), difficulty, maxKm, blankToNull(keyword),
                 PageRequest.of(page, size));
         Stats stats = stats(me, result.getContent().stream().map(Course::getCourseId).toList());
-        return PageResponse.of(result, c -> toSummary(c, stats));
+        return PageResponse.of(result, c -> toSummary(c, stats, me));
     }
 
     public Detail detail(Long me, Long courseId) {
@@ -101,7 +171,7 @@ public class CourseService {
                 c.getStartLat(), c.getStartLng(), c.getDifficulty(), c.getDistanceKm(), c.getExpectedMinutes(),
                 c.getElevationM(), c.isLoop(), c.getBeginnerTip(), c.getRouteData(), c.getRecommendedMonth(),
                 s.features(courseId), s.avg(courseId), s.count(courseId), s.runners(courseId), s.saved(courseId),
-                me != null && reviews.existsByCourseCourseIdAndMemberMemberId(courseId, me));
+                me != null && reviews.existsByCourseCourseIdAndMemberMemberId(courseId, me), isMine(c, me));
     }
 
     public PageResponse<Review> reviews(Long me, Long courseId, int page, int size) {
@@ -157,7 +227,7 @@ public class CourseService {
     public PageResponse<Summary> savedCourses(Long me, int page, int size) {
         Page<SavedCourse> result = saved.findMine(me, PageRequest.of(page, size));
         Stats stats = stats(me, result.getContent().stream().map(s -> s.getCourse().getCourseId()).toList());
-        return PageResponse.of(result, s -> toSummary(s.getCourse(), stats));
+        return PageResponse.of(result, s -> toSummary(s.getCourse(), stats, me));
     }
 
     public Course get(Long courseId) {
@@ -214,12 +284,16 @@ public class CourseService {
         return new Stats(featureMap, reviewMap, runnerMap, savedSet);
     }
 
-    private static Summary toSummary(Course c, Stats s) {
+    private static boolean isMine(Course c, Long me) {
+        return me != null && c.getCreator() != null && c.getCreator().getMemberId().equals(me);
+    }
+
+    private static Summary toSummary(Course c, Stats s, Long me) {
         Long id = c.getCourseId();
         return new Summary(id, c.getName(), c.getRegion(), c.getStartPlace(), c.getStartLat(), c.getStartLng(),
                 c.getDifficulty(), c.getDistanceKm(), c.getExpectedMinutes(), c.getElevationM(), c.isLoop(),
                 c.getRouteData(), c.getRecommendedMonth(), s.features(id), s.avg(id), s.count(id), s.runners(id),
-                s.saved(id));
+                s.saved(id), isMine(c, me));
     }
 
     private static Review toReview(CourseReview r, Long me) {

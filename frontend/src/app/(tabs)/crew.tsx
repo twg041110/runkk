@@ -1,19 +1,24 @@
 /**
- * 크루 (탭)
+ * 크루 (탭) — 서버와 연결돼 있어요 (lib/crews.ts)
  *
- * 처음에는 크루가 없는 빈 화면이에요. "크루 만들기"로 직접 입력한 크루만 보여요.
- * 크루를 만들면 (만든 사람 = 크루장)
- * - 맨 위 검정 칸: 크루 이름, 지역, 가입 방식, 인원, 소개, 태그. "정보 수정"으로 다시 고칠 수 있어요
- * - 다가오는 모임: 모임을 추가하고, 모임마다 참석 / 불참을 골라요. 지난 모임은 아래로 내려가 흐려져요
- * - 공지: 공지를 쓰고 지울 수 있어요. 최근에 쓴 공지가 위에 와요
- * - 맨 아래 "크루 해체하기"를 두 번 누르면 크루와 모임 · 공지가 모두 지워져요
+ * 내 상태에 따라 세 가지 화면이 나와요.
+ * 1. 크루가 없을 때: "크루 만들기"와, 지금 멤버를 모집하는 다른 사람의 크루 목록(가입하기)
+ *    - 남의 크루에 가입하려면 1km 이상 러닝 기록이 5번 필요해요 (서버 규칙). 모자라면 몇 번 남았는지 알려 줘요
+ * 2. 가입 신청을 보내고 기다리는 중: 신청한 크루와 "신청 취소"
+ * 3. 가입한 크루가 있을 때
+ *    - 맨 위 검정 칸: 크루 이름, 지역, 가입 방식, 인원, 소개, 태그
+ *    - 다가오는 모임: 모임마다 참석 / 불참을 골라요
+ *    - 공지: 최근에 쓴 공지가 위에 와요
+ *    - 크루장만: 정보 수정, 가입 신청 승인 · 거절, 모임 추가, 공지 쓰기 · 지우기, 크루 해체
+ *    - 크루원: 크루 탈퇴
  *
- * 다른 크루 둘러보기 · 가입 신청은 서버에 있는 다른 사람의 크루가 필요해서, 백엔드를 붙일 때 만들어요.
- * 데이터는 hooks/use-local-data.tsx에 있어요.
+ * 모임 지우기는 서버에 기능이 없어서 뺐어요. 지난 모임은 서버가 주지 않아서 다가오는 모임만 보여요.
+ * 계정 없이 들어오면 로그인 안내만 보여요.
  */
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useLoginGate } from '@/components/common/login-sheet';
 import { Toast } from '@/components/common/toast';
 import {
   Choice,
@@ -27,7 +32,26 @@ import {
   WhenPicker,
 } from '@/components/form/form-parts';
 import { Palette } from '@/constants/theme';
-import { useLocalData, type Crew, type JoinType, type Meetup } from '@/hooks/use-local-data';
+import { useServerData } from '@/hooks/use-server-data';
+import { errorMessage, hasToken } from '@/lib/api';
+import {
+  addMeetup,
+  addNotice,
+  approveApplicant,
+  disbandCrew,
+  fetchCrewScreen,
+  joinCrew,
+  leaveCrew,
+  rejectApplicant,
+  removeNotice,
+  saveCrew,
+  setAttendance,
+  type CrewDetail,
+  type CrewForm as CrewFormValues,
+  type CrewSummary,
+  type JoinType,
+  type Meetup,
+} from '@/lib/crews';
 import { formatAgo, formatClock, isPast, nextRoundTime, WEEK_DAYS } from '@/utils/when';
 
 const JOIN_OPTIONS: { value: JoinType; label: string }[] = [
@@ -39,89 +63,195 @@ const CAPACITY_OPTIONS = [10, 20, 30, 50, 100].map((n) => ({ value: n, label: `$
 
 const MAX_TAGS = 5;
 
+/** 서버에 무언가 바꾸는 일. 성공하면 true (시트를 닫을지 정할 때 써요) */
+type Run = (action: () => Promise<unknown>, done: string) => Promise<boolean>;
+
 export default function CrewScreen() {
-  const { crew, meetups, notices, setAttendance, removeMeetup, removeNotice, deleteCrew } = useLocalData();
+  const signedIn = hasToken();
+  const gate = useLoginGate();
+  const { data, loading, error, reload } = useServerData(fetchCrewScreen, signedIn);
   const [crewSheet, setCrewSheet] = useState(false); // 크루 만들기 / 정보 수정 시트
   const [meetupSheet, setMeetupSheet] = useState(false);
   const [noticeSheet, setNoticeSheet] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false); // 해체 · 탈퇴를 한 번 눌렀는지
   const [toast, setToast] = useState('');
 
-  // 다가오는 모임은 가까운 순서, 지난 모임은 그 아래에 최근 순서
-  const upcoming = meetups.filter((m) => !isPast(m.meetAt)).sort((a, b) => a.meetAt - b.meetAt);
-  const past = meetups.filter((m) => isPast(m.meetAt)).sort((a, b) => b.meetAt - a.meetAt);
+  /** 서버에 무언가 바꾸고 → 안내를 띄우고 → 화면을 다시 받아요. 실패하면 서버가 준 이유를 보여 줘요 */
+  const run: Run = async (action, done) => {
+    try {
+      await action();
+      setToast(done);
+      await reload();
+      return true;
+    } catch (e) {
+      setToast(errorMessage(e));
+      return false;
+    }
+  };
+
+  if (!signedIn) {
+    return (
+      <View style={styles.screen}>
+        <TabHeader title="크루" />
+        <View style={styles.content}>
+          <EmptyState
+            title="로그인이 필요해요"
+            text={'로그인하면 크루를 만들거나\n다른 크루에 가입할 수 있어요.'}
+            actionLabel="로그인하기"
+            onAction={gate.check}
+          />
+        </View>
+        {gate.sheet}
+      </View>
+    );
+  }
+
+  const myCrew = data && data.state !== 'none' ? data.crew : null;
+  const isLeader = myCrew?.iAmLeader ?? false;
 
   return (
     <View style={styles.screen}>
       <TabHeader title="크루" />
 
       <ScrollView contentContainerStyle={styles.content}>
-        {crew === null ? (
-          <EmptyState
-            title="아직 크루가 없어요"
-            text={'함께 달릴 크루를 만들어 보세요.\n크루장이 되어 모임과 공지를 관리해요.'}
-            actionLabel="크루 만들기"
-            onAction={() => setCrewSheet(true)}
-          />
-        ) : (
+        {data === null ? (
+          loading ? (
+            <ActivityIndicator style={styles.loading} color={Palette.muted} />
+          ) : (
+            <EmptyState title="크루 정보를 불러오지 못했어요" text={error} actionLabel="다시 시도" onAction={reload} />
+          )
+        ) : data.state === 'none' ? (
           <>
-            <CrewBanner crew={crew} onEdit={() => setCrewSheet(true)} />
-
-            <SectionHeader title="다가오는 모임" actionLabel="모임 추가" onAction={() => setMeetupSheet(true)} />
-            {upcoming.length === 0 ? (
-              <Text style={styles.muted}>잡힌 모임이 없어요. 모임을 추가하면 날짜순으로 보여요.</Text>
+            <EmptyState
+              title="아직 크루가 없어요"
+              text={'함께 달릴 크루를 만들거나,\n아래에서 마음에 드는 크루에 가입해 보세요.'}
+              actionLabel="크루 만들기"
+              onAction={() => setCrewSheet(true)}
+            />
+            <SectionHeader title="멤버를 모집하는 크루" />
+            {!data.eligible ? (
+              <Text style={styles.muted}>
+                크루에 가입하려면 1km 이상 러닝 기록이 {data.required}번 필요해요. 지금 {data.runCount}번 달렸어요.
+              </Text>
+            ) : null}
+            {data.crews.length === 0 ? (
+              <Text style={styles.muted}>지금 모집 중인 크루가 없어요. 첫 크루를 만들어 보세요.</Text>
             ) : (
-              upcoming.map((m) => (
-                <MeetupRow key={m.id} meetup={m} onAttend={(v) => setAttendance(m.id, v)} onRemove={() => removeMeetup(m.id)} />
+              data.crews.map((c) => (
+                <CrewRow
+                  key={c.crewId}
+                  crew={c}
+                  onJoin={() => run(() => joinCrew(c.crewId), c.joinType === 'AUTO' ? `${c.name}에 가입했어요` : `${c.name}에 가입을 신청했어요`)}
+                />
               ))
             )}
-            {past.length > 0 ? (
+          </>
+        ) : data.state === 'pending' ? (
+          <>
+            <CrewBanner crew={data.crew} />
+            <Text style={styles.muted}>가입 신청을 보냈어요. 크루장이 승인하면 모임과 공지를 볼 수 있어요.</Text>
+            <View style={styles.dangerButtons}>
+              <SmallButton
+                label="신청 취소"
+                tone="danger"
+                onPress={() => run(() => leaveCrew(data.crew.crew.crewId), '가입 신청을 취소했어요')}
+              />
+            </View>
+          </>
+        ) : (
+          <>
+            <CrewBanner crew={data.crew} onEdit={isLeader ? () => setCrewSheet(true) : undefined} />
+
+            {/* 가입 신청: 크루장에게만, 신청이 있을 때만 보여요 */}
+            {data.applicants.length > 0 ? (
               <>
-                <Text style={styles.subLabel}>지난 모임</Text>
-                {past.map((m) => (
-                  <MeetupRow key={m.id} meetup={m} onRemove={() => removeMeetup(m.id)} />
+                <SectionHeader title={`가입 신청 ${data.applicants.length}명`} />
+                {data.applicants.map((a) => (
+                  <View key={a.crewMemberId} style={styles.applicant}>
+                    <Text style={styles.applicantName}>{a.member.nickname}</Text>
+                    <SmallButton
+                      label="거절"
+                      onPress={() => run(() => rejectApplicant(data.crew.crew.crewId, a.crewMemberId), '신청을 거절했어요')}
+                    />
+                    <SmallButton
+                      label="승인"
+                      onPress={() => run(() => approveApplicant(data.crew.crew.crewId, a.crewMemberId), `${a.member.nickname} 님이 크루원이 됐어요`)}
+                    />
+                  </View>
                 ))}
               </>
             ) : null}
 
-            <SectionHeader title="공지" actionLabel="공지 쓰기" onAction={() => setNoticeSheet(true)} />
-            {notices.length === 0 ? (
-              <Text style={styles.muted}>아직 공지가 없어요. 모임 규칙을 남겨 보세요.</Text>
+            <SectionHeader
+              title="다가오는 모임"
+              actionLabel={isLeader ? '모임 추가' : undefined}
+              onAction={() => setMeetupSheet(true)}
+            />
+            {data.meetups.length === 0 ? (
+              <Text style={styles.muted}>
+                {isLeader ? '잡힌 모임이 없어요. 모임을 추가하면 날짜순으로 보여요.' : '잡힌 모임이 없어요. 크루장이 모임을 만들면 여기에 보여요.'}
+              </Text>
             ) : (
-              notices.map((n) => (
-                <View key={n.id} style={styles.notice}>
+              [...data.meetups]
+                .sort((a, b) => a.meetAt - b.meetAt)
+                .map((m) => (
+                  <MeetupRow
+                    key={m.meetupId}
+                    meetup={m}
+                    onAttend={(v) => run(() => setAttendance(m.meetupId, v), v ? '참석으로 표시했어요' : '불참으로 표시했어요')}
+                  />
+                ))
+            )}
+
+            <SectionHeader title="공지" actionLabel={isLeader ? '공지 쓰기' : undefined} onAction={() => setNoticeSheet(true)} />
+            {data.notices.length === 0 ? (
+              <Text style={styles.muted}>{isLeader ? '아직 공지가 없어요. 모임 규칙을 남겨 보세요.' : '아직 공지가 없어요.'}</Text>
+            ) : (
+              data.notices.map((n) => (
+                <View key={n.noticeId} style={styles.notice}>
+                  <Text style={styles.noticeTitle}>{n.title}</Text>
                   <Text style={styles.noticeText}>{n.content}</Text>
                   <View style={styles.noticeFoot}>
                     <Text style={styles.noticeDate}>{formatAgo(n.createdAt)}</Text>
-                    <Pressable onPress={() => removeNotice(n.id)} hitSlop={10} accessibilityRole="button" accessibilityLabel="공지 지우기">
-                      <Text style={styles.noticeDelete}>지우기</Text>
-                    </Pressable>
+                    {isLeader ? (
+                      <Pressable
+                        onPress={() => run(() => removeNotice(n.noticeId), '공지를 지웠어요')}
+                        hitSlop={10}
+                        accessibilityRole="button"
+                        accessibilityLabel="공지 지우기">
+                        <Text style={styles.noticeDelete}>지우기</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 </View>
               ))
             )}
 
-            {/* 크루 해체: 실수로 누르지 않게 한 번 더 확인해요 */}
+            {/* 크루 해체(크루장) / 탈퇴(크루원): 실수로 누르지 않게 한 번 더 확인해요 */}
             <View style={styles.dangerArea}>
-              {confirmDelete ? (
+              {confirmLeave ? (
                 <>
-                  <Text style={styles.muted}>크루를 해체하면 모임과 공지도 모두 사라지고 되돌릴 수 없어요.</Text>
+                  <Text style={styles.muted}>
+                    {isLeader ? '크루를 해체하면 모임과 공지도 모두 사라지고 되돌릴 수 없어요.' : '크루를 탈퇴하면 모임과 공지를 볼 수 없어요.'}
+                  </Text>
                   <View style={styles.dangerButtons}>
-                    <SmallButton label="그대로 두기" onPress={() => setConfirmDelete(false)} />
+                    <SmallButton label="그대로 두기" onPress={() => setConfirmLeave(false)} />
                     <SmallButton
-                      label="해체하기"
+                      label={isLeader ? '해체하기' : '탈퇴하기'}
                       tone="danger"
-                      onPress={() => {
-                        deleteCrew();
-                        setConfirmDelete(false);
-                        setToast('크루를 해체했어요');
+                      onPress={async () => {
+                        const id = data.crew.crew.crewId;
+                        const ok = isLeader
+                          ? await run(() => disbandCrew(id), '크루를 해체했어요')
+                          : await run(() => leaveCrew(id), '크루를 탈퇴했어요');
+                        if (ok) setConfirmLeave(false);
                       }}
                     />
                   </View>
                 </>
               ) : (
-                <Pressable onPress={() => setConfirmDelete(true)} hitSlop={8} accessibilityRole="button">
-                  <Text style={styles.dangerText}>크루 해체하기</Text>
+                <Pressable onPress={() => setConfirmLeave(true)} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.dangerText}>{isLeader ? '크루 해체하기' : '크루 탈퇴하기'}</Text>
                 </Pressable>
               )}
             </View>
@@ -131,12 +261,16 @@ export default function CrewScreen() {
 
       <CrewSheet
         visible={crewSheet}
-        crew={crew}
+        crew={data?.state === 'joined' ? data.crew : null}
         onClose={() => setCrewSheet(false)}
-        onSaved={(isNew) => setToast(isNew ? '크루를 만들었어요' : '크루 정보를 고쳤어요')}
+        run={run}
       />
-      <MeetupSheet visible={meetupSheet} onClose={() => setMeetupSheet(false)} onSaved={() => setToast('모임을 추가했어요')} />
-      <NoticeSheet visible={noticeSheet} onClose={() => setNoticeSheet(false)} onSaved={() => setToast('공지를 올렸어요')} />
+      {myCrew ? (
+        <>
+          <MeetupSheet visible={meetupSheet} crewId={myCrew.crew.crewId} onClose={() => setMeetupSheet(false)} run={run} />
+          <NoticeSheet visible={noticeSheet} crewId={myCrew.crew.crewId} onClose={() => setNoticeSheet(false)} run={run} />
+        </>
+      ) : null}
 
       <Toast message={toast} onHide={() => setToast('')} />
     </View>
@@ -145,41 +279,69 @@ export default function CrewScreen() {
 
 // ───────────────────────── 크루 정보 (맨 위 검정 칸) ─────────────────────────
 
-function CrewBanner({ crew, onEdit }: { crew: Crew; onEdit: () => void }) {
+function joinLabel(joinType: JoinType) {
+  return joinType === 'AUTO' ? '바로 가입' : '승인 후 가입';
+}
+
+function CrewBanner({ crew: detail, onEdit }: { crew: CrewDetail; onEdit?: () => void }) {
+  const crew = detail.crew;
   return (
     <View style={styles.banner}>
       <View style={styles.bannerTop}>
         <View style={styles.bannerTitle}>
           <Text style={styles.crewName}>{crew.name}</Text>
           <Text style={styles.crewMeta}>
-            {crew.region} · {crew.joinType === 'AUTO' ? '바로 가입' : '승인 후 가입'}
+            {[crew.region, joinLabel(crew.joinType)].filter(Boolean).join(' · ')}
           </Text>
         </View>
-        <Pressable style={styles.editButton} onPress={onEdit} accessibilityRole="button">
-          <Text style={styles.editText}>정보 수정</Text>
-        </Pressable>
+        {onEdit ? (
+          <Pressable style={styles.editButton} onPress={onEdit} accessibilityRole="button">
+            <Text style={styles.editText}>정보 수정</Text>
+          </Pressable>
+        ) : null}
       </View>
 
-      {/* 인원: 지금은 크루장(나) 한 명. 가입 기능이 생기면 서버의 멤버 수로 바꿔요 */}
       <View style={styles.memberRow}>
-        <Text style={styles.memberCount}>1</Text>
-        <Text style={styles.memberCapacity}>/ {crew.capacity}명</Text>
-        <Text style={styles.memberRole}>나는 크루장</Text>
+        <Text style={styles.memberCount}>{crew.memberCount}</Text>
+        <Text style={styles.memberCapacity}>/ {crew.maxMembers}명</Text>
+        <Text style={styles.memberRole}>{detail.iAmLeader ? '나는 크루장' : `크루장 ${detail.leader?.nickname ?? ''}`}</Text>
       </View>
 
-      {crew.description ? <Text style={styles.description}>{crew.description}</Text> : null}
+      {crew.intro ? <Text style={styles.description}>{crew.intro}</Text> : null}
       {crew.tags.length > 0 ? <Text style={styles.tags}>{crew.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
+    </View>
+  );
+}
+
+// ───────────────────────── 둘러보는 크루 한 줄 ─────────────────────────
+
+function CrewRow({ crew, onJoin }: { crew: CrewSummary; onJoin: () => void }) {
+  const full = crew.memberCount >= crew.maxMembers;
+  return (
+    <View style={styles.crewRow}>
+      <View style={styles.meetupBody}>
+        <Text style={styles.meetupTitle}>{crew.name}</Text>
+        <Text style={styles.meetupDetail}>
+          {[crew.region, `${crew.memberCount} / ${crew.maxMembers}명`, joinLabel(crew.joinType)].filter(Boolean).join(' · ')}
+        </Text>
+        {crew.intro ? (
+          <Text style={styles.crewRowIntro} numberOfLines={2}>
+            {crew.intro}
+          </Text>
+        ) : null}
+        {crew.tags.length > 0 ? <Text style={styles.crewRowTags}>{crew.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
+      </View>
+      {full ? <Text style={styles.endedText}>정원 마감</Text> : <SmallButton label={crew.joinType === 'AUTO' ? '가입' : '가입 신청'} onPress={onJoin} />}
     </View>
   );
 }
 
 // ───────────────────────── 모임 한 줄 ─────────────────────────
 
-function MeetupRow({ meetup, onAttend, onRemove }: { meetup: Meetup; onAttend?: (v: boolean) => void; onRemove: () => void }) {
+function MeetupRow({ meetup, onAttend }: { meetup: Meetup; onAttend: (v: boolean) => void }) {
   const d = new Date(meetup.meetAt);
-  const ended = !onAttend; // 참석을 고를 수 없으면 지난 모임
   return (
-    <View style={[styles.meetup, ended && styles.meetupEnded]}>
+    <View style={styles.meetup}>
       {/* 왼쪽 날짜: 달력처럼 일(숫자)을 크게 */}
       <View style={styles.dateBlock}>
         <Text style={styles.dateMonth}>{d.getMonth() + 1}월</Text>
@@ -190,24 +352,11 @@ function MeetupRow({ meetup, onAttend, onRemove }: { meetup: Meetup; onAttend?: 
         <Text style={styles.meetupDetail}>
           {WEEK_DAYS[d.getDay()]}요일 {formatClock(meetup.meetAt)} · {meetup.place || '장소 미정'}
         </Text>
-        {onAttend ? (
-          <View style={styles.attendRow}>
-            <AttendButton label="참석" active={meetup.attending === true} onPress={() => onAttend(true)} />
-            <AttendButton label="불참" active={meetup.attending === false} onPress={() => onAttend(false)} />
-            <Pressable onPress={onRemove} hitSlop={10} style={styles.meetupDelete} accessibilityRole="button" accessibilityLabel="모임 지우기">
-              <Text style={styles.noticeDelete}>지우기</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <View style={styles.attendRow}>
-            <Text style={styles.endedText}>
-              {meetup.attending === true ? '참석함' : meetup.attending === false ? '불참함' : '응답 안 함'}
-            </Text>
-            <Pressable onPress={onRemove} hitSlop={10} style={styles.meetupDelete} accessibilityRole="button" accessibilityLabel="모임 지우기">
-              <Text style={styles.noticeDelete}>지우기</Text>
-            </Pressable>
-          </View>
-        )}
+        <View style={styles.attendRow}>
+          <AttendButton label="참석" active={meetup.attending === true} onPress={() => onAttend(true)} />
+          <AttendButton label="불참" active={meetup.attending === false} onPress={() => onAttend(false)} />
+          <Text style={[styles.endedText, styles.meetupDelete]}>{meetup.attendingCount}명 참석</Text>
+        </View>
       </View>
     </View>
   );
@@ -227,46 +376,32 @@ function AttendButton({ label, active, onPress }: { label: string; active: boole
 
 // ───────────────────────── 크루 만들기 / 정보 수정 시트 ─────────────────────────
 
-function CrewSheet({
-  visible,
-  crew,
-  onClose,
-  onSaved,
-}: {
-  visible: boolean;
-  crew: Crew | null;
-  onClose: () => void;
-  onSaved: (isNew: boolean) => void;
-}) {
+function CrewSheet({ visible, crew, onClose, run }: { visible: boolean; crew: CrewDetail | null; onClose: () => void; run: Run }) {
   return (
     <FormSheet
       visible={visible}
       onClose={onClose}
       title={crew ? '크루 정보 수정' : '크루 만들기'}
       subtitle={crew ? undefined : '만든 사람이 크루장이 돼요'}>
-      {/* key: 열 때마다 지금 크루 값으로 입력칸을 새로 채워요 */}
+      {/* 열 때마다 지금 크루 값으로 입력칸을 새로 채워요 */}
       {visible ? (
         <CrewForm
-          key={String(visible)}
           crew={crew}
-          onDone={() => {
-            onSaved(crew === null);
-            onClose();
-          }}
+          // 성공했을 때만 시트를 닫아요 (같은 이름의 크루가 있으면 서버가 거절해요)
+          onSubmit={async (form) => (await run(() => saveCrew(form, crew ?? undefined), crew ? '크루 정보를 고쳤어요' : '크루를 만들었어요')) && onClose()}
         />
       ) : null}
     </FormSheet>
   );
 }
 
-function CrewForm({ crew, onDone }: { crew: Crew | null; onDone: () => void }) {
-  const { saveCrew } = useLocalData();
-  const [name, setName] = useState(crew?.name ?? '');
-  const [region, setRegion] = useState(crew?.region ?? '');
-  const [description, setDescription] = useState(crew?.description ?? '');
-  const [joinType, setJoinType] = useState<JoinType>(crew?.joinType ?? 'APPROVAL');
-  const [capacity, setCapacity] = useState(crew?.capacity ?? 20);
-  const [tagText, setTagText] = useState(crew?.tags.join(', ') ?? '');
+function CrewForm({ crew, onSubmit }: { crew: CrewDetail | null; onSubmit: (form: CrewFormValues) => void }) {
+  const [name, setName] = useState(crew?.crew.name ?? '');
+  const [region, setRegion] = useState(crew?.crew.region ?? '');
+  const [description, setDescription] = useState(crew?.crew.intro ?? '');
+  const [joinType, setJoinType] = useState<JoinType>(crew?.crew.joinType ?? 'APPROVAL');
+  const [capacity, setCapacity] = useState(crew?.crew.maxMembers ?? 20);
+  const [tagText, setTagText] = useState(crew?.crew.tags.join(', ') ?? '');
   const [tried, setTried] = useState(false);
 
   // 쉼표로 나눠서 태그 목록으로 만들어요. 앞의 #은 떼고, 빈 칸과 같은 태그는 빼요
@@ -275,15 +410,14 @@ function CrewForm({ crew, onDone }: { crew: Crew | null; onDone: () => void }) {
   const errors = {
     name: name.trim().length < 2 ? '크루 이름을 2자 이상 입력해 주세요' : '',
     region: region.trim().length === 0 ? '주로 달리는 지역을 입력해 주세요' : '',
-    tags: tags.length > MAX_TAGS ? `태그는 ${MAX_TAGS}개까지 넣을 수 있어요` : '',
+    tags: tags.length > MAX_TAGS ? `태그는 ${MAX_TAGS}개까지 넣을 수 있어요` : tags.some((t) => t.length > 20) ? '태그 하나는 20자까지 쓸 수 있어요' : '',
   };
   const hasError = Object.values(errors).some(Boolean);
 
   const submit = () => {
     setTried(true);
     if (hasError) return;
-    saveCrew({ name: name.trim(), region: region.trim(), description: description.trim(), joinType, capacity, tags });
-    onDone();
+    onSubmit({ name: name.trim(), region: region.trim(), intro: description.trim(), joinType, maxMembers: capacity, tags });
   };
 
   return (
@@ -315,25 +449,19 @@ function CrewForm({ crew, onDone }: { crew: Crew | null; onDone: () => void }) {
   );
 }
 
-// ───────────────────────── 모임 추가 시트 ─────────────────────────
+// ───────────────────────── 모임 추가 시트 (크루장) ─────────────────────────
 
-function MeetupSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved: () => void }) {
+function MeetupSheet({ visible, crewId, onClose, run }: { visible: boolean; crewId: number; onClose: () => void; run: Run }) {
   return (
     <FormSheet visible={visible} onClose={onClose} title="모임 추가" subtitle="크루원들이 참석 여부를 고를 수 있어요">
       {visible ? (
-        <MeetupForm
-          onDone={() => {
-            onSaved();
-            onClose();
-          }}
-        />
+        <MeetupForm onSubmit={async (meetup) => (await run(() => addMeetup(crewId, meetup), '모임을 추가했어요')) && onClose()} />
       ) : null}
     </FormSheet>
   );
 }
 
-function MeetupForm({ onDone }: { onDone: () => void }) {
-  const { addMeetup } = useLocalData();
+function MeetupForm({ onSubmit }: { onSubmit: (meetup: { title: string; meetAt: number; place: string }) => void }) {
   const [title, setTitle] = useState('');
   const [meetAt, setMeetAt] = useState(nextRoundTime);
   const [place, setPlace] = useState('');
@@ -354,21 +482,21 @@ function MeetupForm({ onDone }: { onDone: () => void }) {
         onPress={() => {
           setTried(true);
           if (titleError) return;
-          addMeetup({ title: title.trim(), meetAt, place: place.trim() });
-          onDone();
+          onSubmit({ title: title.trim(), meetAt, place: place.trim() });
         }}
       />
     </>
   );
 }
 
-// ───────────────────────── 공지 쓰기 시트 ─────────────────────────
+// ───────────────────────── 공지 쓰기 시트 (크루장) ─────────────────────────
 
-function NoticeSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved: () => void }) {
-  const { addNotice } = useLocalData();
+function NoticeSheet({ visible, crewId, onClose, run }: { visible: boolean; crewId: number; onClose: () => void; run: Run }) {
+  const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
 
   const close = () => {
+    setTitle('');
     setContent('');
     onClose();
   };
@@ -381,14 +509,11 @@ function NoticeSheet({ visible, onClose, onSaved }: { visible: boolean; onClose:
       footer={
         <PrimaryButton
           label="올리기"
-          disabled={content.trim().length === 0}
-          onPress={() => {
-            addNotice(content.trim());
-            onSaved();
-            close();
-          }}
+          disabled={title.trim().length === 0 || content.trim().length === 0}
+          onPress={async () => (await run(() => addNotice(crewId, title.trim(), content.trim()), '공지를 올렸어요')) && close()}
         />
       }>
+      <Field label="제목" value={title} onChangeText={setTitle} placeholder="예: 이번 주 모임 장소 변경" maxLength={40} />
       <Field label="내용" multiline value={content} onChangeText={setContent} placeholder="크루원에게 알릴 내용을 적어 주세요" maxLength={300} />
     </FormSheet>
   );
@@ -404,16 +529,57 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 40,
   },
+  loading: {
+    marginTop: 60,
+  },
+  applicant: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  applicantName: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  crewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  crewRowIntro: {
+    marginTop: 4,
+    fontSize: 13,
+    lineHeight: 19,
+    color: Palette.ink,
+  },
+  crewRowTags: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: '600',
+    color: Palette.muted,
+  },
+  noticeTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
   muted: {
     fontSize: 14,
     lineHeight: 20,
     color: Palette.muted,
-  },
-  subLabel: {
-    marginTop: 4,
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.hint,
   },
   banner: {
     gap: 14,
@@ -489,9 +655,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.border,
     backgroundColor: Palette.surface,
-  },
-  meetupEnded: {
-    opacity: 0.6,
   },
   dateBlock: {
     width: 44,
