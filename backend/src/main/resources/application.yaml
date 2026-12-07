@@ -30,3 +30,11 @@ runkk:
     # 이메일 인증 코드 (회원가입 · 비밀번호 찾기). 메일 보내기 기능이 생기기 전까지는 이 번호 하나만 통과시킨다.
     # 서버에서는 .env 의 AUTH_VERIFY_CODE 로 넣는다 (값은 팀 카톡으로만 공유, 저장소에 적지 않음). 비어 있으면 인증이 안 된다
     verify-code: ${AUTH_VERIFY_CODE:}
+  ai:
+    # AI 코스 추천에 쓰는 Google Gemini 키. 서버에서는 .env 의 GEMINI_API_KEY 로 넣는다 (저장소에 적지 않음)
+    # 비어 있으면 Gemini를 부르지 않고 기본 추천만 보여 준다
+    gemini-key: ${GEMINI_API_KEY:}
+    # 앞 모델이 바쁘거나(503) 실패하면 다음 모델로 다시 물어본다
+    models: gemini-4-hydrogen,gemini-3.5-flash-lite
+    # 한 사람이 하루에 Gemini를 부를 수 있는 횟수 (무료 한도 보호)
+    daily-limit: 5

@@ -82,6 +82,7 @@ cd backend
 | DELETE | `/{courseId}` | 내가 등록한 코스를 지웁니다(남의 코스 · 운영자 코스는 403). 후기 · 저장 · 특징은 같이 지워지고, 러닝 기록 · 약속은 남고 코스 연결만 끊깁니다. |
 | POST / DELETE | `/{courseId}/save` | 코스를 저장하거나 저장을 취소합니다. |
 | GET | `/saved` | 내가 저장한 코스입니다. |
+| GET | `/ai-picks` | AI 맞춤 추천입니다(로그인 필요). 내 최근 4주 기록(횟수 · 평균 거리 · 페이스 · 주간 목표)과 코스 목록을 Google Gemini에 보내 `{ source, picks: [{ course, reason }] }`로 코스 3개와 이유 한 줄을 줍니다(`course`는 목록과 같은 모양). 모델은 `runkk.ai.models` 순서대로 시도하고(바쁘면 다음 모델), 모두 실패하거나 키(`GEMINI_API_KEY`)가 없으면 거리 · 지역 · 별점으로 고른 기본 추천을 `source: "BASIC"`으로 줍니다. 같은 날 기록이 그대로면 저장해 둔 결과를 다시 주고, Gemini는 한 사람당 하루 `runkk.ai.daily-limit`번(5번)까지만 부릅니다. 닉네임 · 이메일은 보내지 않습니다. |
 | GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. 각 후기에 좋았던 점(`goodPoints`)이 들어 있습니다. |
 | POST | `/{courseId}/reviews` | 후기를 씁니다. 본문은 `{ rating: 1~5, content?, goodPoints? }`입니다. `goodPoints`는 좋았던 점 목록이고 `LIGHTS`(가로등이 많아요), `FLAT`(평지라 편해요), `RESTROOM`(화장실이 가까워요), `SCENERY`(경치가 좋아요), `QUIET`(사람이 적어요), `WATER`(급수대가 있어요) 중에서 고릅니다. **한 사람은 한 코스에 후기를 한 번만** 쓸 수 있고, 두 번째는 409 "이미 이 코스에 후기를 남겼어요."입니다(지우면 다시 쓸 수 있음). |
 | DELETE | `/reviews/{reviewId}` | 내가 쓴 후기를 지웁니다. |
