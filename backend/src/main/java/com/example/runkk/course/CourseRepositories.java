@@ -34,8 +34,14 @@ public final class CourseRepositories {
         Page<Course> search(@Param("region") String region, @Param("difficulty") Member.Level difficulty,
                 @Param("maxKm") BigDecimal maxKm, @Param("keyword") String keyword, Pageable pageable);
 
-        /** 같은 이름의 코스가 이미 있는지 (courses.json을 두 번 넣지 않으려고) */
+        /** 같은 이름의 코스가 이미 있는지 (회원이 코스를 등록할 때 이름이 겹치지 않게) */
         boolean existsByName(String name);
+
+        /**
+         * 운영자 코스(등록한 회원이 없는 코스) 중에 같은 이름이 있는지 (courses.json을 두 번 넣지 않으려고).
+         * 회원이 등록한 코스는 세지 않는다. 회원이 같은 이름을 먼저 써도 운영자 코스가 빠지지 않게.
+         */
+        boolean existsByNameAndCreatorIsNull(String name);
     }
 
     public interface CourseFeatureRepository extends JpaRepository<CourseFeature, Long> {
