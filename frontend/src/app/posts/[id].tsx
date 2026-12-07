@@ -223,7 +223,7 @@ export default function PostScreen() {
             </View>
           )}
           {post.board === 'CREW_RECRUIT' && (
-            <Pressable style={styles.crewButton} onPress={() => router.navigate('/crew')} accessibilityRole="button">
+            <Pressable style={styles.crewButton} onPress={() => router.dismissTo('/crew')} accessibilityRole="button">
               <Text style={styles.crewLabel}>크루 가입하러 가기</Text>
             </Pressable>
           )}

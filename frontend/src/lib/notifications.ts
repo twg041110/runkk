@@ -7,6 +7,7 @@
  * - 카테고리: 친구(친구 요청 · 같이 달리기) · 크루 · 커뮤니티(댓글 · 좋아요). 러닝 알림은 없어요 (12/07 결정)
  * - 같은 글의 좋아요는 하나로 묶어요: "내 글에 좋아요 12개가 달렸어요" (groupLikes)
  * - 묶음: 오늘 · 이번 주(월요일부터) · 이전 (sectionOf), 시간: "10분 전" · "어제" · "2일 전" (timeAgo)
+ * - 알림 안 버튼(수락 · 거절 · 참여하기 · 참석하기)은 아직 답하지 않은 것에만 보여요 (fetchOpenTargets, canAnswer)
  * 화면에 상관없는 계산만 있어서 폰 없이도 점검할 수 있어요.
  */
 import { api } from '@/lib/api';
@@ -54,7 +55,7 @@ export type NotiRow = {
   targetId: number | null;
   read: boolean;
   createdAt: string;
-  buttons: string[]; // 알림 안 버튼 (아직 준비 중 안내만 떠요)
+  buttons: string[]; // 알림 안 버튼 (화면에서 아직 답하지 않은 것에만 보여 줘요, canAnswer)
 };
 
 export async function fetchNotifications(): Promise<Noti[]> {
@@ -71,6 +72,41 @@ export async function markRead(ids: number[]) {
 
 export async function markAllRead() {
   await api('PATCH', '/api/notifications/read-all');
+}
+
+/**
+ * 알림 안 버튼을 아직 누를 수 있는 것들의 번호
+ * 알림에는 "이미 답했는지"가 없어서, 친구 · 크루 서버에 따로 물어봐요.
+ * - friendRequests: 아직 답하지 않은 받은 친구 요청
+ * - invites: 아직 답하지 않은 받은 같이 달리기 약속
+ * - meetups: 내 크루의 다가오는 모임 중 아직 참석한다고 안 한 것 (지난 모임은 서버가 안 줘요)
+ */
+export type OpenTargets = { friendRequests: number[]; invites: number[]; meetups: number[] };
+
+export async function fetchOpenTargets(): Promise<OpenTargets> {
+  const [requests, invites, myCrew] = await Promise.all([
+    api<{ friendshipId: number }[]>('GET', '/api/friends/requests/received'),
+    api<{ inviteId: number; status: string }[]>('GET', '/api/run-invites/received'),
+    api<{ crew: { crew: { crewId: number } } | null; status: string | null }>('GET', '/api/crews/me'),
+  ]);
+  const meetups =
+    myCrew.crew && myCrew.status === 'JOINED'
+      ? await api<{ meetupId: number; myAttendance: string | null }[]>('GET', `/api/crews/${myCrew.crew.crew.crewId}/meetups`)
+      : [];
+  return {
+    friendRequests: requests.map((r) => r.friendshipId),
+    invites: invites.filter((i) => i.status === 'PENDING').map((i) => i.inviteId),
+    meetups: meetups.filter((m) => m.myAttendance !== 'ATTENDING').map((m) => m.meetupId),
+  };
+}
+
+/** 이 알림의 버튼을 보여 줄지: 가리키는 요청 · 약속 · 모임이 아직 답하지 않은 것일 때만 */
+export function canAnswer(row: NotiRow, open: OpenTargets): boolean {
+  if (row.targetId === null) return false;
+  if (row.type === 'FRIEND_REQUEST') return open.friendRequests.includes(row.targetId);
+  if (row.type === 'RUN_INVITE') return open.invites.includes(row.targetId);
+  if (row.type === 'CREW_MEETUP') return open.meetups.includes(row.targetId);
+  return false;
 }
 
 /** 끝의 마침표를 떼요 ("…보냈어요." → "…보냈어요") */
