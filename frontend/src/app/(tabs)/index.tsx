@@ -274,7 +274,8 @@ export default function HomeScreen() {
                 </Text>
                 <Text style={styles.distanceUnit}>km</Text>
               </View>
-              {goalKm !== null && <Text style={styles.leftText}>{leftKm.toFixed(1)}km 남았어요</Text>}
+              {/* 목표를 채웠으면 "0.0km 남았어요" 대신 "목표 달성!" (주간 러닝 화면과 같은 문구) */}
+              {goalKm !== null && <Text style={styles.leftText}>{weeklyKm >= goalKm ? '목표 달성!' : `${leftKm.toFixed(1)}km 남았어요`}</Text>}
             </View>
             {goalKm !== null && (
               <View style={styles.track}>
