@@ -47,7 +47,7 @@ import { useRunSession } from '@/hooks/use-run-session';
 import { formatGoalKm, formatKoreanDuration, formatPaceSec } from '@/utils/run-format';
 
 // 휠에 들어갈 값들
-const KM_ITEMS = Array.from({ length: 43 }, (_, i) => String(i)); // 0 ~ 42km
+const KM_ITEMS = Array.from({ length: 42 }, (_, i) => String(i + 1)); // 1 ~ 42km (1km 미만 기록은 저장하지 않아서 1km부터)
 const M_ITEMS = Array.from({ length: 10 }, (_, i) => String(i * 100).padStart(3, '0')); // 000 ~ 900m
 const MIN_ITEMS = Array.from({ length: 300 }, (_, i) => String(i)); // 0 ~ 299분
 const SEC_ITEMS = Array.from({ length: 6 }, (_, i) => String(i * 10).padStart(2, '0')); // 00 ~ 50초

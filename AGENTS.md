@@ -232,9 +232,9 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
     - 계정 없이 들어오면 계정 관리에는 "로그인하지 않았어요"와 "로그인하기"만 보입니다
     - 설정 화면의 안내(Toast)는 `settings/_layout.tsx`가 한 곳에서 띄웁니다(`settings.notice`)
   - `run/*`: 바로 러닝 흐름 (시작 → 위치 권한 → 카운트다운 → 러닝 중 → 결과, main에 합쳐짐). 러닝 상태는 `hooks/use-run-session.tsx`, 지도는 `components/run/run-map.tsx`(폰) · `run-map.web.tsx`(웹은 격자 그림)
-    - 목표 정하고 달리기: `run/goal.tsx`(거리 · 시간 휠), 진행 막대 `components/run/goal-progress.tsx`, 달성 계산 `utils/run-goal.ts`
+    - 목표 정하고 달리기: `run/goal.tsx`(거리 · 시간 휠, 거리 휠은 1km부터), 진행 막대 `components/run/goal-progress.tsx`, 달성 계산 `utils/run-goal.ts`
     - 코스 정하고 달리기: `run/course.tsx`(목록) → `run/course-detail.tsx` → `run/course-time.tsx`(목표 시간). 코스는 서버에서 받습니다(GET /api/courses, `lib/courses.ts` · `hooks/use-courses.ts`). 완주 · 진행률은 달린 거리가 아니라 **코스를 따라 달린 만큼**(`courseDoneM`)으로 정합니다. 위치마다 코스 위 어디쯤인지 찾고(`utils/geo.ts`의 `locateOnRoute`, 코스에서 50m 넘게 벗어나면 안 셈), 앞으로 간 만큼 더하되 실제로 움직인 거리 + 15m까지만 더해서 지름길로 건너뛴 부분은 빠집니다. 코스가 30m 남으면 완주입니다(`hooks/use-run-session.tsx`). 그래서 모퉁이를 안쪽으로 돌아 달린 거리가 조금 짧아도 끝까지 오면 완주이고, 왕복 코스는 반환점을 돌아야 합니다. 결과 화면은 이 비율을 `completionRate`로 서버에 보냅니다. 왕복 · 순환 배지는 경로 모양으로 계산하고, 난이도는 서버 difficulty, "추천" 배지는 이번 달이 그 코스의 추천 달(`recommendedMonth`)일 때 뜹니다. 코스 이탈 안내는 `utils/geo.ts`
-    - 기록 저장: 결과 화면의 "완료"를 누르면 서버에 저장합니다(POST /api/runs, 경로 포함). 실패하면 안내가 뜨고 결과 화면에 남아서 다시 누를 수 있습니다. 코스 러닝은 서버 코스 번호(`courseId`)도 같이 저장합니다
+    - 기록 저장: **1km 미만 러닝은 저장하지 않습니다**(서버 · 폰 모두, 앱에서만 막음. `lib/best-week.ts`의 `MIN_RUN_KM`). 결과 화면 완료 버튼 위에 "1km 미만 기록은 저장되지 않아요"가 뜨고, 완료를 누르면 저장 없이 홈으로 갑니다. 목표 달성 · 최고기록 팝업도 안 뜹니다. 그 전에 저장된 1km 미만 기록은 그대로 둬서 내 러닝 기록 등에 보입니다(2026-12-07 결정). 결과 화면의 "완료"를 누르면 서버에 저장합니다(POST /api/runs, 경로 포함). 실패하면 안내가 뜨고 결과 화면에 남아서 다시 누를 수 있습니다. 코스 러닝은 서버 코스 번호(`courseId`)도 같이 저장합니다
     - 계정 없이 시작한 사람의 기록은 폰에 저장합니다(팀원 `utils/runStorage.ts`의 `saveRunRecord`, 홈 화면이 읽음. 서버로 옮길 때 쓰는 러닝 종류 · 목표 · 코스 번호 칸을 더함). 회원가입 · 로그인하면 "이 폰에 저장된 러닝 기록 N개를 내 계정으로 옮길까요?" 팝업(`components/common/guest-runs-move.tsx`)이 뜨고, "옮기기"를 누르면 하나씩 서버에 올리고 폰에서 지웁니다(`lib/guest-runs.ts`). "나중에"나 실패하면 폰에 남고 다음 로그인 때 다시 물어봅니다
     - 러닝 시작 화면의 "이번 주 러닝" 카드는 서버 요약(GET /api/runs/weekly)으로 그립니다(이번 주 거리 / 주간 목표, 달린 요일, 오늘 추천). 계정 없이 들어오면 0km입니다
     - 결과 화면: 이번 러닝(1km 이상)으로 처음 주간 최고기록을 넘으면 목표 달성 팝업 안에 "주간 최고기록 15.2km 갱신" 칩, 목표 달성이 아니면 같은 모양 "주간 최고기록 갱신!" 팝업(확인 버튼만). 계정 없이도 폰 기록으로 띄움

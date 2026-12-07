@@ -4,10 +4,11 @@
  * 서버에 따로 저장하지 않고, 내 기록(lib/runs.ts의 fetchMyRuns)으로 앱에서 계산해요.
  * - 한 주는 월요일 0시 ~ 일요일 밤
  * - 한 번에 1km 이상 달린 기록만 더해요 (Figma 챌린지 "이렇게 진행돼요")
+ *   지금은 1km 미만 기록은 아예 저장하지 않지만(run/result.tsx), 그 전에 저장된 기록이 남아 있어서 여기서도 빼요
  * - 지금까지의 주간 최고기록보다 많이 달리면 갱신이에요 (같으면 갱신 아님)
  * - 이번 주도 달리는 대로 바로 셈해요. 그래서 이번 주가 지난 최고기록을 넘으면 이번 주가 최고기록이 돼요
  */
-export const MIN_RUN_KM = 1;
+export const MIN_RUN_KM = 1; // 이보다 짧은 러닝은 저장하지 않고(결과 화면), 챌린지에도 안 더해요
 const RECENT_WEEKS = 8; // 챌린지 화면 "최근 8주 기록"
 
 type Run = { date: string; distanceKm: number };
