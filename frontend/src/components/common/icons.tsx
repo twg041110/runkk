@@ -254,6 +254,15 @@ export function DownloadIcon(props: IconProps) {
   );
 }
 
+/** 북마크 (코스 저장). filled면 노랗게 채워요 (저장됨) */
+export function BookmarkIcon({ color, size = 22, filled }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M7 4h10v16l-5-3.6L7 20V4Z" fill={filled ? '#EEFF4A' : 'none'} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
 /** 번개 (알림: 같이 달리기 초대) */
 export function BoltIcon(props: IconProps) {
   return (
