@@ -63,7 +63,7 @@ runkk/
 | 고정 IP | 탄력적 IP 1개 연결. 주소는 **팀 카톡 공지에서만** 공유 |
 | 보안 그룹 | 인바운드 22(SSH), 8080(백엔드)만 허용 |
 | 비밀 설정 파일 | `/home/ubuntu/runkk/.env` (깃에 없음, 서버에만 있음, 권한 600) |
-| `.env`에 들어 있는 키 이름 | `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET`, `AUTH_VERIFY_CODE`(이메일 인증 코드, 6-3 참고) (값은 절대 공유 금지) |
+| `.env`에 들어 있는 키 이름 | `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `JWT_SECRET`, `AUTH_VERIFY_CODE`(이메일 인증 코드, 6-3 참고), `GEMINI_API_KEY`(AI 코스 추천, 6-3 참고) (값은 절대 공유 금지) |
 | Docker Compose 프로젝트 이름 | `runkk` (`docker compose -p runkk ...`) |
 | 컨테이너 | `runkk-backend-1`, `runkk-db-1` |
 | DB | MySQL 8.4, DB 이름 `runkk`, 시간대 Asia/Seoul |
@@ -209,6 +209,10 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
     - 친구: 친구 코드 · 닉네임으로 요청, 받은 · 보낸 요청, 함께 달리기 약속(/api/run-invites), 친구 끊기
     - 크루: 가입 전(목록 · 가입 신청 · 만들기) / 승인 대기 / 가입 후(모임 · 참석 · 공지, 크루장은 신청 승인 · 수정 · 해체)
     - 코스 추천: 서버 코스 목록, 저장, 후기, 코스 등록(POST /api/courses) · 내가 등록한 코스 지우기. 회원이 등록한 코스는 지도 경로가 없어서 러닝 시작 > 코스 정하기에는 안 보입니다
+    - 코스 추천 탭 맨 위 "AI · 나에게 맞는 코스" 카드(`components/course/ai-picks.tsx`, `lib/ai-picks.ts`, 진환 담당. 팀원 탭 파일에는 카드를 넣는 줄만 있음): 서버 GET /api/courses/ai-picks가 최근 4주 기록과 코스 목록을 **Google Gemini**에 보내 코스 3개 + 이유 한 줄을 받음(`course/CourseAiService.java` · `GeminiClient.java`). 누르면 그 코스 상세 시트. 로그인한 사람만(계정 없이는 안내 + 로그인 시트). 고르는 데 5~20초 걸려서 그동안 "AI가 코스를 고르고 있어요"
+      - 키는 서버 `.env`의 `GEMINI_API_KEY`(값은 저장소 · 노션 · 앱에 적지 않음. 앱 `.env.local`에 넣으면 앱 파일 안에 그대로 들어감). 키가 없거나 Gemini가 실패하면 기본 추천(거리 · 지역 · 별점)과 "지금은 AI가 바빠서 내 기록으로 골랐어요"
+      - 모델은 `application.yaml`의 `runkk.ai.models` 순서대로: `gemini-4-hydrogen` → 바쁘면(503) `gemini-3.5-flash-lite`(2026-12-08 확인: hydrogen은 계속 503이라 실제로는 flash-lite가 답함, `gemini-2.5-flash`는 새 사용자에게 막힘). 같은 날 기록이 그대로면 저장해 둔 결과(서버 메모리, 서버를 다시 켜면 지워짐), Gemini는 한 사람당 하루 5번까지(`runkk.ai.daily-limit`). 닉네임 · 이메일은 보내지 않음
+      - 회원 레벨은 앱에서 고르는 곳이 없어 거의 모두 초급이라 추천에 쓰지 않음
   - `profile`: 내 정보 (탭이 아니라 홈 오른쪽 위 버튼으로 들어감, Figma 내 정보). 서버와 연결돼 있습니다. 내 정보 서버 요청은 `lib/me.ts`
     - 프로필 카드(닉네임 첫 글자 동그라미 · 닉네임 · 레벨 · 소개 · 친구 코드 "복사"(expo-clipboard)), 누적 기록(총 거리 · 횟수 · 평균 페이스, `fetchMyRuns`), 주간 목표, 메뉴(내 러닝 기록 · 기록 통계 · 저장한 코스 · 일정 · 내가 쓴 글 · 설정). 화면이 보일 때마다 새로 받음
     - 일정 화면은 아직 없어서 "아직 준비 중인 화면이에요" 안내만 뜸(없는 화면은 모두 이 문구로 맞춤, 2026-12-07). 저장한 코스 수는 서버 GET /api/courses/saved, 내가 쓴 글 수는 GET /api/posts/me

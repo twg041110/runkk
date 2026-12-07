@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useLoginGate } from '@/components/common/login-sheet';
+import { AiPicks } from '@/components/course/ai-picks';
 import { MyRunPicker, type MyRun } from '@/components/course/my-run-picker';
 import { RunMap } from '@/components/run/run-map';
 import { Toast } from '@/components/common/toast';
@@ -91,6 +92,7 @@ export default function CourseScreen() {
         ListHeaderComponent={
           courses.length > 0 ? (
             <View style={styles.headerBlock}>
+              <AiPicks onOpen={setOpenId} />
               <Choice options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
               <Pressable
                 style={styles.savedToggle}
