@@ -4,7 +4,7 @@
  * 서버에 있는 코스를 보여 줘요. 러닝 시작 > 코스 정하기와 같은 코스예요.
  * - 난이도(전체 / 초급 / 중급 / 상급)와 "저장한 코스만"으로 목록을 걸러요
  * - 맨 위 "추천 코스": 걸러진 코스 중 후기 별점이 가장 높은 코스. 별점이 같으면 후기가 많은 코스, 이번 주에 많이 달린 코스 순서예요
- * - 코스를 누르면 상세 시트가 열려서 저장, 후기 쓰기(별점 1~5 + 내용), 내 후기 지우기를 할 수 있어요
+ * - 코스를 누르면 상세 시트가 열려서 지도에 코스 길(경로가 있는 코스만)을 보여 주고, 저장, 후기 쓰기(별점 1~5 + 내용), 내 후기 지우기를 할 수 있어요
  * - 후기는 한 코스에 한 번만 쓸 수 있어요 (서버 규칙). 지우면 다시 쓸 수 있어요
  *
  * - 오른쪽 위 "코스 등록": 이름 · 출발하는 곳 · 거리 · 난이도 · 길 모양 · 코스 형태를 적어 서버에 올려요.
@@ -20,6 +20,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 
 import { useLoginGate } from '@/components/common/login-sheet';
 import { MyRunPicker, type MyRun } from '@/components/course/my-run-picker';
+import { RunMap } from '@/components/run/run-map';
 import { Toast } from '@/components/common/toast';
 import { Choice, EmptyState, Field, FormSheet, PrimaryButton, SectionHeader, SmallButton, TabHeader } from '@/components/form/form-parts';
 import { Palette } from '@/constants/theme';
@@ -401,6 +402,14 @@ function CourseDetail({ course, onToast, onChanged, needLogin, onClose }: Detail
           <Text style={styles.detailLabel}>별점 ({course.reviewCount})</Text>
         </View>
       </View>
+
+      {/* 어디를 달리는 코스인지: 러닝 시작 > 코스 상세와 같은 지도(회색 길 + 출발 표시). 보기만 해요 */}
+      {extra && extra.route.length >= 2 ? (
+        // 지도가 손가락을 가져가면 시트를 위아래로 밀 수 없어서 막아 둬요
+        <View pointerEvents="none">
+          <RunMap points={[]} live={false} course={{ route: extra.route, doneM: 0 }} />
+        </View>
+      ) : null}
 
       {extra?.description ? <Text style={styles.tipText}>{extra.description}</Text> : null}
       {extra?.beginnerTip ? (

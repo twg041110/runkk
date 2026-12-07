@@ -41,7 +41,23 @@ export type CourseReview = {
 };
 
 /** 상세 시트에서 더 받는 값 */
-export type CourseExtra = { description: string | null; beginnerTip: string | null; reviewed: boolean; reviews: CourseReview[] };
+export type CourseExtra = {
+  description: string | null;
+  beginnerTip: string | null;
+  reviewed: boolean;
+  reviews: CourseReview[];
+  route: { lat: number; lng: number }[]; // 지도에 그릴 길. 경로 없이 등록한 코스는 빈 목록
+};
+
+/** 서버 경로 글자 "[[위도, 경도], ...]" → 점 목록. 비어 있거나 모양이 이상하면 빈 목록 */
+function parseRoute(routeData: string | null) {
+  try {
+    const points = JSON.parse(routeData ?? '[]') as [number, number][];
+    return points.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([lat, lng]) => ({ lat, lng }));
+  } catch {
+    return [];
+  }
+}
 
 /** 코스 목록 (한 번에 50개까지) */
 export async function fetchCourseItems() {
@@ -52,13 +68,14 @@ export async function fetchCourseItems() {
 /** 코스 하나의 설명 · 팁 · 후기 */
 export async function fetchCourseExtra(courseId: number): Promise<CourseExtra> {
   const [detail, reviews] = await Promise.all([
-    api<{ description: string | null; beginnerTip: string | null; reviewed: boolean }>('GET', `/api/courses/${courseId}`),
+    api<{ description: string | null; beginnerTip: string | null; reviewed: boolean; routeData: string | null }>('GET', `/api/courses/${courseId}`),
     api<{ content: (Omit<CourseReview, 'createdAt'> & { createdAt: string })[] }>('GET', `/api/courses/${courseId}/reviews?size=30`),
   ]);
   return {
     description: detail.description,
     beginnerTip: detail.beginnerTip,
     reviewed: detail.reviewed,
+    route: parseRoute(detail.routeData),
     reviews: reviews.content.map((r) => ({ ...r, createdAt: new Date(r.createdAt).getTime() })),
   };
 }
