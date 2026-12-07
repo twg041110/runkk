@@ -18,6 +18,8 @@
  * - 코스 러닝이면 (Figma: 코스 정하기 - 러닝 결과 성공/실패/중간 종료) 지도에 코스를 그리고,
  *   "여의도 한바퀴 완주!" 또는 "코스 미완주"와 몇 % 완주했는지 보여 줘요. (utils/run-goal.ts의 getCourseResult)
  *
+ * - 1km 미만(MIN_RUN_KM)이면 기록을 저장하지 않아요. 완료 버튼 위에 안내를 띄우고, 완료를 누르면 저장 없이 홈으로 가요.
+ *   이 러닝은 저장되지 않아서 목표 달성 · 최고기록 팝업도 띄우지 않아요. (그 전에 저장된 1km 미만 기록은 그대로 보여요)
  * - 완료를 누르면 기록(경로 포함)을 서버에 저장해요 (POST /api/runs). 저장에 실패하면 안내를 띄우고 이 화면에 남아서
  *   다시 누를 수 있어요. 페이스 · 칼로리 · 달성률은 서버가 계산해요.
  *   코스 러닝이면 서버 코스 번호(courseId)도 같이 보내요.
@@ -43,7 +45,7 @@ import { Palette } from '@/constants/theme';
 import { useRunSession, type RunGoal } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
 import { api, errorMessage, hasToken, type WeeklySummary } from '@/lib/api';
-import { bestAfterRun, bestWeekOf, type BestWeek } from '@/lib/best-week';
+import { bestAfterRun, bestWeekOf, MIN_RUN_KM, type BestWeek } from '@/lib/best-week';
 import { fetchCourseReviewed, sendCourseReview } from '@/lib/courses';
 import { fetchMyRuns } from '@/lib/runs';
 import { estimateCalories, formatDistance, formatDuration, formatGoalLabel, formatPace, toServerTime } from '@/utils/run-format';
@@ -96,7 +98,8 @@ export default function RunResultScreen() {
   const beforeKm = Number(week?.totalKm ?? 0);
   const goalKm = week?.weeklyGoalKm ? Number(week.weeklyGoalKm) : null;
   const weekKm = beforeKm + distanceM / 1000; // 이번 러닝까지 더한 이번 주 거리
-  const reachedNow = goalKm !== null && beforeKm < goalKm && weekKm >= goalKm;
+  const tooShort = distanceM < MIN_RUN_KM * 1000; // 1km 미만이면 저장하지 않아요
+  const reachedNow = !tooShort && goalKm !== null && beforeKm < goalKm && weekKm >= goalKm;
   const [goalClosed, setGoalClosed] = useState(false); // 팝업을 닫았는지
   const showGoal = reachedNow && !goalClosed;
 
@@ -122,7 +125,8 @@ export default function RunResultScreen() {
   const done = async () => {
     if (saving) return;
     // 계정으로 로그인했으면 서버에, 계정 없이 시작했으면 폰에 저장하고 나서 홈으로 가요 (실패하면 이 화면에 남아요)
-    if (startedAt) {
+    // 1km 미만이면 저장하지 않고 바로 홈으로 가요
+    if (startedAt && !tooShort) {
       setSaving(true);
       const runType = course ? ('COURSE' as const) : goal ? ('GOAL' as const) : ('FREE' as const);
       const serverGoal = toServerGoal(goal);
@@ -321,6 +325,7 @@ export default function RunResultScreen() {
         )}
       </ScrollView>
 
+      {tooShort && <Text style={styles.shortNotice}>1km 미만 기록은 저장되지 않아요</Text>}
       <View style={[styles.buttons, { paddingBottom: insets.bottom + 20 }]}>
         <Pressable style={[styles.button, styles.outline]} onPress={openShare} accessibilityRole="button">
           <ShareIcon color={Palette.ink} size={18} />
@@ -537,6 +542,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: Palette.ink,
+  },
+  shortNotice: {
+    paddingTop: 12,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '500',
+    color: Palette.muted,
   },
   buttons: {
     flexDirection: 'row',
