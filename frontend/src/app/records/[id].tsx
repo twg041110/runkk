@@ -373,8 +373,8 @@ const styles = StyleSheet.create({
     minHeight: 32,
   },
   deleteLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: Palette.hint,
+    fontSize: 15,
+    fontWeight: '600',
+    color: Palette.alert, // 되돌릴 수 없는 일이라 빨간색 (삭제 확인 팝업의 "삭제하기" 버튼과 같은 색)
   },
 });
