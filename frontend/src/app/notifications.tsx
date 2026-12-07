@@ -5,9 +5,9 @@
  * - 오른쪽 위 "모두 읽음": 안 읽은 빨간 점을 모두 지워요 (PATCH /api/notifications/read-all)
  * - 카테고리: 전체 · 친구 · 크루 · 커뮤니티 (러닝 알림은 없어요)
  * - 묶음: 오늘 · 이번 주 · 이전. 문장 · 좋아요 묶기 · 시간 계산은 lib/notifications.ts
- * - 알림을 누르면 읽음으로 바뀌어요. 커뮤니티 알림(댓글 · 좋아요)은 그 글로 가고,
- *   친구 · 크루 알림은 팀원 화면이라 아직 "아직 준비 중인 화면이에요" 안내만 떠요
- * - 알림 안 버튼(수락 · 거절 · 참여하기 · 참석하기)도 같은 이유로 아직 안내만 떠요 (12/07 결정)
+ * - 알림을 누르면 읽음으로 바뀌어요. 커뮤니티 알림(댓글 · 좋아요)은 그 글로, 친구 알림은 친구 탭, 크루 알림은 크루 탭으로 가요
+ * - 알림 안 버튼은 서버에 바로 답해요: 친구 요청 수락 · 거절, 같이 달리기 참여하기 · 거절, 크루 모임 참석하기
+ *   이미 답한 요청 · 약속, 이미 참석한 모임(친구 · 크루 탭에서 답한 것 포함)에는 버튼이 안 보여요
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ComponentType } from 'react';
@@ -19,9 +19,13 @@ import { ScreenHeader } from '@/components/common/screen-header';
 import { Toast } from '@/components/common/toast';
 import { Palette } from '@/constants/theme';
 import { errorMessage } from '@/lib/api';
+import { setAttendance } from '@/lib/crews';
+import { acceptFriendRequest, acceptRunInvite, rejectFriendRequest, rejectRunInvite } from '@/lib/friends';
 import {
+  canAnswer,
   CATEGORIES,
   fetchNotifications,
+  fetchOpenTargets,
   markAllRead,
   markRead,
   sectionOf,
@@ -30,10 +34,20 @@ import {
   type Category,
   type NotiRow,
   type NotiType,
+  type OpenTargets,
 } from '@/lib/notifications';
 
-const NOT_READY = '아직 준비 중인 화면이에요';
 const SECTIONS = ['오늘', '이번 주', '이전'] as const;
+const NO_OPEN: OpenTargets = { friendRequests: [], invites: [], meetups: [] };
+
+/** 알림 안 버튼 → 서버 요청(알림이 가리키는 번호로) + 끝나면 띄울 안내. 문구는 친구 · 크루 탭과 맞췄어요 */
+const ANSWERS: Record<string, { call: (id: number) => Promise<unknown>; done: string }> = {
+  'FRIEND_REQUEST 수락': { call: acceptFriendRequest, done: '친구 요청을 수락했어요' },
+  'FRIEND_REQUEST 거절': { call: rejectFriendRequest, done: '요청을 거절했어요' },
+  'RUN_INVITE 참여하기': { call: acceptRunInvite, done: '약속을 수락했어요' },
+  'RUN_INVITE 거절': { call: rejectRunInvite, done: '약속을 거절했어요' },
+  'CREW_MEETUP 참석하기': { call: (id) => setAttendance(id, true), done: '참석으로 표시했어요' },
+};
 
 /** 알림 종류별 아이콘 (Figma: 검은 동그라미 안 노란 선 아이콘) */
 const ICON: Record<NotiType, ComponentType<{ color: string; size?: number }>> = {
@@ -52,6 +66,9 @@ const ICON: Record<NotiType, ComponentType<{ color: string; size?: number }>> = 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const [rows, setRows] = useState<NotiRow[] | null>(null); // null = 받는 중
+  const [open, setOpen] = useState<OpenTargets>(NO_OPEN); // 아직 답하지 않은 요청 · 약속 · 모임
+  const [answered, setAnswered] = useState<number[]>([]); // 이 화면에서 버튼으로 답한 알림 (버튼을 바로 숨겨요)
+  const [busy, setBusy] = useState(false); // 버튼을 두 번 누르지 않게
   const [filter, setFilter] = useState<Category | 'all'>('all');
   const [notice, setNotice] = useState('');
 
@@ -66,6 +83,10 @@ export default function NotificationsScreen() {
           setRows([]);
           setNotice(`알림을 불러오지 못했어요. ${errorMessage(e)}`);
         });
+      // 못 받으면 버튼만 안 보여요 (알림 목록은 그대로)
+      fetchOpenTargets()
+        .then((o) => !cancelled && setOpen(o))
+        .catch(() => !cancelled && setOpen(NO_OPEN));
       return () => {
         cancelled = true;
       };
@@ -82,15 +103,37 @@ export default function NotificationsScreen() {
     }
   };
 
-  const open = (row: NotiRow) => {
-    if (!row.read) {
-      setRows((list) => list && list.map((r) => (r === row ? { ...r, read: true } : r)));
-      markRead(row.ids).catch(() => {}); // 못 바꿔도 다음에 다시 받을 때 빨간 점이 보일 뿐이라 넘어가요
-    }
-    if (row.category === 'community' && row.targetId !== null) {
-      router.push({ pathname: '/posts/[id]', params: { id: String(row.targetId) } });
+  const read = (row: NotiRow) => {
+    if (row.read) return;
+    setRows((list) => list && list.map((r) => (r.ids[0] === row.ids[0] ? { ...r, read: true } : r)));
+    markRead(row.ids).catch(() => {}); // 못 바꿔도 다음에 다시 받을 때 빨간 점이 보일 뿐이라 넘어가요
+  };
+
+  /** 알림을 누르면: 커뮤니티 → 그 글, 친구 → 친구 탭, 크루 → 크루 탭 */
+  const openRow = (row: NotiRow) => {
+    read(row);
+    if (row.category === 'community') {
+      if (row.targetId !== null) router.push({ pathname: '/posts/[id]', params: { id: String(row.targetId) } });
     } else {
-      setNotice(NOT_READY);
+      // navigate는 탭을 하나 더 쌓아서, 알림 화면을 닫고 아래에 있는 탭으로 가요
+      router.dismissTo(row.category === 'friend' ? '/friends' : '/crew');
+    }
+  };
+
+  /** 알림 안 버튼: 서버에 답하고, 되면 버튼을 숨기고 안내를 띄워요 */
+  const answer = async (row: NotiRow, label: string) => {
+    const action = ANSWERS[`${row.type} ${label}`];
+    if (!action || row.targetId === null || busy) return;
+    setBusy(true);
+    try {
+      await action.call(row.targetId);
+      setAnswered((ids) => [...ids, row.ids[0]]);
+      read(row);
+      setNotice(action.done);
+    } catch (e) {
+      setNotice(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -132,7 +175,14 @@ export default function NotificationsScreen() {
               <Text style={styles.sectionLabel}>{section}</Text>
               <View style={styles.box}>
                 {list.map((row, i) => (
-                  <Row key={row.ids[0]} row={row} first={i === 0} onPress={() => open(row)} onButton={() => setNotice(NOT_READY)} />
+                  <Row
+                    key={row.ids[0]}
+                    row={row}
+                    buttons={canAnswer(row, open) && !answered.includes(row.ids[0]) ? row.buttons : []}
+                    first={i === 0}
+                    onPress={() => openRow(row)}
+                    onButton={(label) => answer(row, label)}
+                  />
                 ))}
               </View>
             </View>
@@ -144,8 +194,20 @@ export default function NotificationsScreen() {
   );
 }
 
-/** 알림 한 줄: 아이콘 · 굵은 문장 · 설명 · 시간 · 버튼, 안 읽었으면 오른쪽 위 빨간 점 */
-function Row({ row, first, onPress, onButton }: { row: NotiRow; first: boolean; onPress: () => void; onButton: () => void }) {
+/** 알림 한 줄: 아이콘 · 굵은 문장 · 설명 · 시간 · 버튼(아직 답하지 않은 것만), 안 읽었으면 오른쪽 위 빨간 점 */
+function Row({
+  row,
+  buttons,
+  first,
+  onPress,
+  onButton,
+}: {
+  row: NotiRow;
+  buttons: string[];
+  first: boolean;
+  onPress: () => void;
+  onButton: (label: string) => void;
+}) {
   const Icon = ICON[row.type];
   return (
     <Pressable style={[styles.row, !first && styles.rowLine]} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${row.title}${row.read ? '' : ', 안 읽음'}`}>
@@ -160,10 +222,10 @@ function Row({ row, first, onPress, onButton }: { row: NotiRow; first: boolean; 
           </Text>
         )}
         <Text style={styles.time}>{timeAgo(row.createdAt)}</Text>
-        {row.buttons.length > 0 && (
+        {buttons.length > 0 && (
           <View style={styles.buttons}>
-            {row.buttons.map((label, i) => (
-              <Pressable key={label} style={[styles.button, i > 0 && styles.buttonLine]} onPress={onButton} accessibilityRole="button">
+            {buttons.map((label, i) => (
+              <Pressable key={label} style={[styles.button, i > 0 && styles.buttonLine]} onPress={() => onButton(label)} accessibilityRole="button">
                 <Text style={[styles.buttonLabel, i > 0 && styles.buttonLabelLine]}>{label}</Text>
               </Pressable>
             ))}

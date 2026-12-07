@@ -6,7 +6,7 @@
  * - 카드를 누르면 저장한 코스 상세(saved-courses/[id].tsx)
  * - 오른쪽 노란 북마크를 누르면 저장 취소: 카드는 이 화면을 나갈 때까지 빈 북마크로 남고,
  *   아래에 "저장한 코스에서 뺐어요 · 되돌리기" 바가 떠요 (되돌리기 = 다시 저장)
- * - 저장한 코스가 없으면 빈 화면 + "코스 둘러보기"(러닝 시작 → 코스 정하기 목록)
+ * - 저장한 코스가 없으면 빈 화면 + "코스 둘러보기"(코스 추천 탭)
  * 코스 저장은 러닝 시작 → 코스 정하기 → 코스 상세 오른쪽 위 북마크에서 해요.
  * 서버: GET /api/courses/saved, POST · DELETE /api/courses/{id}/save (lib/courses.ts)
  */
@@ -84,7 +84,7 @@ export default function SavedCoursesScreen() {
           </View>
           <Text style={styles.emptyTitle}>저장한 코스가 없어요</Text>
           <Text style={styles.emptyText}>{'마음에 드는 코스를 저장하면\n여기에 모여요'}</Text>
-          <Pressable style={styles.emptyButton} onPress={() => router.push('/run/course')} accessibilityRole="button">
+          <Pressable style={styles.emptyButton} onPress={() => router.dismissTo('/course')} accessibilityRole="button">
             <Text style={styles.emptyButtonLabel}>코스 둘러보기</Text>
           </Pressable>
         </View>
