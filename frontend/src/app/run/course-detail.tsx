@@ -6,13 +6,17 @@
  * - 코스는 주소의 코스 번호(id)로 서버에서 받아요 (GET /api/courses/{id}). 받는 동안은 가운데에 빙글빙글
  * - 그냥 완주하기: 위치를 확인하고(use-location-check) 바로 카운트다운으로 가요. 목표 = 코스 길이
  * - 목표 시간 정하기: 목표 시간 화면(/run/course-time)으로 가요.
+ * - 오른쪽 위 북마크: 코스 저장 · 저장 취소 (내 정보 → 저장한 코스에 모여요). 계정 없이는 로그인 시트
  */
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
+import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
+import { useLoginGate } from '@/components/common/login-sheet';
+import { Toast } from '@/components/common/toast';
 import { useRunClose } from '@/components/run/run-close';
 import { RunMap } from '@/components/run/run-map';
 import { Palette } from '@/constants/theme';
@@ -20,6 +24,8 @@ import { useCourse } from '@/hooks/use-courses';
 import { useLocationCheck } from '@/hooks/use-location-check';
 import { formatFromMe, useMyPosition } from '@/hooks/use-my-position';
 import { useRunSession } from '@/hooks/use-run-session';
+import { errorMessage } from '@/lib/api';
+import { saveCourse } from '@/lib/courses';
 
 export default function CourseDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -30,6 +36,22 @@ export default function CourseDetailScreen() {
   const course = loaded.data ?? null;
   const me = useMyPosition();
   const { setGoal, setCourse } = useRunSession();
+  const gate = useLoginGate();
+  const [saved, setSaved] = useState<boolean | null>(null); // null = 서버 값 그대로
+  const [notice, setNotice] = useState('');
+  const isSaved = saved ?? course?.saved ?? false;
+
+  // 북마크: 저장 ↔ 저장 취소
+  const toggleSave = async () => {
+    if (!course || !gate.check()) return;
+    try {
+      await saveCourse(course.id, !isSaved);
+      setSaved(!isSaved);
+      setNotice(isSaved ? '저장한 코스에서 뺐어요' : '저장한 코스에 담았어요');
+    } catch (e) {
+      setNotice(errorMessage(e));
+    }
+  };
 
   // 그냥 완주하기: 목표는 "코스 길이만큼 달리기" (시간 목표 없음)
   const { check, dialogs } = useLocationCheck(() => {
@@ -44,9 +66,16 @@ export default function CourseDetailScreen() {
       <Pressable style={styles.iconButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="뒤로 가기">
         <ChevronLeftIcon color={Palette.ink} size={24} />
       </Pressable>
-      <Pressable style={styles.iconButton} onPress={closeToButton} accessibilityRole="button" accessibilityLabel="닫기">
-        <CloseIcon color={Palette.ink} size={22} />
-      </Pressable>
+      <View style={styles.topRight}>
+        {course && (
+          <Pressable style={styles.iconButton} onPress={toggleSave} accessibilityRole="button" accessibilityLabel={isSaved ? '저장 취소' : '저장하기'}>
+            <BookmarkIcon color={Palette.ink} size={22} filled={isSaved} />
+          </Pressable>
+        )}
+        <Pressable style={styles.iconButton} onPress={closeToButton} accessibilityRole="button" accessibilityLabel="닫기">
+          <CloseIcon color={Palette.ink} size={22} />
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -113,6 +142,8 @@ export default function CourseDetailScreen() {
       </ScrollView>
 
       {dialogs}
+      <Toast message={notice} onHide={() => setNotice('')} />
+      {gate.sheet}
     </View>
   );
 }
@@ -140,6 +171,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
+  },
+  topRight: {
+    flexDirection: 'row',
   },
   iconButton: {
     width: 40,

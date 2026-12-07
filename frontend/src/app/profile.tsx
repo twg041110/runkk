@@ -6,7 +6,7 @@
  * - 검은 카드: 지금까지 달린 총 거리 · 러닝 횟수 · 평균 페이스 (lib/runs.ts의 fetchMyRuns)
  * - 주간 목표: 누르면 주간 목표 화면(weekly-goal.tsx)
  * - 메뉴: 내 러닝 기록 · 기록 통계 · 저장한 코스 · 일정 · 내가 쓴 글 · 설정
- *   저장한 코스 · 일정 화면은 아직 없어서 "곧 만들 예정이에요" 안내만 떠요 (저장한 코스 수는 서버 값)
+ *   저장한 코스는 saved-courses/로 가요. 일정 화면은 아직 없어서 "아직 준비 중인 화면이에요" 안내만 떠요 (저장한 코스 수는 서버 값)
  * - 계정 없이 들어왔으면: 프로필 자리에 "로그인하지 않았어요" + 로그인하기, 기록은 폰 기록으로 세요.
  *   주간 목표 · 저장한 코스 · 일정 · 내가 쓴 글은 "로그인이 필요해요" 시트가 떠요
  * 화면이 보일 때마다 새로 받아요 (프로필 수정 · 주간 목표 저장 · 기록 삭제 뒤 돌아오면 바로 맞게)
@@ -81,7 +81,7 @@ export default function ProfileScreen() {
 
   // 계정이 있어야 하는 메뉴: 계정 없이 들어왔으면 로그인 시트를 띄워요
   const memberOnly = (go: () => void) => () => gate.check() && go();
-  const comingSoon = () => setNotice('곧 만들 예정이에요');
+  const comingSoon = () => setNotice('아직 준비 중인 화면이에요');
 
   const copyCode = async () => {
     if (!me) return;
@@ -156,7 +156,7 @@ export default function ProfileScreen() {
         <View style={styles.card}>
           <MenuRow first title="내 러닝 기록" value={`${runs.length}개`} onPress={() => router.push('/my-records')} />
           <MenuRow title="기록 통계" value="주간 · 월간" onPress={() => router.push('/record-stats')} />
-          <MenuRow title="저장한 코스" value={savedCount === null ? '' : `${savedCount}개`} onPress={memberOnly(comingSoon)} />
+          <MenuRow title="저장한 코스" value={savedCount === null ? '' : `${savedCount}개`} onPress={memberOnly(() => router.push('/saved-courses'))} />
           <MenuRow title="일정" onPress={memberOnly(comingSoon)} />
           <MenuRow
             title="내가 쓴 글"
