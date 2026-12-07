@@ -354,10 +354,6 @@ export default function RunResultScreen() {
         message={`${weekKm.toFixed(1)} / ${goalKm ?? 0}km · 이번 주 ${(week?.runCount ?? 0) + 1}번 달렸어요`}
         chip={bestChip}
         onClose={() => setGoalClosed(true)}
-        onWeekly={() => {
-          setGoalClosed(true);
-          setNotice('주간 러닝 화면은 곧 만들 예정이에요');
-        }}
       />
       {best?.prevBestKm != null && bestRun && (
         <GoalModal
@@ -384,21 +380,22 @@ export default function RunResultScreen() {
   );
 }
 
-/** 이번 주 목표 달성 · 주간 최고기록 갱신 팝업 (같은 모양) */
+/**
+ * 이번 주 목표 달성 · 주간 최고기록 갱신 팝업 (같은 모양)
+ * 버튼은 "확인" 하나예요. Figma의 "주간 러닝 보기"는 뺐어요 (결과 화면에서는 아직 기록이 저장 전이라서, 12/07 결정)
+ */
 function GoalModal({
   visible,
   title,
   message,
   chip,
   onClose,
-  onWeekly,
 }: {
   visible: boolean;
   title: string;
   message: string;
   chip: string | null; // "주간 최고기록 15.2km 갱신" (목표 달성 팝업 안, Figma)
   onClose: () => void;
-  onWeekly?: () => void; // 있으면 "주간 러닝 보기" 버튼
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -418,11 +415,6 @@ function GoalModal({
             </View>
           )}
           <View style={styles.modalButtons}>
-            {onWeekly && (
-              <Pressable style={[styles.modalButton, styles.modalCancel]} onPress={onWeekly} accessibilityRole="button">
-                <Text style={styles.modalCancelLabel}>주간 러닝 보기</Text>
-              </Pressable>
-            )}
             <Pressable style={[styles.modalButton, styles.solid]} onPress={onClose} accessibilityRole="button">
               <Text style={styles.solidLabel}>확인</Text>
             </Pressable>
@@ -656,13 +648,5 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  modalCancel: {
-    backgroundColor: '#E6E8EE',
-  },
-  modalCancelLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Palette.ink,
   },
 });
