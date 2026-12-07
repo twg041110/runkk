@@ -2,13 +2,11 @@
  * 커뮤니티 메인 (Figma: 4. 커뮤니티 - 커뮤니티)
  *
  * - 오른쪽 위 돋보기: 검색 (/search, 다른 커뮤니티 화면과 같은 테두리 없는 아이콘)
- * - 이번 주 챌린지 배너: 챌린지 상세 (/challenge)
  * - HOT 게시글 2개: 좋아요 10개 이상(HOT_MIN_LIKES)인 글 중 좋아요 많은 순 (제목 줄을 누르면 HOT 게시글 목록)
  * - 게시판 6개: 자유 · 러닝 팁 · 장비 · 부상 · 코스 후기 · 크루 모집 (누르면 그 게시판 글 목록). 게시판마다 가장 최근 글 제목을 보여 줘요
  * - 오른쪽 아래 + 버튼: 내가 쓴 글 · 글쓰기 메뉴
  *
  * 서버 연결: HOT GET /api/posts?sort=popular&size=2, 게시판 최근 글 GET /api/posts?board=FREE&size=1 (게시판마다)
- * 챌린지는 서버에 아직 없어서 예시예요 (constants/community.ts).
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -18,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRightIcon, HeartIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { SearchButton, WriteFab } from '@/components/community/parts';
-import { BOARDS, CHALLENGE, findBoard, HOT_MIN_LIKES } from '@/constants/community';
+import { BOARDS, findBoard, HOT_MIN_LIKES } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { usePostPages } from '@/hooks/use-posts';
 import { fetchPostPage } from '@/lib/posts';
@@ -55,17 +53,6 @@ export default function CommunityScreen() {
           </View>
           <SearchButton />
         </View>
-
-        {/* 이번 주 챌린지 배너 */}
-        <Pressable style={styles.challenge} onPress={() => router.push('/challenge')} accessibilityRole="button" accessibilityLabel="이번 주 챌린지">
-          <View style={styles.challengeText}>
-            <Text style={styles.challengeLabel}>이번 주 챌린지</Text>
-            <Text style={styles.challengeTitle} numberOfLines={1}>
-              {CHALLENGE.title}
-            </Text>
-          </View>
-          <Text style={styles.dDay}>D-{CHALLENGE.dDay}</Text>
-        </Pressable>
 
         {/* HOT 게시글 */}
         <View style={styles.card}>
@@ -147,38 +134,6 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '900',
     color: Palette.ink,
-  },
-  challenge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    borderRadius: 20,
-    backgroundColor: Palette.ink,
-  },
-  challengeText: {
-    flex: 1,
-    gap: 4,
-  },
-  challengeLabel: {
-    fontSize: 12,
-    color: '#C9CBD1',
-  },
-  challengeTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: Palette.background,
-  },
-  dDay: {
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    overflow: 'hidden',
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.ink,
-    backgroundColor: Palette.accent,
   },
   card: {
     paddingHorizontal: 16,

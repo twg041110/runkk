@@ -20,18 +20,16 @@ export interface RunRecord {
 export const STORAGE_KEYS = {
   RECORDS: '@runkk_run_records',
   GOAL_KM: '@runkk_weekly_goal_km',
-  BEST_WEEK_KM: '@runkk_best_week_km',
   UNREAD_NOTI: '@runkk_unread_notifications',
   INITIALIZED_ZERO: '@runkk_v2_clean_zero',
 };
 
-// 기존 기록 및 주간 최고기록 모두 0으로 초기화 (최초 1회)
+// 기존 기록 0으로 초기화 (최초 1회)
 async function ensureCleanZeroState() {
   const cleaned = await AsyncStorage.getItem(STORAGE_KEYS.INITIALIZED_ZERO);
   if (!cleaned) {
     await AsyncStorage.multiSet([
       [STORAGE_KEYS.RECORDS, JSON.stringify([])],
-      [STORAGE_KEYS.BEST_WEEK_KM, '0'],
       [STORAGE_KEYS.INITIALIZED_ZERO, 'true'],
     ]);
   }
@@ -51,31 +49,6 @@ export async function saveRunRecord(record: RunRecord): Promise<void> {
   const existing = await getRunRecords();
   const updated = [record, ...existing];
   await AsyncStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(updated));
-
-  // 이번 주 누적 거리 계산 후 주간 최고기록 갱신
-  const now = new Date();
-  const day = now.getDay();
-  const diffToMon = day === 0 ? -6 : 1 - day;
-  const monday = new Date(now);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(now.getDate() + diffToMon);
-
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  sunday.setHours(23, 59, 59, 999);
-
-  const thisWeekTotal = updated
-    .filter((r) => {
-      const d = new Date(r.date);
-      return d >= monday && d <= sunday;
-    })
-    .reduce((sum, r) => sum + (Number(r.distanceKm) || 0), 0);
-
-  const prevBestRaw = await AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM);
-  const prevBest = prevBestRaw ? Number(prevBestRaw) : 0;
-  if (thisWeekTotal > prevBest) {
-    await AsyncStorage.setItem(STORAGE_KEYS.BEST_WEEK_KM, String(thisWeekTotal));
-  }
 }
 
 /** 폰 기록 하나 지우기 (내 러닝 기록에서 삭제, 계정으로 옮긴 기록 지우기) */
@@ -87,6 +60,5 @@ export async function removeRunRecord(id: string): Promise<void> {
 export async function clearAllRunRecords(): Promise<void> {
   await AsyncStorage.multiSet([
     [STORAGE_KEYS.RECORDS, JSON.stringify([])],
-    [STORAGE_KEYS.BEST_WEEK_KM, '0'],
   ]);
 }

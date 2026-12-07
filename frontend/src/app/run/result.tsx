@@ -8,6 +8,9 @@
  * - 이번 러닝으로 이번 주 목표를 넘기면 "이번 주 목표 달성!" 팝업이 떠요.
  *   화면이 열릴 때 서버의 이번 주 요약(GET /api/runs/weekly)을 받아요. 아직 저장 전이라 이번 러닝은 빠져 있어서,
  *   "이번 러닝 전 < 주간 목표 ≤ 이번 러닝 후"일 때만 띄워요. 계정 없이 들어왔거나 주간 목표가 없으면 안 띄워요.
+ * - 이번 러닝으로 처음 주간 최고기록을 넘으면 (lib/best-week.ts의 bestAfterRun)
+ *   목표 달성 팝업 안에 "주간 최고기록 15.2km 갱신" 칩을 넣고, 목표 달성이 아니면 "주간 최고기록 갱신!" 팝업을 따로 띄워요.
+ *   계정 없이 시작했어도 폰 기록으로 계산해서 띄워요.
  * - 목표 러닝이면 (Figma: 목표 정하고 달리기 - 러닝 결과 성공/실패/중간 종료)
  *   "목표 달성 / 목표 미달성" 배지, 결과 제목(예: "5km 30분 도전 성공!"), 큰 기록 옆에 달성률이나
  *   "12초 빨라요 / 14초 늦었어요"를 보여 줘요. 계산은 utils/run-goal.ts에 있어요.
@@ -40,7 +43,9 @@ import { Palette } from '@/constants/theme';
 import { useRunSession, type RunGoal } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
 import { api, errorMessage, hasToken, type WeeklySummary } from '@/lib/api';
+import { bestAfterRun, bestWeekOf, type BestWeek } from '@/lib/best-week';
 import { fetchCourseReviewed, sendCourseReview } from '@/lib/courses';
+import { fetchMyRuns } from '@/lib/runs';
 import { estimateCalories, formatDistance, formatDuration, formatGoalLabel, formatPace, toServerTime } from '@/utils/run-format';
 import { getCourseResult, getGoalResult } from '@/utils/run-goal';
 import { saveRunRecord } from '@/utils/runStorage';
@@ -94,6 +99,17 @@ export default function RunResultScreen() {
   const reachedNow = goalKm !== null && beforeKm < goalKm && weekKm >= goalKm;
   const [goalClosed, setGoalClosed] = useState(false); // 팝업을 닫았는지
   const showGoal = reachedNow && !goalClosed;
+
+  // 주간 최고기록: 이번 러닝 전 기록으로 계산해 두고, 이번 러닝을 더하면 처음 넘는지 봐요
+  const [best, setBest] = useState<BestWeek | null>(null);
+  useEffect(() => {
+    fetchMyRuns()
+      .then((runs) => setBest(bestWeekOf(runs)))
+      .catch(() => {}); // 못 받으면 최고기록 안내 없이 넘어가요
+  }, []);
+  const bestRun = best ? bestAfterRun(best, distanceM / 1000) : null;
+  const bestChip = bestRun?.renewed ? `주간 최고기록 ${bestRun.weekKm.toFixed(1)}km 갱신` : null;
+  const showBest = bestRun !== null && bestRun.renewed && !reachedNow && !goalClosed; // 목표 달성 팝업이 없을 때만 따로
 
   // 안드로이드 뒤로 가기로 러닝 중 화면에 돌아가지 않게 막아요
   useEffect(() => {
@@ -329,15 +345,24 @@ export default function RunResultScreen() {
 
       <GoalModal
         visible={showGoal}
-        weekKm={weekKm}
-        goalKm={goalKm ?? 0}
-        runCount={(week?.runCount ?? 0) + 1}
+        title="이번 주 목표 달성!"
+        message={`${weekKm.toFixed(1)} / ${goalKm ?? 0}km · 이번 주 ${(week?.runCount ?? 0) + 1}번 달렸어요`}
+        chip={bestChip}
         onClose={() => setGoalClosed(true)}
         onWeekly={() => {
           setGoalClosed(true);
           setNotice('주간 러닝 화면은 곧 만들 예정이에요');
         }}
       />
+      {best?.prevBestKm != null && bestRun && (
+        <GoalModal
+          visible={showBest}
+          title="주간 최고기록 갱신!"
+          message={`이전 최고기록 ${best.prevBestKm.toFixed(1)}km보다 ${(bestRun.weekKm - best.prevBestKm).toFixed(1)}km 더 달렸어요`}
+          chip={null}
+          onClose={() => setGoalClosed(true)}
+        />
+      )}
       {course && (
         <CourseRatingSheet
           visible={ratingOpen}
@@ -354,21 +379,21 @@ export default function RunResultScreen() {
   );
 }
 
-/** 이번 주 목표 달성 팝업 */
+/** 이번 주 목표 달성 · 주간 최고기록 갱신 팝업 (같은 모양) */
 function GoalModal({
   visible,
-  weekKm,
-  goalKm,
-  runCount,
+  title,
+  message,
+  chip,
   onClose,
   onWeekly,
 }: {
   visible: boolean;
-  weekKm: number; // 이번 러닝까지 더한 이번 주 거리
-  goalKm: number;
-  runCount: number; // 이번 러닝까지 센 이번 주 러닝 횟수
+  title: string;
+  message: string;
+  chip: string | null; // "주간 최고기록 15.2km 갱신" (목표 달성 팝업 안, Figma)
   onClose: () => void;
-  onWeekly: () => void;
+  onWeekly?: () => void; // 있으면 "주간 러닝 보기" 버튼
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -377,15 +402,22 @@ function GoalModal({
           <View style={styles.trophy}>
             <TrophyIcon color={Palette.ink} size={30} />
           </View>
-          <Text style={styles.modalTitle}>이번 주 목표 달성!</Text>
-          <Text style={styles.modalMessage}>
-            {weekKm.toFixed(1)} / {goalKm}km · 이번 주 {runCount}번 달렸어요
-          </Text>
-          {/* TODO: Figma의 "주간 최고기록 갱신" 칩은 서버에 최고기록이 생기면 추가해요 */}
+          <Text style={styles.modalTitle}>{title}</Text>
+          <Text style={styles.modalMessage}>{message}</Text>
+          {chip && (
+            <View style={styles.bestChip}>
+              <View style={styles.bestBadge}>
+                <Text style={styles.bestBadgeLabel}>최고기록</Text>
+              </View>
+              <Text style={styles.bestChipLabel}>{chip}</Text>
+            </View>
+          )}
           <View style={styles.modalButtons}>
-            <Pressable style={[styles.modalButton, styles.modalCancel]} onPress={onWeekly} accessibilityRole="button">
-              <Text style={styles.modalCancelLabel}>주간 러닝 보기</Text>
-            </Pressable>
+            {onWeekly && (
+              <Pressable style={[styles.modalButton, styles.modalCancel]} onPress={onWeekly} accessibilityRole="button">
+                <Text style={styles.modalCancelLabel}>주간 러닝 보기</Text>
+              </Pressable>
+            )}
             <Pressable style={[styles.modalButton, styles.solid]} onPress={onClose} accessibilityRole="button">
               <Text style={styles.solidLabel}>확인</Text>
             </Pressable>
@@ -571,6 +603,34 @@ const styles = StyleSheet.create({
   modalMessage: {
     fontSize: 14,
     color: Palette.muted,
+  },
+  bestChip: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: Palette.background,
+  },
+  bestBadge: {
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: Palette.ink,
+  },
+  bestBadgeLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Palette.accent,
+  },
+  bestChipLabel: {
+    flexShrink: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.ink,
   },
   modalButtons: {
     alignSelf: 'stretch',

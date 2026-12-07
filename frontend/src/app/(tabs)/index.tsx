@@ -21,6 +21,7 @@ import {
 } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { api, hasToken, type WeeklySummary } from '@/lib/api';
+import { bestWeekOf, type BestWeek } from '@/lib/best-week';
 import { fetchMyRuns } from '@/lib/runs';
 import { fetchWeather, WEATHER_LABEL, type Weather } from '@/lib/weather';
 import { STORAGE_KEYS } from '@/utils/runStorage';
@@ -65,7 +66,7 @@ export default function HomeScreen() {
   // 실시간 누적 데이터 상태 (기본값 0)
   const [weeklyKm, setWeeklyKm] = useState(0);
   const [goalKm, setGoalKm] = useState<number | null>(null); // 주간 목표 (목표가 없거나 아직 못 받았으면 null)
-  const [bestWeekKm, setBestWeekKm] = useState(0);
+  const [best, setBest] = useState<BestWeek | null>(null); // 주간 최고기록 (lib/best-week.ts, 받기 전에는 null)
   const [runDays, setRunDays] = useState<string[]>([]);
   const [hasUnreadNoti, setHasUnreadNoti] = useState(false);
 
@@ -87,26 +88,28 @@ export default function HomeScreen() {
   // - 계정 없이 들어왔으면: 폰에 저장된 기록으로 계산하고, 목표는 폰에 저장된 값(없으면 15km)
   const loadDashboardData = useCallback(async () => {
     try {
-      const [savedGoal, savedBest, unreadRaw] = await Promise.all([
+      const [savedGoal, unreadRaw] = await Promise.all([
         AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM),
-        AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM),
         AsyncStorage.getItem(STORAGE_KEYS.UNREAD_NOTI),
       ]);
       setHasUnreadNoti(unreadRaw === 'true');
-      const prevBest = savedBest ? Number(savedBest) : 0;
 
       if (hasToken()) {
+        // 챌린지 바: 지난 기록까지 모두 받아서 주간 최고기록을 계산해요 (못 받아도 이번 주 카드는 그려요)
+        fetchMyRuns()
+          .then((runs) => setBest(bestWeekOf(runs)))
+          .catch(() => {});
         const week = await api<WeeklySummary>('GET', '/api/runs/weekly');
         const total = Number(week.totalKm) || 0;
         setWeeklyKm(total);
         setGoalKm(week.weeklyGoalKm ? Number(week.weeklyGoalKm) : null);
         // days는 월요일부터 7개. 1m라도 달린 날만 노란 동그라미
         setRunDays(WEEK.filter((_, i) => Number(week.days[i]?.distanceKm) > 0));
-        setBestWeekKm(Math.max(prevBest, total));
         return;
       }
 
       const records = await fetchMyRuns(); // 계정 없이: 폰에 저장된 기록
+      setBest(bestWeekOf(records));
       setGoalKm(savedGoal ? Number(savedGoal) : 15);
 
       const { monday, sunday } = getCurrentWeekRange();
@@ -124,9 +127,6 @@ export default function HomeScreen() {
 
       setWeeklyKm(thisWeekTotal);
       setRunDays(Array.from(activeDaySet));
-
-      const updatedBest = Math.max(prevBest, thisWeekTotal);
-      setBestWeekKm(updatedBest);
     } catch (e) {
       console.warn('홈 데이터 로드 실패:', e);
     }
@@ -222,7 +222,9 @@ export default function HomeScreen() {
     );
   };
 
-  const bestDenominator = Math.max(bestWeekKm, goalKm ?? 0, 1);
+  // 챌린지 바: 이번 주 거리 / 지난주까지의 최고기록. 지난 기록이 없으면(첫 주) 이번 주가 곧 최고기록이라 달렸으면 꽉 채워요
+  const challengeKm = best?.prevBestKm ?? best?.best?.km ?? 0;
+  const challengeRate = !best ? 0 : best.prevBestKm === null ? (best.thisWeekKm > 0 ? 1 : 0) : Math.min(best.thisWeekKm / best.prevBestKm, 1);
 
   return (
     <View style={styles.screen}>
@@ -304,7 +306,7 @@ export default function HomeScreen() {
           </View>
         </Pressable>
 
-        {/* 챌린지: 이번 주 거리를 나의 주간 최고기록과 비교 */}
+        {/* 챌린지: 이번 주 거리를 나의 주간 최고기록과 비교 (Figma 챌린지 바: 기본 · 최고기록 갱신) */}
         <Pressable
           style={styles.challenge}
           onPress={() => router.push('/challenge')}
@@ -314,11 +316,17 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.trackFill,
-                { width: `${Math.min(weeklyKm / bestDenominator, 1) * 100}%` },
+                { width: `${challengeRate * 100}%` },
               ]}
             />
           </View>
-          <Text style={styles.challengeText}>나의 주간 최고기록 {bestWeekKm.toFixed(1)}km</Text>
+          {best?.renewed ? (
+            <View style={styles.renewedBadge}>
+              <Text style={styles.renewedLabel}>최고기록 갱신</Text>
+            </View>
+          ) : (
+            <Text style={styles.challengeText}>나의 주간 최고기록 {challengeKm.toFixed(1)}km</Text>
+          )}
         </Pressable>
 
         {/* 실제 GPS 지도 카드 */}
@@ -576,6 +584,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     color: DARK_TEXT,
+  },
+  renewedBadge: {
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 999,
+    backgroundColor: Palette.accent,
+  },
+  renewedLabel: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: Palette.ink,
   },
   mapCard: {
     flex: 1,

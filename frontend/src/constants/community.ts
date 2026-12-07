@@ -23,21 +23,6 @@ export function findBoard(key: string | undefined) {
 // HOT 게시글: 좋아요를 이만큼 이상 받은 글만 올라가요 (커뮤니티 메인 HOT 2개 · HOT 게시글 화면)
 export const HOT_MIN_LIKES = 10;
 
-// 이번 주 챌린지 (Figma: 챌린지 상세)
-export const CHALLENGE = {
-  title: '한강 러닝 10km 함께 달리기',
-  dDay: 3,
-  runners: 128,
-  averageKm: 6.2,
-  goalKm: 10,
-  myKm: 6.2,
-  top: [
-    { name: '지훈', km: 9.8 },
-    { name: '수아', km: 8.4 },
-    { name: '민재', km: 7.9 },
-  ],
-};
-
 /** 이름 첫 글자 동그라미 색. Figma 예시 사람은 Figma 색 그대로, 나머지는 이름으로 골라요 (사람마다 늘 같은 색) */
 const AVATAR_COLORS = ['#EEFF4A', '#BFD7F2', '#F6D9B8', '#CDEBC9', '#F4C6C6', '#E2D6F5'];
 const FIGMA_AVATARS: Record<string, string> = { 지훈: '#EEFF4A', 수아: '#BFD7F2', 민재: '#F6D9B8', 하린: '#CDEBC9' };
