@@ -4,10 +4,11 @@
  *
  * - 위: 뒤로 · "코스 상세" · 북마크(저장 · 저장 취소)
  * - 지도(코스 경로), 난이도 · 별점(후기 수), 이름, 지역 · 출발하는 곳, 거리 · 예상 시간 · 고도
- * - 코스 특징 + 초보 팁, 코스 후기(글이 있는 최근 후기 2개)
+ * - 고도: 서버에 값이 없으면 앱이 Open-Meteo로 "올라가는 높이 합"을 계산해요 (lib/elevation.ts, 못 받으면 "-")
+ * - 코스 특징 + 초보 팁, 이 코스를 달린 친구(준비 중), 코스 후기(글이 있는 최근 후기 2개)
  * - 아래: [친구와 함께] → 아직 준비 중 안내, [이 코스로 달리기] → 러닝 코스 상세(그냥 완주하기 · 목표 시간 정하기)
  *   러닝 상태는 러닝 화면 묶음(run/) 안에서만 쓸 수 있어서, 거기 코스 상세로 이어 가요
- * - Figma의 "이 코스를 달린 친구"는 친구 기능(팀원 담당)이 서버와 아직 이어지지 않아서 뺐어요
+ * - "이 코스를 달린 친구"는 친구 기능(팀원 담당)이 서버와 아직 이어지지 않아서 칸만 두고 준비 중 안내를 띄워요
  * 서버: GET /api/courses/{id}, GET /api/courses/{id}/reviews, POST · DELETE /api/courses/{id}/save
  */
 import { router, useLocalSearchParams } from 'expo-router';
@@ -23,6 +24,7 @@ import { avatarColor } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { useCourse } from '@/hooks/use-courses';
 import { errorMessage } from '@/lib/api';
+import { fetchElevationGain } from '@/lib/elevation';
 import { fetchCourseReviews, saveCourse, type CourseReview } from '@/lib/courses';
 
 const NOT_READY = '아직 준비 중인 화면이에요';
@@ -35,6 +37,20 @@ export default function SavedCourseDetailScreen() {
   const [saved, setSaved] = useState<boolean | null>(null); // null = 서버 값 그대로
   const [reviews, setReviews] = useState<CourseReview[]>([]);
   const [notice, setNotice] = useState('');
+  const [gain, setGain] = useState<number | null>(null); // 앱이 계산한 고도 (서버 값이 없을 때)
+
+  // 고도: 서버에 없으면 경로로 계산해요 (못 받으면 "-" 그대로)
+  useEffect(() => {
+    if (!course || course.elevationM !== null) return;
+    let cancelled = false;
+    fetchElevationGain(course.id, course.route)
+      .then((m) => !cancelled && setGain(m))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [course]);
+  const elevation = course?.elevationM ?? gain;
 
   // 후기: 별점만 남긴 후기는 빼고, 글이 있는 최근 후기 2개
   useEffect(() => {
@@ -111,7 +127,7 @@ export default function SavedCourseDetailScreen() {
         <View style={styles.stats}>
           <Stat title="거리" value={(course.distanceM / 1000).toFixed(1)} unit="km" />
           <Stat title="예상 시간" value={String(course.minutes)} unit="분" />
-          <Stat title="고도" value={course.elevationM === null ? '-' : `+${course.elevationM}`} unit={course.elevationM === null ? '' : 'm'} />
+          <Stat title="고도" value={elevation === null ? '-' : `+${elevation}`} unit={elevation === null ? '' : 'm'} />
         </View>
 
         {(course.features.length > 0 || course.tip !== '') && (
@@ -129,6 +145,17 @@ export default function SavedCourseDetailScreen() {
             {course.tip !== '' && <Text style={styles.tip}>초보 팁 · {course.tip}</Text>}
           </View>
         )}
+
+        {/* 이 코스를 달린 친구: 친구 기능이 서버와 이어지면 친구 얼굴 · "○○님 외 3명이 달렸어요" · 친구 최고 기록을 넣어요 */}
+        <View style={styles.box}>
+          <Text style={styles.boxTitle}>이 코스를 달린 친구</Text>
+          <View style={styles.friendRow}>
+            <Text style={styles.friendText}>친구 기능이 준비되면 이 코스를 달린 친구와 기록이 보여요</Text>
+            <Pressable style={styles.compareButton} onPress={() => setNotice(NOT_READY)} accessibilityRole="button">
+              <Text style={styles.compareLabel}>기록 비교</Text>
+            </Pressable>
+          </View>
+        </View>
 
         <View style={[styles.box, styles.reviewBox]}>
           <View style={styles.reviewHead}>
@@ -356,6 +383,27 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: Palette.ink,
     backgroundColor: '#F3FFB0',
+  },
+  friendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  friendText: {
+    flex: 1,
+    fontSize: 13,
+    color: Palette.hint,
+  },
+  compareButton: {
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: Palette.ink,
+  },
+  compareLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   reviewBox: {
     gap: 4,
