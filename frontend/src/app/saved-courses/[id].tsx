@@ -234,15 +234,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 8,
   },
+  // 뒤로가기 · 북마크: 다른 화면처럼 테두리 없는 아이콘 (누르는 자리는 44로 넉넉하게)
   squareButton: {
     width: 44,
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: '#FFFFFF',
   },
   topTitle: {
     fontSize: 16,
