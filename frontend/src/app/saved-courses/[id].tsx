@@ -6,8 +6,8 @@
  * - 지도(코스 경로), 난이도 · 별점(후기 수), 이름, 지역 · 출발하는 곳, 거리 · 예상 시간 · 고도
  * - 고도: 서버에 값이 없으면 앱이 Open-Meteo로 "올라가는 높이 합"을 계산해요 (lib/elevation.ts, 못 받으면 "-")
  * - 코스 특징 + 초보 팁, 이 코스를 달린 친구(친구별 횟수 · 최근 날짜 · 최고 기록), 코스 후기(글이 있는 최근 후기 2개)
- * - 아래: [친구와 함께] → 친구 초대 시트(components/course/friend-invite-sheet.tsx), [이 코스로 달리기] → 러닝 코스 상세(그냥 완주하기 · 목표 시간 정하기)
- *   러닝 상태는 러닝 화면 묶음(run/) 안에서만 쓸 수 있어서, 거기 코스 상세로 이어 가요
+ * - 후기 더보기 → 코스 후기 화면 (app/course-reviews/[id].tsx)
+ * - 아래: [친구와 함께] · [이 코스로 달리기] (components/course/course-cta.tsx, 코스 후기 화면과 같이 써요)
  * - "이 코스를 달린 친구"는 서버 GET /api/courses/{id}/friend-runs로 받아요 (components/course/course-friends.tsx)
  * 서버: GET /api/courses/{id}, GET /api/courses/{id}/reviews, POST · DELETE /api/courses/{id}/save
  */
@@ -16,11 +16,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon, FriendsIcon, PlayIcon, StarIcon } from '@/components/common/icons';
+import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon, StarIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { Toast } from '@/components/common/toast';
+import { CourseCta } from '@/components/course/course-cta';
 import { CourseFriends } from '@/components/course/course-friends';
-import { FriendInviteSheet } from '@/components/course/friend-invite-sheet';
 import { RunMap } from '@/components/run/run-map';
 import { avatarColor } from '@/constants/community';
 import { Palette } from '@/constants/theme';
@@ -28,8 +28,6 @@ import { useCourse } from '@/hooks/use-courses';
 import { errorMessage } from '@/lib/api';
 import { fetchElevationGain } from '@/lib/elevation';
 import { fetchCourseReviews, saveCourse, type CourseReview } from '@/lib/courses';
-
-const NOT_READY = '아직 준비 중인 화면이에요';
 
 export default function SavedCourseDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -40,7 +38,6 @@ export default function SavedCourseDetailScreen() {
   const [reviews, setReviews] = useState<CourseReview[]>([]);
   const [notice, setNotice] = useState('');
   const [gain, setGain] = useState<number | null>(null); // 앱이 계산한 고도 (서버 값이 없을 때)
-  const [inviteOpen, setInviteOpen] = useState(false); // 친구와 함께 시트
 
   // 고도: 서버에 없으면 경로로 계산해요 (못 받으면 "-" 그대로)
   useEffect(() => {
@@ -158,7 +155,11 @@ export default function SavedCourseDetailScreen() {
         <View style={[styles.box, styles.reviewBox]}>
           <View style={styles.reviewHead}>
             <Text style={styles.boxTitle}>코스 후기 {course.reviewCount}</Text>
-            <Pressable style={styles.more} onPress={() => setNotice(NOT_READY)} hitSlop={8} accessibilityRole="button">
+            <Pressable
+              style={styles.more}
+              onPress={() => router.push({ pathname: '/course-reviews/[id]', params: { id: String(course.id) } })}
+              hitSlop={8}
+              accessibilityRole="button">
               <Text style={styles.moreText}>후기 더보기</Text>
               <ChevronRightIcon color={Palette.muted} size={16} />
             </Pressable>
@@ -188,25 +189,8 @@ export default function SavedCourseDetailScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.cta, { paddingBottom: insets.bottom + 16 }]}>
-        <Pressable style={[styles.ctaButton, styles.ctaDark]} onPress={() => setInviteOpen(true)} accessibilityRole="button">
-          <FriendsIcon color="#FFFFFF" size={20} />
-          <Text style={styles.ctaDarkLabel}>친구와 함께</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.ctaButton, styles.ctaMain]}
-          onPress={() => router.push({ pathname: '/run/course-detail', params: { id: String(course.id) } })}
-          accessibilityRole="button">
-          <PlayIcon color={Palette.ink} size={16} />
-          <Text style={styles.ctaMainLabel}>이 코스로 달리기</Text>
-        </Pressable>
-      </View>
+      <CourseCta course={course} />
       <Toast message={notice} onHide={() => setNotice('')} bottom={insets.bottom + 100} />
-      <FriendInviteSheet
-        visible={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        course={{ id: course.id, name: course.name, distanceKm: (course.distanceM / 1000).toFixed(1), startPlace: course.place }}
-      />
     </View>
   );
 }
@@ -472,45 +456,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 16,
     color: '#3A3F4A',
-  },
-  cta: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    gap: 10,
-    paddingTop: 12,
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-    backgroundColor: '#FFFFFF',
-  },
-  ctaButton: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderRadius: 16,
-  },
-  ctaDark: {
-    paddingHorizontal: 18,
-    backgroundColor: Palette.ink,
-  },
-  ctaDarkLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  ctaMain: {
-    flex: 1,
-    gap: 8,
-    backgroundColor: Palette.accent,
-  },
-  ctaMainLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Palette.ink,
   },
 });
