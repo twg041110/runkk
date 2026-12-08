@@ -6,7 +6,7 @@
  *    - 남의 크루에 가입하려면 1km 이상 러닝 기록이 5번 필요해요 (서버 규칙). 모자라면 몇 번 남았는지 알려 줘요
  * 2. 가입 신청을 보내고 기다리는 중: 신청한 크루와 "신청 취소"
  * 3. 가입한 크루가 있을 때
- *    - 맨 위 검정 칸: 크루 이름, 지역, 가입 방식, 인원, 소개, 태그. 누르면 크루 상세(app/crew/index.tsx)
+ *    - 맨 위 검정 칸: 크루 이름, 지역, 가입 방식, 인원, 소개, 태그. 누르면 크루 상세(app/crew/info.tsx)
  *    - 다가오는 모임: 모임마다 참석 / 불참을 골라요. 모임 줄을 누르면 모임 상세(app/crew/meetup/[id].tsx)
  *    - 공지: 최근에 쓴 공지가 위에 와요. 글은 두 줄까지만 보이고, 누르면 공지 상세(app/crew/notice/[id].tsx)
  *    - 크루장만: 정보 수정, 가입 신청 승인 · 거절, 모임 추가, 공지 쓰기 · 지우기, 크루 해체
@@ -175,7 +175,7 @@ export default function CrewScreen() {
           </>
         ) : (
           <>
-            <CrewBanner crew={data.crew} onOpen={() => open('/crew')} onEdit={isLeader ? () => setCrewSheet(true) : undefined} />
+            <CrewBanner crew={data.crew} onOpen={() => open('/crew/info')} onEdit={isLeader ? () => setCrewSheet(true) : undefined} />
 
             {/* 가입 신청: 크루장에게만, 신청이 있을 때만 보여요 */}
             {data.applicants.length > 0 ? (
