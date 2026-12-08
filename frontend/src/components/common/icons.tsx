@@ -409,3 +409,13 @@ export function StarIcon({ color, size = 22, fill = 'none' }: IconProps & { fill
     </Svg>
   );
 }
+
+// 위아래 화살표 (눌러서 서로 바꾸기, 친구 초대 시간 · 목표 페이스)
+export function SwapIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M8 20V4M4 8l4-4 4 4" />
+      <Path d="M16 4v16M12 16l4 4 4-4" />
+    </LineIcon>
+  );
+}
