@@ -34,9 +34,12 @@ public class AuthService {
     private final JwtService jwtService;
     /** 이메일 인증 코드 (메일 보내기 · 확인. 메일 설정이 없으면 정해 둔 코드 하나만 통과) */
     private final EmailCodeService emailCodes;
+    private final LoginAttempts loginAttempts;
 
     public AuthService(MemberRepository members, MemberSettingsRepository settings, TermsAgreementRepository terms,
-            PasswordEncoder passwordEncoder, JwtService jwtService, EmailCodeService emailCodes) {
+            PasswordEncoder passwordEncoder, JwtService jwtService, EmailCodeService emailCodes,
+            LoginAttempts loginAttempts) {
+        this.loginAttempts = loginAttempts;
         this.members = members;
         this.settings = settings;
         this.terms = terms;
@@ -95,9 +98,16 @@ public class AuthService {
     @Transactional
     public AuthDto.TokenResponse login(AuthDto.LoginRequest req) {
         // 이메일이 없는 경우와 비밀번호가 틀린 경우를 같은 말로 답해서, 가입 여부를 알 수 없게 한다
-        Member m = members.findByEmail(normalizeEmail(req.email()))
+        String email = normalizeEmail(req.email());
+        loginAttempts.check(email); // 10분 안에 10번 틀렸으면 잠깐 막아요
+        Member m = members.findByEmail(email)
                 .filter(found -> passwordEncoder.matches(req.password(), found.getPassword()))
-                .orElseThrow(() -> ApiException.unauthorized("이메일 또는 비밀번호가 맞지 않아요."));
+                .orElse(null);
+        if (m == null) {
+            loginAttempts.failed(email);
+            throw ApiException.unauthorized("이메일 또는 비밀번호가 맞지 않아요.");
+        }
+        loginAttempts.succeeded(email);
         if (!m.isActive()) {
             throw ApiException.unauthorized("탈퇴한 계정이에요.");
         }

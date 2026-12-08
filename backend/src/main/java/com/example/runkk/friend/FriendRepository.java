@@ -35,6 +35,10 @@ public interface FriendRepository extends JpaRepository<Friend, Long> {
             """)
     List<Friend> findSent(@Param("memberId") Long memberId, @Param("status") Friend.Status status);
 
+    /** member 가 들어 있는 모든 관계 (친구 · 보낸 요청 · 받은 요청. 탈퇴할 때 지우는 데 써요) */
+    @Query("select f from Friend f where f.requester.memberId = :memberId or f.receiver.memberId = :memberId")
+    List<Friend> findAllWith(@Param("memberId") Long memberId);
+
     default boolean areFriends(Long a, Long b) {
         return findBetween(a, b).stream().anyMatch(f -> f.getStatus() == Friend.Status.ACCEPTED);
     }

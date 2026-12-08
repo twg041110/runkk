@@ -43,7 +43,7 @@ cd backend
 | 방법 | 주소 | 설명 |
 |---|---|---|
 | POST | `/signup` | `email`, `password`(영문+숫자 8자 이상), `nickname`(2~12자), `agreedTerms`가 필요합니다. `agreedTerms`에는 `["SERVICE","PRIVACY","LOCATION","AGE14"]`가 모두 들어 있어야 합니다. 선택 항목은 `gender`, `birthYear`, `region`, `level`, `heightCm`, `weightKg`입니다. 메일 설정이 켜진 서버는 `/verify-code`로 인증한(30분 안) 이메일만 가입시키고, 아니면 400 "이메일 인증을 먼저 해 주세요."입니다. |
-| POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. |
+| POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. 같은 이메일로 10분 안에 10번 틀리면 10분 동안 429 "로그인을 여러 번 틀렸어요. 10분 뒤에 다시 시도해 주세요."입니다(서버 메모리, 서버를 다시 켜면 풀림). |
 | GET | `/check-email?email=` | `{ available: true/false }`를 돌려줍니다. |
 | GET | `/check-nickname?nickname=` | 위와 같습니다. |
 | POST | `/send-code` | 이메일 인증 코드 메일을 보냅니다. 본문은 `{ email, purpose: SIGNUP \| RESET }`입니다. 보냈으면 204입니다. 가입용(`SIGNUP`)인데 이미 가입한 이메일이면 409, 비밀번호 찾기용(`RESET`)인데 가입 안 한 이메일이면 404입니다(메일 안 보냄). 다시 받기는 1분 간격 · 하루 10번까지(넘으면 400 + 안내), 메일 보내기가 실패하면 503입니다. 메일 설정(`spring.mail.username`, 서버는 `.env`의 `MAIL_USERNAME`)이 없으면 메일은 보내지 않고 204만 줍니다. |
@@ -56,7 +56,7 @@ cd backend
 |---|---|---|
 | GET | `/me` | 내 정보입니다. 친구 코드(`friendCode`)도 들어 있습니다. |
 | PATCH | `/me` | 프로필을 수정합니다. 보낸 칸만 바뀝니다. 프로필 사진 `profileImageUrl`은 `/api/uploads`로 올린 주소(`/uploads/…`)나 빈 글자(기본 이미지, null로 저장)만 받습니다(다른 주소는 400). 사진을 바꾸거나 지우거나 탈퇴하면 옛 사진 파일도 지웁니다(글이나 다른 회원이 같은 주소를 쓰면 남김). |
-| DELETE | `/me` | 회원 탈퇴입니다. 본문은 `{ reason }`이고 생략할 수 있습니다. |
+| DELETE | `/me` | 회원 탈퇴입니다. 본문은 `{ reason }`이고 생략할 수 있습니다. 이메일 · 닉네임 · 프로필을 지우고, 친구 관계를 지우고, 앞으로 있을 같이 달리기 약속을 취소하고, 가입한 크루에서 뺍니다. 크루장이었으면 가장 먼저 가입한 멤버가 크루장이 되고(알림 감), 혼자였으면 크루를 없앱니다. 러닝 기록 · 글 · 댓글 · 후기는 지우지 않습니다. |
 | PATCH | `/me/password` | 비밀번호 변경입니다. 본문은 `{ currentPassword, newPassword }`입니다. 현재 비밀번호가 틀리면 400 "현재 비밀번호가 맞지 않아요."가 오고, 새 비밀번호는 회원가입과 같은 규칙(영문+숫자 8자 이상)입니다. 성공하면 204(내용 없음)입니다. |
 | GET / PATCH | `/me/settings` | 알림, 방해 금지 시간, 거리 단위, 음성 안내 설정입니다. 방해 금지를 끄려면 `quietTimeOff: true`를 보냅니다. |
 | GET | `/search?nickname=` | 닉네임으로 회원을 찾습니다. |
@@ -97,7 +97,7 @@ cd backend
 | GET | `/saved` | 내가 저장한 코스입니다. |
 | GET | `/{courseId}/friend-runs` | 이 코스를 달린 내 친구입니다(로그인 필요). 친구마다 한 줄: `memberId, nickname, profileImageUrl, runCount, lastRunAt, bestDurationSec, bestPaceSec`. 최고 기록은 완주(달성률 100%)한 기록 중 가장 빠른 시간이고, 완주한 적이 없으면 null입니다. 가장 최근에 달린 친구가 먼저 옵니다. 차단한 사이는 빠집니다. |
 | GET | `/ai-picks` | AI 맞춤 추천입니다(로그인 필요). 내 최근 4주 기록(횟수 · 평균 거리 · 페이스 · 주간 목표)과 코스 목록을 Google Gemini에 보내 `{ source, picks: [{ course, reason }] }`로 코스 3개와 이유 한 줄을 줍니다(`course`는 목록과 같은 모양). 모델은 `runkk.ai.models` 순서대로 시도하고(바쁘면 다음 모델), 모두 실패하거나 키(`GEMINI_API_KEY`)가 없으면 거리 · 지역 · 별점으로 고른 기본 추천을 `source: "BASIC"`으로 줍니다. 같은 날 기록이 그대로면 저장해 둔 결과를 다시 주고, Gemini는 한 사람당 하루 `runkk.ai.daily-limit`번(5번)까지만 부릅니다. 닉네임 · 이메일은 보내지 않습니다. |
-| GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. 각 후기에 좋았던 점(`goodPoints`)이 들어 있습니다. |
+| GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. 로그인했으면 내가 차단한 사람의 후기는 빠집니다. 각 후기에 좋았던 점(`goodPoints`)이 들어 있습니다. |
 | POST | `/{courseId}/reviews` | 후기를 씁니다. 본문은 `{ rating: 1~5, content?, goodPoints? }`입니다. `goodPoints`는 좋았던 점 목록이고 `LIGHTS`(가로등이 많아요), `FLAT`(평지라 편해요), `RESTROOM`(화장실이 가까워요), `SCENERY`(경치가 좋아요), `QUIET`(사람이 적어요), `WATER`(급수대가 있어요) 중에서 고릅니다. **한 사람은 한 코스에 후기를 한 번만** 쓸 수 있고, 두 번째는 409 "이미 이 코스에 후기를 남겼어요."입니다(지우면 다시 쓸 수 있음). |
 | DELETE | `/reviews/{reviewId}` | 내가 쓴 후기를 지웁니다. |
 
@@ -105,7 +105,7 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`, `completionRate`(0~100)입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. 단, 코스 러닝(`COURSE`, 시간 목표만 있는 경우 제외)에 `completionRate`를 보내면 달성률은 그 값을 씁니다. 앱이 "코스를 따라 달린 만큼"으로 계산한 값이라, 모퉁이를 안쪽으로 돌아 달린 거리가 조금 짧아도 끝까지 왔으면 100, 지름길로 건너뛰면 그만큼 빠집니다. 100이면 목표 달성입니다. |
+| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 400m 이상인데 1km를 2분보다 빠르게 달린 기록은 400 "달린 거리와 시간이 맞지 않아서 저장할 수 없어요."입니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`, `completionRate`(0~100)입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. 단, 코스 러닝(`COURSE`, 시간 목표만 있는 경우 제외)에 `completionRate`를 보내면 달성률은 그 값을 씁니다. 앱이 "코스를 따라 달린 만큼"으로 계산한 값이라, 모퉁이를 안쪽으로 돌아 달린 거리가 조금 짧아도 끝까지 왔으면 100, 지름길로 건너뛰면 그만큼 빠집니다. 100이면 목표 달성입니다. |
 | GET | `/` | 내 기록 목록입니다. 최신 기록이 먼저 옵니다. |
 | GET | `/weekly` | 이번 주 요약입니다. 요일별 거리와 주간 목표 달성률(%)이 들어 있습니다. |
 | GET / DELETE | `/{recordId}` | 기록 상세(경로 포함)를 보거나 기록을 지웁니다. |
@@ -170,7 +170,7 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| POST | `/api/uploads` | 사진 한 장을 올립니다(로그인 필요). 폼 칸 이름은 `file`, JPG · PNG만(파일 앞부분으로 확인), 10MB까지. 응답은 `{ url: "/uploads/무작위이름.jpg" }`입니다. |
+| POST | `/api/uploads` | 사진 한 장을 올립니다(로그인 필요). 한 사람당 하루 200장까지이고 넘으면 429입니다. 폼 칸 이름은 `file`, JPG · PNG만(파일 앞부분으로 확인), 10MB까지. 응답은 `{ url: "/uploads/무작위이름.jpg" }`입니다. |
 | GET | `/uploads/{파일이름}` | 사진을 받습니다(로그인 없이). 앱은 서버 주소를 앞에 붙여서 보여 줍니다. 파일은 `runkk.upload.dir`(서버는 Docker 볼륨 `runkk_uploads`)에 있습니다. |
 
 ## 알림, 차단, 신고

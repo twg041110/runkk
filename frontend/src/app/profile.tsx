@@ -11,7 +11,8 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useLoginGate } from '@/components/common/login-sheet';
 import { hasToken } from '@/lib/api';
-import { fetchMe } from '@/lib/me';
+import { Toast } from '@/components/common/toast';
+import { fetchMe, takeProfileNotice } from '@/lib/me';
 import { photoUrl } from '@/lib/photos';
 import { fetchMyRuns, type RunItem } from '@/lib/runs';
 import { formatPace } from '@/utils/run-format';
@@ -91,8 +92,13 @@ export default function ProfileScreen() {
     }
   }, []);
 
+  // 프로필 수정 · 주간 목표에서 저장하고 돌아오면 아래에 잠깐 뜨는 안내 ("프로필을 저장했어요")
+  const [notice, setNotice] = useState('');
+
   useFocusEffect(
     useCallback(() => {
+      const message = takeProfileNotice();
+      if (message) setNotice(message);
       loadProfileData();
     }, [loadProfileData])
   );
@@ -301,6 +307,7 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      {notice !== '' && <Toast message={notice} onHide={() => setNotice('')} bottom={insets.bottom + 24} />}
       {gate.sheet}
     </View>
   );

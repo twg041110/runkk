@@ -7,8 +7,11 @@ import java.util.Map;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,7 +19,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.runkk.auth.CurrentUser;
 import com.example.runkk.common.ApiException;
+import com.example.runkk.common.DailyLimit;
 
 /**
  * 글 사진 올리기 · 보기
@@ -27,13 +32,19 @@ import com.example.runkk.common.ApiException;
 public class PhotoController {
 
     private final PhotoStore store;
+    /** 한 사람이 하루에 올릴 수 있는 사진 수 (서버 디스크가 가득 차지 않게) */
+    private final DailyLimit dailyLimit = new DailyLimit(200);
 
     public PhotoController(PhotoStore store) {
         this.store = store;
     }
 
     @PostMapping("/api/uploads")
-    public Map<String, String> upload(@RequestParam("file") MultipartFile file) throws IOException {
+    public Map<String, String> upload(@AuthenticationPrincipal Jwt jwt, @RequestParam("file") MultipartFile file)
+            throws IOException {
+        if (!dailyLimit.tryUse(String.valueOf(CurrentUser.id(jwt)))) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "오늘은 사진을 더 올릴 수 없어요. 내일 다시 시도해 주세요.");
+        }
         return Map.of("url", store.save(file));
     }
 
