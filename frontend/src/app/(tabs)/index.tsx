@@ -457,8 +457,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Palette.border,
     backgroundColor: Palette.surface,
     alignItems: 'center',
     justifyContent: 'center',
