@@ -27,7 +27,8 @@ export default function AppTabs() {
         <TabPager />
         <TabList asChild>
           <TabBar>
-            <TabTrigger name="community" href="/community" asChild>
+            {/* resetOnFocus: 다른 탭에 다녀오면 게시판 · 글쓰기 대신 커뮤니티 메인부터 보여요 */}
+            <TabTrigger name="community" href="/community" resetOnFocus asChild>
               <TabButton label="커뮤니티" Icon={CommunityIcon} />
             </TabTrigger>
             <TabTrigger name="crew" href="/crew" asChild>
