@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.runkk.common.ApiException;
+import com.example.runkk.post.PhotoStore;
 
 @Service
 @Transactional(readOnly = true)
@@ -17,12 +18,14 @@ public class MemberService {
     private final MemberRepository members;
     private final MemberSettingsRepository settingsRepo;
     private final PasswordEncoder passwordEncoder;
+    private final PhotoStore photos;
 
     public MemberService(MemberRepository members, MemberSettingsRepository settingsRepo,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder, PhotoStore photos) {
         this.members = members;
         this.settingsRepo = settingsRepo;
         this.passwordEncoder = passwordEncoder;
+        this.photos = photos;
     }
 
     /** 로그인한 회원. 탈퇴했거나 없는 회원이면 다시 로그인하게 한다 */
@@ -70,7 +73,14 @@ public class MemberService {
             }
             m.setNickname(nickname);
         }
-        setIfPresent(req.profileImageUrl(), m::setProfileImageUrl);
+        if (req.profileImageUrl() != null) {
+            // 빈 글자면 기본 이미지(null). 바꾸면 옛 사진 파일은 지워요
+            String old = m.getProfileImageUrl();
+            m.setProfileImageUrl(req.profileImageUrl().isEmpty() ? null : req.profileImageUrl());
+            if (old != null && !old.equals(m.getProfileImageUrl())) {
+                photos.deleteIfUnused(old);
+            }
+        }
         setIfPresent(req.bio(), m::setBio);
         setIfPresent(req.region(), m::setRegion);
         setIfPresent(req.gender(), m::setGender);
@@ -94,7 +104,9 @@ public class MemberService {
         m.setWithdrawnAt(LocalDateTime.now());
         m.setEmail("withdrawn_" + m.getMemberId() + "@runkk.invalid");
         m.setNickname("탈퇴한 회원");
+        String photo = m.getProfileImageUrl();
         m.setProfileImageUrl(null);
+        photos.deleteIfUnused(photo);
         m.setBio(null);
     }
 

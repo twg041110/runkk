@@ -24,6 +24,7 @@ import { blockMember, reportMember } from '@/lib/friend-profile';
 import { sendFriendRequest } from '@/lib/friends';
 import { LEVEL_LABEL } from '@/lib/me';
 import { fetchMemberView, type MemberView } from '@/lib/member-profile';
+import { photoUrl } from '@/lib/photos';
 
 const REPORT_REASONS = ['스팸 · 광고', '욕설 · 비방', '불쾌한 프로필', '다른 사람인 척', '기타'];
 
@@ -105,7 +106,7 @@ export default function MemberProfileScreen() {
             <View style={styles.who}>
               <View style={styles.avatar}>
                 {profile.profileImageUrl ? (
-                  <Image source={profile.profileImageUrl} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <Image source={photoUrl(profile.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
                 ) : (
                   <Text style={styles.avatarText}>{profile.nickname.slice(0, 1)}</Text>
                 )}

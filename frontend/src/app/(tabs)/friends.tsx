@@ -37,6 +37,7 @@ import { useServerData } from '@/hooks/use-server-data';
 import { errorMessage, hasToken } from '@/lib/api';
 import { takeFriendNotice } from '@/lib/friend-profile';
 import { inviteScheduleParams } from '@/lib/invite-schedule';
+import { photoUrl } from '@/lib/photos';
 import {
   acceptFriendRequest,
   acceptRunInvite,
@@ -312,7 +313,7 @@ function Avatar({ member }: { member: MemberSimple }) {
   return (
     <View style={styles.avatar}>
       {member.profileImageUrl ? (
-        <Image source={member.profileImageUrl} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={photoUrl(member.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
         <Text style={styles.avatarText}>{member.nickname.slice(0, 1)}</Text>
       )}

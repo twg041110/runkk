@@ -405,6 +405,16 @@ export function ImageIcon(props: IconProps) {
   );
 }
 
+// 카메라 (프로필 사진 찍기 · 바꾸기)
+export function CameraIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-8Z" />
+      <Circle cx={12} cy={12.5} r={3.5} />
+    </LineIcon>
+  );
+}
+
 // 별 (코스 평가). filled면 fill 색으로 채워요 (고른 별: 노랑 채움 + 진한 테두리, 안 고른 별: 연회색)
 export function StarIcon({ color, size = 22, fill = 'none' }: IconProps & { fill?: string }) {
   return (
