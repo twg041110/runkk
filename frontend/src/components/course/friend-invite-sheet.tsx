@@ -7,6 +7,7 @@
  * 2단계 "OO님과 언제 달릴까요?": 날짜(달력, 지난 날은 못 고름) · 시간(오전/오후 · 시 · 분 휠) · 만나는 곳 · 목표 페이스
  *   오른쪽 아래 "목표 페이스" 칸을 누르면 시간과 자리를 바꿔요: 가운데 휠이 페이스(분 · 초) 휠이 되고,
  *   그 칸에는 "시간 오후 7:00"이 들어가요. 다시 누르면 원래대로. 휠과 칸은 서로 자리로 미끄러지듯 바뀌어요
+ *   누를 수 있는 칸이라는 걸 알 수 있게 흰 배경 + 테두리 + ⇅ 아이콘이고, 화면이 열리면 아이콘이 한 번 반 바퀴 돌아요
  *   [OO님에게 초대 보내기] → 서버에 코스 번호와 같이 보내요 (lib/course-invite.ts)
  *   → 1단계로 돌아와서 그 친구는 "초대함", 아래에 "OO님에게 초대를 보냈어요"
  * Figma 친구 줄의 "이 코스 최고 27:40 · 최근 러닝 · 오늘"은 서버가 친구 기록을 주지 않아서 뺐어요.
@@ -18,9 +19,9 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/common/bottom-sheet';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, FadeInUp, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
-import { ChevronLeftIcon, ChevronRightIcon } from '@/components/common/icons';
+import { ChevronLeftIcon, ChevronRightIcon, SwapIcon } from '@/components/common/icons';
 import { Toast } from '@/components/common/toast';
 import { WheelPicker } from '@/components/common/wheel-picker';
 import { avatarColor } from '@/constants/community';
@@ -36,6 +37,8 @@ const MINUTES = ['00', '10', '20', '30', '40', '50'];
 const PACE_MINUTES = Array.from({ length: 10 }, (_, i) => String(i + 3)); // 목표 페이스 3 ~ 12분
 const PACE_SECONDS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')); // 00 ~ 55초 (5초씩)
 const SWAP_MS = 260; // 시간 · 페이스 자리 바꾸는 움직임 시간
+const SPIN_DELAY_MS = 500; // 시간 정하기 화면이 열리고 이만큼 뒤에 ⇅ 아이콘이 돌아요
+const SPIN_MS = 600; // 아이콘이 반 바퀴 도는 시간
 const MONTHS_AHEAD = 2; // 이번 달부터 두 달 뒤까지 고를 수 있어요
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -242,14 +245,15 @@ function TimeStep({
         </View>
         {/* 오른쪽 칸: 휠로 고르지 않는 쪽. 누르면 휠과 자리를 바꿔요. 바뀔 때 위에서 내려오며 나타나요 */}
         <Pressable
-          style={styles.fieldPress}
+          style={({ pressed }) => [styles.field, styles.swapCard, pressed && styles.pressed]}
           onPress={() => setEditing((e) => (e === 'time' ? 'pace' : 'time'))}
           accessibilityRole="button"
           accessibilityLabel={editing === 'time' ? `목표 페이스 ${paceLabel(pace)} /km, 눌러서 바꾸기` : `시간 ${timeLabel(pm, hour, minute)}, 눌러서 바꾸기`}>
-          <Animated.View key={editing} entering={FadeInUp.duration(SWAP_MS)} style={styles.field}>
+          <Animated.View key={editing} entering={FadeInUp.duration(SWAP_MS)} style={styles.swapTexts}>
             <Text style={styles.fieldLabel}>{editing === 'time' ? '목표 페이스' : '시간'}</Text>
             <Text style={styles.fieldValue}>{editing === 'time' ? `${paceLabel(pace)} /km` : timeLabel(pm, hour, minute)}</Text>
           </Animated.View>
+          <SpinOnceIcon />
         </Pressable>
       </View>
 
@@ -257,6 +261,20 @@ function TimeStep({
         <Text style={styles.sendLabel}>{friend.nickname}님에게 초대 보내기</Text>
       </Pressable>
     </View>
+  );
+}
+
+/** ⇅ 아이콘. 처음 그려지고 잠깐 뒤에 한 번만 반 바퀴 돌아서 "눌러서 바꿀 수 있어요"를 알려요 (반 바퀴 돌면 같은 모양이에요) */
+function SpinOnceIcon() {
+  const turn = useSharedValue(0); // 돈 각도 (도)
+  useEffect(() => {
+    turn.set(withDelay(SPIN_DELAY_MS, withTiming(180, { duration: SPIN_MS, easing: Easing.inOut(Easing.cubic) })));
+  }, [turn]);
+  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get()}deg` }] }));
+  return (
+    <Animated.View style={spin}>
+      <SwapIcon color={Palette.muted} size={18} />
+    </Animated.View>
   );
 }
 
@@ -509,8 +527,20 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: Palette.background,
   },
-  fieldPress: {
+  swapCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: '#FFFFFF',
+  },
+  swapTexts: {
     flex: 1,
+    gap: 2,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   fieldLabel: {
     fontSize: 12,
