@@ -49,3 +49,18 @@ export function runInfoLabel(f: Pick<FriendLocation, 'distanceM' | 'elapsedSec'>
   }
   return parts.join(' · ');
 }
+
+/**
+ * 마커 말풍선에 칸으로 나눠 보여 줄 값: 거리 · 시간 · 페이스
+ * 거리 · 시간을 모르면(예전 앱) null. 100m도 안 달렸으면 페이스는 "-"
+ */
+export function runInfoParts(f: Pick<FriendLocation, 'distanceM' | 'elapsedSec'>) {
+  if (f.distanceM == null || f.elapsedSec == null) return null;
+  const km = f.distanceM / 1000;
+  const pace = f.distanceM >= 100 ? Math.round(f.elapsedSec / km) : null; // 1km에 걸리는 초
+  return {
+    distance: km.toFixed(2),
+    time: `${Math.floor(f.elapsedSec / 60)}:${String(f.elapsedSec % 60).padStart(2, '0')}`,
+    pace: pace == null ? '-' : `${Math.floor(pace / 60)}'${String(pace % 60).padStart(2, '0')}"`,
+  };
+}

@@ -71,6 +71,8 @@ cd backend
 | GET | `/requests/received`, `/requests/sent` | 받은 요청과 보낸 요청입니다. |
 | PATCH | `/requests/{id}/accept`, `/requests/{id}/reject` | 받은 요청을 수락하거나 거절합니다. |
 | DELETE | `/{friendshipId}` | 친구를 끊거나, 내가 보낸 요청을 취소합니다. |
+| GET | `/{memberId}/profile` | 친구 상세 보기입니다(`memberId, friendshipId, nickname, profileImageUrl, bio, region, level, totalDistanceKm, runCount, avgPaceSec, muted`). 친구만 볼 수 있고(아니면 403), **친구 코드는 주지 않습니다.** 평균 페이스는 달린 기록이 없으면 null입니다. |
+| PUT / DELETE | `/{memberId}/mute` | 이 친구 알림을 끄거나 다시 켭니다(`{ muted }`). 꺼 두면 그 친구의 같이 달리기 신청 · 수락, 달리기 시작 알림을 만들지 않습니다. 약속 자체는 그대로 받습니다. |
 
 ## 달리는 중 위치 `/api/live-location`
 

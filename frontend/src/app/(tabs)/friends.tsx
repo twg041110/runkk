@@ -1,7 +1,8 @@
 /**
  * 친구와 러닝 (탭) — 서버와 연결돼 있어요 (lib/friends.ts)
  *
- * - 맨 위에 내 친구 코드가 보여요. 친구에게 이 코드를 알려 주면 돼요
+ * - 맨 위에 내 친구 코드가 보여요. 옆의 "복사"를 눌러 친구에게 보내 주면 돼요
+ * - 친구 줄을 누르면 친구 상세 보기(app/friend/[id].tsx), 약속 줄을 누르면 일정 상세(app/schedule-detail.tsx)가 열려요
  * - "친구 추가": 친구 코드(RKK-XXXX)를 넣으면 바로 요청을 보내고, 닉네임을 넣으면 찾은 사람 중에서 골라요
  * - 친구는 상대가 요청을 수락해야 맺어져요. 받은 요청은 수락 / 거절, 보낸 요청은 취소할 수 있어요
  * - 친구 줄의 "같이 달리기"를 누르면 시트가 열려서 약속을 보내거나, 맨 아래에서 친구를 끊을 수 있어요
@@ -9,8 +10,10 @@
  *
  * 계정 없이 들어오면 로그인 안내만 보여요.
  */
+import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTabBarSpace } from '@/components/common/tab-bar-space';
@@ -31,6 +34,8 @@ import {
 import { Palette } from '@/constants/theme';
 import { useServerData } from '@/hooks/use-server-data';
 import { errorMessage, hasToken } from '@/lib/api';
+import { takeFriendNotice } from '@/lib/friend-profile';
+import { inviteScheduleParams } from '@/lib/invite-schedule';
 import {
   acceptFriendRequest,
   acceptRunInvite,
@@ -68,6 +73,22 @@ export default function FriendsScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [selected, setSelected] = useState<Friend | null>(null); // 시트를 연 친구
   const [toast, setToast] = useState('');
+  const [copied, setCopied] = useState(false); // 내 친구 코드를 방금 복사했는지 (버튼 글자를 잠깐 "복사됨"으로)
+
+  // 친구 상세에서 친구를 끊거나 차단하고 돌아오면, 거기서 맡겨 둔 안내를 띄워요
+  useFocusEffect(
+    useCallback(() => {
+      const notice = takeFriendNotice();
+      if (notice) setToast(notice);
+    }, []),
+  );
+
+  const copyMyCode = async (code: string) => {
+    await Clipboard.setStringAsync(code);
+    setCopied(true);
+    setToast('친구 코드를 복사했어요');
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   /** 서버에 무언가 바꾸고 → 안내를 띄우고 → 목록을 다시 받아요. 실패하면 서버가 준 이유를 보여 줘요 */
   const run = async (action: () => Promise<unknown>, done: string) => {
@@ -134,9 +155,19 @@ export default function FriendsScreen() {
               {data.myCode ? (
                 <View style={styles.myCode}>
                   <Text style={styles.myCodeLabel}>내 친구 코드</Text>
-                  <Text style={styles.myCodeValue} selectable>
-                    {data.myCode}
-                  </Text>
+                  <View style={styles.myCodeRight}>
+                    <Text style={styles.myCodeValue} selectable>
+                      {data.myCode}
+                    </Text>
+                    <Pressable
+                      style={styles.copyButton}
+                      onPress={() => copyMyCode(data.myCode)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="내 친구 코드 복사">
+                      <Text style={styles.copyText}>{copied ? '복사됨' : '복사'}</Text>
+                    </Pressable>
+                  </View>
                 </View>
               ) : null}
 
@@ -210,13 +241,21 @@ export default function FriendsScreen() {
         }
         renderItem={({ item }) => (
           // 줄 전체를 버튼으로 만들면 안의 "같이 달리기" 버튼과 겹쳐서(버튼 안에 버튼) 웹에서 오류가 나요.
-          // 그래서 줄은 그냥 칸이고, 오른쪽 버튼으로 시트를 열어요
+          // 그래서 사진 + 이름 쪽만 버튼(친구 상세 보기)이고, 오른쪽 버튼은 따로 시트를 열어요.
+          // 친구 코드는 본인만 보는 값이라 친구 줄에는 안 보여 줘요
           <View style={styles.friend}>
-            <Avatar member={item.friend} />
-            <View style={styles.friendTexts}>
-              <Text style={styles.friendName}>{item.friend.nickname}</Text>
-              <Text style={styles.friendCode}>{item.friend.friendCode ?? ''}</Text>
-            </View>
+            {/* as Href: 새 화면 주소는 npx expo start가 주소 목록을 다시 만들기 전까지 타입 검사가 몰라서 알려 줘요 */}
+            <Pressable
+              style={styles.friendOpen}
+              onPress={() => router.push(`/friend/${item.friend.memberId}` as Href)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.friend.nickname} 프로필 보기`}>
+              <Avatar member={item.friend} />
+              <View style={styles.friendTexts}>
+                <Text style={styles.friendName}>{item.friend.nickname}</Text>
+                <Text style={styles.friendCode}>프로필 보기</Text>
+              </View>
+            </Pressable>
             <SmallButton label="같이 달리기" onPress={() => setSelected(item)} />
           </View>
         )}
@@ -275,14 +314,19 @@ function InviteRow({ invite, onAccept, onReject, onCancel }: { invite: RunInvite
   const state = accepted ? '약속 확정' : invite.mine ? '답을 기다리는 중' : '약속을 받았어요';
   return (
     <View style={[styles.invite, past && styles.invitePast]}>
-      <View style={styles.inviteTexts}>
+      {/* 글자 쪽을 누르면 일정 상세가 열려요 (내 정보 > 일정 > 다가오는 일정을 눌렀을 때와 같은 화면) */}
+      <Pressable
+        style={styles.inviteTexts}
+        onPress={() => router.push({ pathname: '/schedule-detail', params: inviteScheduleParams(invite) })}
+        accessibilityRole="button"
+        accessibilityLabel="일정 상세 보기">
         <Text style={styles.inviteWhen}>{formatWhen(invite.runAt)}</Text>
         <Text style={styles.inviteDetail}>
           {invite.other.nickname} · {invite.meetingPlace || '장소 미정'}
           {invite.targetPaceSec ? ` · 1km ${paceLabel(invite.targetPaceSec)}` : ''}
         </Text>
         <Text style={styles.inviteState}>{past ? '지난 약속' : state}</Text>
-      </View>
+      </Pressable>
       {past ? null : invite.mine ? (
         <SmallButton label="취소" onPress={onCancel} />
       ) : accepted ? null : (
@@ -486,6 +530,28 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.5,
     color: Palette.ink,
+  },
+  myCodeRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  copyButton: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    backgroundColor: Palette.ink,
+  },
+  copyText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.surface,
+  },
+  friendOpen: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   inviteState: {
     marginTop: 2,

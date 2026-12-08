@@ -46,16 +46,18 @@ public class LiveLocationService {
     private final BlockRepository blocks;
     private final MemberService memberService;
     private final NotificationService notifications;
+    private final FriendMuteRepository mutes;
 
     public LiveLocationService(LiveLocationRepository locations, FriendRepository friends,
             MemberSettingsRepository settings, BlockRepository blocks, MemberService memberService,
-            NotificationService notifications) {
+            NotificationService notifications, FriendMuteRepository mutes) {
         this.locations = locations;
         this.friends = friends;
         this.settings = settings;
         this.blocks = blocks;
         this.memberService = memberService;
         this.notifications = notifications;
+        this.mutes = mutes;
     }
 
     public record UpdateRequest(
@@ -101,6 +103,8 @@ public class LiveLocationService {
                 .map(f -> f.getRequester().getMemberId().equals(myId) ? f.getReceiver() : f.getRequester())
                 .filter(m -> m.getStatus() == Member.Status.ACTIVE)
                 .filter(m -> !blocks.blockedEitherWay(myId, m.getMemberId()))
+                // "이 친구 알림 끄기"를 해 둔 친구에게는 안 보낸다
+                .filter(m -> !mutes.existsByOwnerIdAndTargetId(m.getMemberId(), myId))
                 .forEach(m -> notifications.sendUnlessRecent(m, Notification.Type.FRIEND_RUN_START,
                         me.getNickname() + "님이 달리기 시작했어요", null, myId, START_NOTICE_GAP_MINUTES));
     }

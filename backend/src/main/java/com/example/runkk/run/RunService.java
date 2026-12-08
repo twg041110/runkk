@@ -17,6 +17,7 @@ import com.example.runkk.common.ApiException;
 import com.example.runkk.common.PageResponse;
 import com.example.runkk.course.CourseService;
 import com.example.runkk.crew.CrewService;
+import com.example.runkk.friend.FriendMuteRepository;
 import com.example.runkk.friend.FriendRepository;
 import com.example.runkk.member.Member;
 import com.example.runkk.member.MemberService;
@@ -40,6 +41,7 @@ public class RunService {
     private final RoutePointRepository points;
     private final RunInviteRepository invites;
     private final FriendRepository friends;
+    private final FriendMuteRepository mutes;
     private final PostRepository posts;
     private final MemberService memberService;
     private final CourseService courseService;
@@ -48,7 +50,7 @@ public class RunService {
 
     public RunService(RunRecordRepository records, RoutePointRepository points, RunInviteRepository invites,
             FriendRepository friends, PostRepository posts, MemberService memberService, CourseService courseService,
-            CrewService crewService, NotificationService notifications) {
+            CrewService crewService, NotificationService notifications, FriendMuteRepository mutes) {
         this.records = records;
         this.points = points;
         this.invites = invites;
@@ -58,6 +60,7 @@ public class RunService {
         this.courseService = courseService;
         this.crewService = crewService;
         this.notifications = notifications;
+        this.mutes = mutes;
     }
 
     // ===== 러닝 기록 =====
@@ -193,8 +196,11 @@ public class RunService {
         i.setMeetingLng(req.meetingLng());
         i.setTargetPaceSec(req.targetPaceSec());
         invites.save(i);
-        notifications.send(invitee, Notification.Type.RUN_INVITE, "함께 달리기 신청",
-                inviter.getNickname() + "님이 함께 달리자고 해요.", i.getInviteId());
+        // 받는 사람이 "이 친구 알림 끄기"를 해 두었으면 알림은 안 만든다 (약속은 그대로 간다)
+        if (!mutes.existsByOwnerIdAndTargetId(invitee.getMemberId(), me)) {
+            notifications.send(invitee, Notification.Type.RUN_INVITE, "함께 달리기 신청",
+                    inviter.getNickname() + "님이 함께 달리자고 해요.", i.getInviteId());
+        }
         return RunDto.Invite.of(i);
     }
 
@@ -215,7 +221,7 @@ public class RunService {
             throw ApiException.conflict("이미 처리한 초대예요.");
         }
         i.setStatus(accept ? RunInvite.Status.ACCEPTED : RunInvite.Status.REJECTED);
-        if (accept) {
+        if (accept && !mutes.existsByOwnerIdAndTargetId(i.getInviter().getMemberId(), me)) {
             notifications.send(i.getInviter(), Notification.Type.RUN_INVITE_ACCEPTED, "함께 달리기 수락",
                     i.getInvitee().getNickname() + "님이 함께 달리기를 수락했어요.", i.getInviteId());
         }

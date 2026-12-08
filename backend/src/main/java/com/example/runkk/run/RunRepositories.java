@@ -36,6 +36,10 @@ public final class RunRepositories {
                 """)
         List<Object[]> sumByMembers(@Param("ids") Collection<Long> memberIds, @Param("from") LocalDateTime from);
 
+        /** [거리 합계, 횟수, 시간 합계(초)] 한 줄 — 친구 상세 보기의 누적 기록 */
+        @Query("select sum(r.distanceKm), count(r), sum(r.durationSec) from RunRecord r where r.member.memberId = :memberId")
+        List<Object[]> totalsOf(@Param("memberId") Long memberId);
+
         /** 이 사람들이 이 코스로 달린 기록 (최근 것부터) — 이 코스를 달린 친구 */
         @Query("""
                 select r from RunRecord r join fetch r.member
