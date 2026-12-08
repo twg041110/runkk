@@ -37,7 +37,7 @@ import {
   type CrewMemberItem,
 } from '@/lib/crew-detail';
 import { joinCrew } from '@/lib/crews';
-import { serverPhotoUrl } from '@/lib/photos';
+import { photoUrl } from '@/lib/photos';
 
 export default function CrewDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -165,7 +165,7 @@ export default function CrewDetailScreen() {
                   accessibilityLabel={`${m.member.nickname} 프로필 보기`}>
                   <View style={styles.avatar}>
                     {m.member.profileImageUrl ? (
-                      <Image source={serverPhotoUrl(m.member.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      <Image source={photoUrl(m.member.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
                     ) : (
                       <Text style={styles.avatarText}>{m.member.nickname.slice(0, 1)}</Text>
                     )}

@@ -1,5 +1,5 @@
 /**
- * 글 사진: 앨범에서 고르기 · 줄이기 · 서버에 올리기 · 화면에 보일 주소 만들기
+ * 사진 (글 사진 · 프로필 사진): 앨범에서 고르기 · 줄이기 · 서버에 올리기 · 화면에 보일 주소 만들기
  *
  * - 고르기: expo-image-picker (폰 기본 사진 고르기 창. 요즘 폰은 이 창으로 고를 때 사진 권한을 따로 묻지 않아요)
  * - 줄이기: expo-image-manipulator로 긴 쪽을 1080px로 줄이고 JPG로 바꿔요 (한 장에 보통 0.3MB 정도)
@@ -31,14 +31,16 @@ export async function pickPhotos(limit: number): Promise<{ uri: string; width: n
   return result.canceled ? [] : result.assets.slice(0, limit).map((a) => ({ uri: a.uri, width: a.width, height: a.height }));
 }
 
-/** 프로필 사진 한 장 고르기: 고른 뒤 정사각형으로 자르는 창이 떠요 (취소하면 null) */
-export async function pickProfilePhoto(): Promise<{ uri: string; width: number; height: number } | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect: [1, 1],
-    quality: 1,
-  });
+/**
+ * 프로필 사진 하나 고르기: 앨범에서 고르거나(library) 카메라로 찍어요(camera). 정사각형으로 잘라요
+ * 카메라는 처음에 권한을 물어봐요. 권한을 안 주면 'denied', 취소하면 null
+ */
+export async function pickProfilePhoto(
+  from: 'library' | 'camera',
+): Promise<{ uri: string; width: number; height: number } | 'denied' | null> {
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 };
+  if (from === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return 'denied';
+  const result = await (from === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options));
   if (result.canceled) return null;
   const a = result.assets[0];
   return { uri: a.uri, width: a.width, height: a.height };
@@ -49,26 +51,19 @@ export function isUploaded(photo: string) {
   return photo.startsWith('/uploads/');
 }
 
-/** 화면에 보여 줄 주소: 서버 사진이면 서버 주소를 앞에 붙여요 */
-export function photoUrl(photo: string) {
-  return isUploaded(photo) ? `${API_URL}${photo}` : photo;
+/** 화면에 보여 줄 주소: 서버 사진이면 서버 주소를 앞에 붙여요 (프로필 사진처럼 없을 수도 있는 값은 null 그대로) */
+export function photoUrl(photo: string): string;
+export function photoUrl(photo: string | null): string | null;
+export function photoUrl(photo: string | null) {
+  return photo && isUploaded(photo) ? `${API_URL}${photo}` : photo;
 }
 
-/**
- * 서버에서 받은 사진 주소(프로필 사진 · 글 사진)를 보여 줄 때 써요.
- * 우리 서버에 올린 사진("/uploads/…")만 주소를 만들어 주고, 그 밖의 주소는 null (사진 없이 보여요).
- * 누가 바깥 주소를 넣어 둬도 보는 사람의 폰이 그 주소에 접속하지 않게 하려는 거예요
- */
-export function serverPhotoUrl(photo: string | null | undefined) {
-  return photo && isUploaded(photo) ? `${API_URL}${photo}` : null;
-}
-
-/** 폰 안 사진을 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요. longSide: 줄인 사진의 긴 쪽 (프로필 사진은 작게 올려요) */
-export async function uploadPhoto(photo: { uri: string; width: number; height: number }, longSide = LONG_SIDE): Promise<string> {
+/** 폰 안 사진을 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요 */
+export async function uploadPhoto(photo: { uri: string; width: number; height: number }): Promise<string> {
   const context = ImageManipulator.manipulate(photo.uri);
   // 긴 쪽만 정해 주면 다른 쪽은 비율대로 맞춰져요. 크기를 모르거나(0) 이미 작으면 그대로 둬요
-  if (Math.max(photo.width, photo.height) > longSide) {
-    context.resize(photo.width >= photo.height ? { width: longSide } : { height: longSide });
+  if (Math.max(photo.width, photo.height) > LONG_SIDE) {
+    context.resize(photo.width >= photo.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
   }
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });

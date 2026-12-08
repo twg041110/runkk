@@ -66,7 +66,7 @@ export type Post = {
   preview: string; // 목록에 보이는 본문 앞부분
   author: string;
   authorId: number;
-  authorPhoto: string | null; // 글쓴이 프로필 사진 (없으면 첫 글자 동그라미)
+  authorPhoto: string | null; // 글쓴이 프로필 사진 ("/uploads/…", 없으면 null)
   place: string | null; // 달린 곳
   ago: string; // "10분 전"
   likes: number;
@@ -89,7 +89,7 @@ export type Comment = {
   parentId: number | null; // 답글이면 원래 댓글 번호
   author: string; // 지운 댓글이면 빈 글자
   authorId: number | null; // 지운 댓글이면 null (프로필 보기에 써요)
-  authorPhoto: string | null;
+  authorPhoto: string | null; // 댓글 쓴 사람 프로필 사진 (없으면 null)
   ago: string;
   text: string;
   deleted: boolean;

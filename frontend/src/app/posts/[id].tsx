@@ -34,7 +34,7 @@ import { Avatar, TopBar } from '@/components/community/parts';
 import { findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage, hasToken } from '@/lib/api';
-import { serverPhotoUrl } from '@/lib/photos';
+import { photoUrl } from '@/lib/photos';
 import { addComment, fetchComments, fetchPost, toggleLike, type Comment, type PostDetail } from '@/lib/posts';
 
 // 신고 이유 (하나를 누르면 바로 신고해요)
@@ -413,7 +413,7 @@ function PhotoPager({ photos }: { photos: string[] }) {
           scrollEventThrottle={32}>
           {photos.map((p, i) => (
             <Pressable key={`${p}-${i}`} onPress={() => setZoomAt(i)} accessibilityRole="imagebutton" accessibilityLabel={`사진 ${i + 1} 크게 보기`}>
-              <Image source={serverPhotoUrl(p)} style={{ width, height: (width * 3) / 4 }} contentFit="cover" />
+              <Image source={{ uri: photoUrl(p) }} style={{ width, height: (width * 3) / 4 }} contentFit="cover" />
             </Pressable>
           ))}
         </ScrollView>
@@ -423,7 +423,7 @@ function PhotoPager({ photos }: { photos: string[] }) {
           {Math.min(index, photos.length - 1) + 1}/{photos.length}
         </Text>
       )}
-      <PhotoViewer photos={photos.map(serverPhotoUrl).filter((u): u is string => u !== null)} startAt={zoomAt} onClose={() => setZoomAt(null)} />
+      <PhotoViewer photos={photos.map((p) => photoUrl(p))} startAt={zoomAt} onClose={() => setZoomAt(null)} />
     </View>
   );
 }

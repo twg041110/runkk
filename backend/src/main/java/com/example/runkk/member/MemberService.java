@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.runkk.common.ApiException;
+import com.example.runkk.post.PhotoStore;
 
 @Service
 @Transactional(readOnly = true)
@@ -17,12 +18,14 @@ public class MemberService {
     private final MemberRepository members;
     private final MemberSettingsRepository settingsRepo;
     private final PasswordEncoder passwordEncoder;
+    private final PhotoStore photos;
 
     public MemberService(MemberRepository members, MemberSettingsRepository settingsRepo,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder, PhotoStore photos) {
         this.members = members;
         this.settingsRepo = settingsRepo;
         this.passwordEncoder = passwordEncoder;
+        this.photos = photos;
     }
 
     /** 로그인한 회원. 탈퇴했거나 없는 회원이면 다시 로그인하게 한다 */
@@ -71,13 +74,12 @@ public class MemberService {
             m.setNickname(nickname);
         }
         if (req.profileImageUrl() != null) {
-            // 프로필 사진은 우리 서버에 올린 사진("/uploads/파일이름")만 받아요. 빈 글자는 사진 빼기.
-            // 바깥 주소를 받으면 이 프로필을 보는 다른 사람의 폰이 그 주소에 접속하게 돼요
-            String url = req.profileImageUrl().trim();
-            if (!url.isEmpty() && !url.matches("/uploads/[A-Za-z0-9._-]+")) {
-                throw ApiException.badRequest("프로필 사진은 앱에서 올린 사진만 쓸 수 있어요.");
+            // 빈 글자면 기본 이미지(null). 바꾸면 옛 사진 파일은 지워요
+            String old = m.getProfileImageUrl();
+            m.setProfileImageUrl(req.profileImageUrl().isEmpty() ? null : req.profileImageUrl());
+            if (old != null && !old.equals(m.getProfileImageUrl())) {
+                photos.deleteIfUnused(old);
             }
-            m.setProfileImageUrl(url.isEmpty() ? null : url);
         }
         setIfPresent(req.bio(), m::setBio);
         setIfPresent(req.region(), m::setRegion);
@@ -102,7 +104,9 @@ public class MemberService {
         m.setWithdrawnAt(LocalDateTime.now());
         m.setEmail("withdrawn_" + m.getMemberId() + "@runkk.invalid");
         m.setNickname("탈퇴한 회원");
+        String photo = m.getProfileImageUrl();
         m.setProfileImageUrl(null);
+        photos.deleteIfUnused(photo);
         m.setBio(null);
     }
 

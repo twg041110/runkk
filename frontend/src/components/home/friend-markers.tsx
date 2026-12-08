@@ -18,7 +18,7 @@ import { Callout, Marker } from 'react-native-maps';
 import { Palette } from '@/constants/theme';
 import { hasToken } from '@/lib/api';
 import { fetchFriendLocations, runInfoParts, type FriendLocation } from '@/lib/live-location';
-import { serverPhotoUrl } from '@/lib/photos';
+import { photoUrl } from '@/lib/photos';
 
 const REFRESH_EVERY_MS = 10_000;
 
@@ -104,7 +104,7 @@ export function FriendMarkers() {
           <View style={styles.box}>
             <View style={styles.avatar}>
               {f.profileImageUrl ? (
-                <Image source={serverPhotoUrl(f.profileImageUrl)} style={styles.photo} contentFit="cover" />
+                <Image source={{ uri: photoUrl(f.profileImageUrl) }} style={styles.photo} contentFit="cover" />
               ) : (
                 <Text style={styles.initial}>{f.nickname.slice(0, 1)}</Text>
               )}

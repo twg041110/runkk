@@ -6,7 +6,7 @@
  * - Dropdown: 누르면 바로 아래에 고르기 목록이 펼쳐지는 버튼 (게시판 인기순의 이번 주 · 전체)
  * - PostList: 글 목록 카드 (누르면 글 상세). 사진이 있는 글은 오른쪽에 첫 사진을 작게 보여 줘요
  * - PostPages: 서버에서 20개씩 받는 글 목록 (받는 중 · 오류 · 빈 목록 · "더 보기"까지)
- * - Avatar: 이름 첫 글자 동그라미
+ * - Avatar: 프로필 사진 동그라미 (사진이 없으면 이름 첫 글자)
  * - WriteFab: 오른쪽 아래 + 버튼. 누르면 +가 반 바퀴쯤 돌아 X가 되고,
  *   "글쓰기 · 내가 쓴 글"이 버튼 자리에서 위로 올라오며 펼쳐져요 (Figma: 글쓰기 메뉴 오버레이)
  *   계정 없이 들어왔으면 메뉴를 눌렀을 때 "로그인이 필요해요" 시트가 떠요
@@ -26,7 +26,7 @@ import { useLoginGate } from '@/components/common/login-sheet';
 import { avatarColor, findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import type { usePostPages } from '@/hooks/use-posts';
-import { serverPhotoUrl } from '@/lib/photos';
+import { photoUrl } from '@/lib/photos';
 import type { Post } from '@/lib/posts';
 
 export function TopBar({ title, right, onBack }: { title: string; right?: ReactNode; onBack?: () => void }) {
@@ -178,7 +178,7 @@ export function PostList({ posts, showBoard, fromSearch, empty = '아직 글이 
               </Text>
             </View>
           </View>
-          {p.thumbnail && <Image source={serverPhotoUrl(p.thumbnail)} style={styles.thumb} contentFit="cover" accessibilityLabel="첫 사진" />}
+          {p.thumbnail && <Image source={{ uri: photoUrl(p.thumbnail) }} style={styles.thumb} contentFit="cover" accessibilityLabel="첫 사진" />}
         </Pressable>
       ))}
     </View>
@@ -214,12 +214,14 @@ export function PostPages({
   );
 }
 
-/** 프로필 동그라미: 사진이 있으면 사진, 없으면 닉네임 첫 글자 */
-export function Avatar({ name, size = 36, photo }: { name: string; size?: number; photo?: string | null }) {
+export function Avatar({ name, photo = null, size = 36 }: { name: string; photo?: string | null; size?: number }) {
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name) }]}>
-      <Text style={[styles.avatarText, { fontSize: size * 0.4 }]}>{name.slice(0, 1)}</Text>
-      {photo ? <Image source={serverPhotoUrl(photo)} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      {photo ? (
+        <Image source={photoUrl(photo)} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <Text style={[styles.avatarText, { fontSize: size * 0.4 }]}>{name.slice(0, 1)}</Text>
+      )}
     </View>
   );
 }
@@ -492,7 +494,7 @@ const styles = StyleSheet.create({
     color: Palette.alert,
   },
   avatar: {
-    overflow: 'hidden', // 프로필 사진이 동그라미 밖으로 나가지 않게
+    overflow: 'hidden', // 사진을 동그랗게 잘라요
     alignItems: 'center',
     justifyContent: 'center',
   },

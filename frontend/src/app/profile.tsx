@@ -12,7 +12,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { hasToken } from '@/lib/api';
 import { fetchMe } from '@/lib/me';
-import { serverPhotoUrl } from '@/lib/photos';
+import { photoUrl } from '@/lib/photos';
 import { fetchMyRuns, type RunItem } from '@/lib/runs';
 import { formatPace } from '@/utils/run-format';
 import { STORAGE_KEYS } from '@/utils/runStorage';
@@ -49,7 +49,7 @@ export default function ProfileScreen() {
   const [goalKm, setGoalKm] = useState(10);
   const [nickname, setNickname] = useState("");
   const [bio, setBio] = useState("");
-  const [photo, setPhoto] = useState(""); // 프로필 사진 주소 (없으면 첫 글자 동그라미)
+  const [photo, setPhoto] = useState<string | null>(null); // 프로필 사진 (없으면 닉네임 첫 글자)
   // 내 친구 코드: 서버 내 정보(GET /api/members/me)에서 받아요. 계정 없이 들어왔으면 빈 값이라 코드 칸을 숨겨요
   const [friendCode, setFriendCode] = useState("");
   const [savedCourseCount, setSavedCourseCount] = useState(0);
@@ -62,7 +62,7 @@ export default function ProfileScreen() {
       if (meData) {
         setNickname(meData.nickname || "");
         setBio(meData.bio ?? "");
-        setPhoto(meData.profileImageUrl ?? "");
+        setPhoto(meData.profileImageUrl);
         setFriendCode(meData.friendCode ?? "");
       }
       const [runs, goal, coursesRaw, postsRaw] = await Promise.all([
@@ -144,8 +144,11 @@ export default function ProfileScreen() {
         <View style={styles.profileCard}>
           <View style={styles.profileTopRow}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{(nickname.trim().charAt(0) || "러")}</Text>
-              {photo !== "" && <Image source={serverPhotoUrl(photo)} style={StyleSheet.absoluteFill} contentFit="cover" />}
+              {photo ? (
+                <Image source={photoUrl(photo)} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="프로필 사진" />
+              ) : (
+                <Text style={styles.avatarText}>{(nickname.trim().charAt(0) || "러")}</Text>
+              )}
             </View>
 
             <View style={styles.profileInfo}>
@@ -360,10 +363,10 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   avatar: {
-    overflow: 'hidden',
     width: 56,
     height: 56,
     borderRadius: 28,
+    overflow: 'hidden',
     backgroundColor: COLORS.ink,
     alignItems: 'center',
     justifyContent: 'center',

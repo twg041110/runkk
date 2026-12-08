@@ -17,7 +17,7 @@ import { requestFriendFocus } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
 import { hasToken } from '@/lib/api';
 import { fetchFriendLocations, runInfoLabel, type FriendLocation } from '@/lib/live-location';
-import { serverPhotoUrl } from '@/lib/photos';
+import { photoUrl } from '@/lib/photos';
 
 const REFRESH_EVERY_MS = 10_000;
 
@@ -64,7 +64,7 @@ export function RunningFriends() {
           accessibilityLabel={`${f.nickname} 님 위치를 지도에서 보기`}>
           <View style={styles.avatar}>
             {f.profileImageUrl ? (
-              <Image source={serverPhotoUrl(f.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <Image source={photoUrl(f.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <Text style={styles.avatarText}>{f.nickname.slice(0, 1)}</Text>
             )}

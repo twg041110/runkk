@@ -12,7 +12,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette } from '@/constants/theme';
 import { fetchCourseFriendRuns, type CourseFriendRun } from '@/lib/course-friends';
-import { serverPhotoUrl } from '@/lib/photos';
+import { photoUrl } from '@/lib/photos';
 
 /** 1380초 → "23:00", 3725초 → "1:02:05" */
 function timeLabel(sec: number) {
@@ -52,7 +52,7 @@ export function CourseFriends({ courseId }: { courseId: number }) {
         <View key={f.memberId} style={styles.row}>
           <View style={styles.avatar}>
             {f.profileImageUrl ? (
-              <Image source={serverPhotoUrl(f.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <Image source={photoUrl(f.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
             ) : (
               <Text style={styles.avatarText}>{f.nickname.slice(0, 1)}</Text>
             )}

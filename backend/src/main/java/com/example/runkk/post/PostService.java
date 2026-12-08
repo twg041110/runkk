@@ -280,13 +280,9 @@ public class PostService {
         return images.findUrlsByPost(postId);
     }
 
-    /** 이제 아무 글도 쓰지 않는 사진 파일을 지워요 (다른 글이 같은 주소를 쓰고 있으면 남겨요) */
+    /** 이제 아무 글 · 회원도 쓰지 않는 사진 파일을 지워요 (다른 글이나 프로필 사진이 같은 주소를 쓰고 있으면 남겨요) */
     private void deleteUnusedPhotos(List<String> urls) {
-        for (String url : urls) {
-            if (!images.existsByImageUrl(url)) {
-                photos.delete(url);
-            }
-        }
+        urls.forEach(photos::deleteIfUnused);
     }
 
     private void saveImages(Post p, List<String> urls) {
