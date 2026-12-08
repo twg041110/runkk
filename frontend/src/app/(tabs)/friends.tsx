@@ -181,11 +181,18 @@ export default function FriendsScreen() {
                   <SectionHeader title={`받은 친구 요청 ${data.received.length}개`} />
                   {data.received.map((r) => (
                     <View key={r.friendshipId} style={styles.friend}>
-                      <Avatar member={r.member} />
-                      <View style={styles.friendTexts}>
-                        <Text style={styles.friendName}>{r.member.nickname}</Text>
-                        <Text style={styles.friendCode}>친구 요청을 보냈어요</Text>
-                      </View>
+                      {/* 사진 · 이름 쪽을 누르면 요청을 보낸 사람 프로필 (app/member/[id].tsx) */}
+                      <Pressable
+                        style={styles.friendOpen}
+                        onPress={() => router.push(`/member/${r.member.memberId}` as Href)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${r.member.nickname} 프로필 보기`}>
+                        <Avatar member={r.member} />
+                        <View style={styles.friendTexts}>
+                          <Text style={styles.friendName}>{r.member.nickname}</Text>
+                          <Text style={styles.friendCode}>친구 요청을 보냈어요</Text>
+                        </View>
+                      </Pressable>
                       <SmallButton
                         label="거절"
                         onPress={() => run(() => rejectFriendRequest(r.friendshipId), '요청을 거절했어요')}
@@ -204,11 +211,17 @@ export default function FriendsScreen() {
                   <SectionHeader title="보낸 친구 요청" />
                   {data.sent.map((r) => (
                     <View key={r.friendshipId} style={styles.friend}>
-                      <Avatar member={r.member} />
-                      <View style={styles.friendTexts}>
-                        <Text style={styles.friendName}>{r.member.nickname}</Text>
-                        <Text style={styles.friendCode}>수락을 기다리는 중</Text>
-                      </View>
+                      <Pressable
+                        style={styles.friendOpen}
+                        onPress={() => router.push(`/member/${r.member.memberId}` as Href)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${r.member.nickname} 프로필 보기`}>
+                        <Avatar member={r.member} />
+                        <View style={styles.friendTexts}>
+                          <Text style={styles.friendName}>{r.member.nickname}</Text>
+                          <Text style={styles.friendCode}>수락을 기다리는 중</Text>
+                        </View>
+                      </Pressable>
                       <SmallButton
                         label="요청 취소"
                         onPress={() => run(() => removeFriendship(r.friendshipId), '친구 요청을 취소했어요')}

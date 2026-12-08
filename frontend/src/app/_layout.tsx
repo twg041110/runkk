@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState } from 'react';
 import { useColorScheme } from 'react-native';
@@ -9,6 +9,7 @@ import { API_URL } from '@/constants/api';
 import { AuthContext } from '@/hooks/use-auth';
 import { SettingsProvider } from '@/hooks/use-settings';
 import { setToken, setUnauthorizedHandler } from '@/lib/api';
+import { takeReturnTo } from '@/lib/return-to';
 import { clearStoredToken, loadStoredToken } from '@/lib/token-store';
 
 SplashScreen.preventAutoHideAsync();
@@ -37,6 +38,14 @@ export default function RootLayout() {
       setRestoring(false);
     });
   }, []);
+
+  // 계정 없이 보던 화면에서 "로그인이 필요해요" 시트로 로그인했으면, 로그인된 뒤 그 화면을 다시 열어요 (lib/return-to.ts).
+  // 로그인하면 홈이 먼저 열리고 그 위에 보던 화면이 올라와서, 뒤로 가면 홈이에요
+  useEffect(() => {
+    if (!signedIn) return;
+    const path = takeReturnTo();
+    if (path) router.navigate(path as Href);
+  }, [signedIn]);
 
   // 쓰는 도중 로그인이 풀리면(서버가 401) 로그아웃
   useEffect(() => {

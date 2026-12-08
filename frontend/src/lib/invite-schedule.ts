@@ -32,9 +32,13 @@ export function inviteScheduleParams(invite: RunInvite) {
     dayTimeHeading: `${WEEKDAYS[d.getDay()]}요일 ${clock}`,
     subLocationSummary: `${d.getMonth() + 1}월 ${d.getDate()}일 · ${place} · ${pace}`,
     meetingPlace: place,
-    course: place,
+    // 코스를 골라 보낸 약속이면 코스 이름, 아니면 "정하지 않았어요". courseId가 있으면 일정 상세에서 코스를 눌러 볼 수 있어요
+    course: invite.courseName ?? '정하지 않았어요',
+    courseId: invite.courseId != null ? String(invite.courseId) : '',
     targetPace: pace,
     inviter: invite.mine ? '나' : name,
+    // 아직 답하지 않은 약속이면 'pending' (일정 상세가 받은 약속에 수락 · 거절 버튼을 보여 줘요)
+    status: invite.status === 'ACCEPTED' ? 'friend' : 'pending',
     friendsJson: JSON.stringify([
       { initial: '나', name: '나', isMe: true },
       { initial: name.slice(0, 1), name },

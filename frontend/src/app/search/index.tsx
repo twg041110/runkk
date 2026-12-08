@@ -202,7 +202,7 @@ export default function SearchScreen() {
       </Animated.View>
 
       <Animated.View style={[styles.fill, contentStyle]}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]} keyboardShouldPersistTaps="handled">
           {searched ? (
             <>
               <Text style={styles.sectionTitle}>

@@ -163,7 +163,7 @@ export default function WriteScreen() {
           }}
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
           <Pressable style={styles.boardButton} onPress={() => setPickBoard(true)} accessibilityRole="button" accessibilityLabel="게시판 고르기">
             <Text style={styles.boardLabel}>{findBoard(board)?.name} 게시판</Text>
             <ChevronDownIcon color={Palette.accent} size={18} />

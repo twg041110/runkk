@@ -111,6 +111,21 @@ public class CrewController {
         return ResponseEntity.noContent().build();
     }
 
+    /** 멤버 내보내기 (크루장만) */
+    @DeleteMapping("/{crewId}/members/{crewMemberId}")
+    public ResponseEntity<Void> removeMember(@AuthenticationPrincipal Jwt jwt, @PathVariable Long crewId,
+            @PathVariable Long crewMemberId) {
+        service.removeMember(CurrentUser.id(jwt), crewId, crewMemberId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 크루장 넘기기 (크루장만) */
+    @PatchMapping("/{crewId}/members/{crewMemberId}/leader")
+    public CrewDto.MemberItem handOver(@AuthenticationPrincipal Jwt jwt, @PathVariable Long crewId,
+            @PathVariable Long crewMemberId) {
+        return service.handOver(CurrentUser.id(jwt), crewId, crewMemberId);
+    }
+
     // ---- 모임 일정 ----
 
     @GetMapping("/{crewId}/meetups")
@@ -130,6 +145,19 @@ public class CrewController {
     public CrewDto.Meetup attend(@AuthenticationPrincipal Jwt jwt, @PathVariable Long meetupId,
             @Valid @RequestBody CrewDto.AttendanceRequest req) {
         return service.attend(CurrentUser.id(jwt), meetupId, req.status());
+    }
+
+    /** 모임 고치기 (크루장만) */
+    @PutMapping("/meetups/{meetupId}")
+    public CrewDto.Meetup updateMeetup(@AuthenticationPrincipal Jwt jwt, @PathVariable Long meetupId,
+            @Valid @RequestBody CrewDto.MeetupRequest req) {
+        return service.updateMeetup(CurrentUser.id(jwt), meetupId, req);
+    }
+
+    /** 모임에 참석 / 불참을 표시한 사람들 (크루 멤버만) */
+    @GetMapping("/meetups/{meetupId}/attendees")
+    public List<CrewDto.Attendee> attendees(@AuthenticationPrincipal Jwt jwt, @PathVariable Long meetupId) {
+        return service.attendees(CurrentUser.id(jwt), meetupId);
     }
 
     /** 모임 지우기 (크루장만) */
@@ -152,6 +180,13 @@ public class CrewController {
     public CrewDto.Notice createNotice(@AuthenticationPrincipal Jwt jwt, @PathVariable Long crewId,
             @Valid @RequestBody CrewDto.NoticeRequest req) {
         return service.createNotice(CurrentUser.id(jwt), crewId, req);
+    }
+
+    /** 공지 고치기 (크루장만) */
+    @PutMapping("/notices/{noticeId}")
+    public CrewDto.Notice updateNotice(@AuthenticationPrincipal Jwt jwt, @PathVariable Long noticeId,
+            @Valid @RequestBody CrewDto.NoticeRequest req) {
+        return service.updateNotice(CurrentUser.id(jwt), noticeId, req);
     }
 
     @DeleteMapping("/notices/{noticeId}")

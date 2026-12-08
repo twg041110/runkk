@@ -2,7 +2,7 @@
  * 크루 공지 상세 — 크루 탭 "공지"의 공지 칸을 누르면 열려요 (주소: /crew/notice/공지번호)
  *
  * 크루 탭에서는 공지 글이 두 줄까지만 보이고, 여기서 전체를 읽어요.
- * 크루장에게는 아래에 "공지 지우기"가 보여요. 지우면 크루 탭으로 돌아가 안내가 떠요.
+ * 크루장에게는 아래에 "공지 고치기" · "공지 지우기"가 보여요. 지우면 크루 탭으로 돌아가 안내가 떠요.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -13,18 +13,20 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Toast } from '@/components/common/toast';
 import { DetailState } from '@/components/crew/detail-parts';
+import { NoticeEditSheet } from '@/components/crew/edit-sheets';
 import { Palette } from '@/constants/theme';
 import { useServerData } from '@/hooks/use-server-data';
 import { errorMessage } from '@/lib/api';
 import { setCrewNotice } from '@/lib/crew-detail';
-import { fetchCrewScreen, removeNotice } from '@/lib/crews';
+import { editNotice, fetchCrewScreen, removeNotice } from '@/lib/crews';
 import { formatClock, formatDate } from '@/utils/when';
 
 export default function NoticeDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, loading, error } = useServerData(fetchCrewScreen);
+  const { data, loading, error, reload } = useServerData(fetchCrewScreen);
   const [confirm, setConfirm] = useState(false);
+  const [editing, setEditing] = useState(false); // 공지 고치기 시트
   const [toast, setToast] = useState('');
 
   const notice = data?.state === 'joined' ? data.notices.find((n) => String(n.noticeId) === id) : undefined;
@@ -49,6 +51,19 @@ export default function NoticeDetailScreen() {
     }
   };
 
+  // 공지 고치기 (크루장만): 성공하면 true (시트를 닫아요)
+  const save = async (title: string, content: string) => {
+    try {
+      await editNotice(notice.noticeId, title, content);
+      await reload();
+      setToast('공지를 고쳤어요');
+      return true;
+    } catch (e) {
+      setToast(errorMessage(e));
+      return false;
+    }
+  };
+
   return (
     <View style={styles.screen}>
       <ScreenHeader title="공지" />
@@ -64,9 +79,14 @@ export default function NoticeDetailScreen() {
         </View>
 
         {data.crew.iAmLeader ? (
-          <Pressable style={styles.delete} onPress={() => setConfirm(true)} accessibilityRole="button">
-            <Text style={styles.deleteText}>공지 지우기</Text>
-          </Pressable>
+          <View style={styles.leaderRow}>
+            <Pressable style={styles.delete} onPress={() => setEditing(true)} accessibilityRole="button">
+              <Text style={styles.editText}>공지 고치기</Text>
+            </Pressable>
+            <Pressable style={styles.delete} onPress={() => setConfirm(true)} accessibilityRole="button">
+              <Text style={styles.deleteText}>공지 지우기</Text>
+            </Pressable>
+          </View>
         ) : null}
       </ScrollView>
 
@@ -79,6 +99,7 @@ export default function NoticeDetailScreen() {
         onConfirm={remove}
         onCancel={() => setConfirm(false)}
       />
+      <NoticeEditSheet visible={editing} notice={notice} onClose={() => setEditing(false)} onSave={save} />
       <Toast message={toast} onHide={() => setToast('')} bottom={24 + insets.bottom} />
     </View>
   );
@@ -123,6 +144,16 @@ const styles = StyleSheet.create({
   body: {
     fontSize: 16,
     lineHeight: 25,
+    color: Palette.ink,
+  },
+  leaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 28,
+  },
+  editText: {
+    fontSize: 15,
+    fontWeight: '700',
     color: Palette.ink,
   },
   delete: {

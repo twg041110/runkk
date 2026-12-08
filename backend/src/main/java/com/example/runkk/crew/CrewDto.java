@@ -78,6 +78,10 @@ public final class CrewDto {
             @Size(max = 500) String description) {
     }
 
+    /** 모임 참석자 한 명 (참석 / 불참을 표시한 사람만) */
+    public record Attendee(MemberDto.Simple member, MeetupAttendance.Status status) {
+    }
+
     public record AttendanceRequest(@NotNull MeetupAttendance.Status status) {
     }
 

@@ -83,11 +83,16 @@ export async function markAllRead() {
  * - invites: 아직 답하지 않은 받은 같이 달리기 약속
  * - meetups: 내 크루의 다가오는 모임 중 아직 참석한다고 안 한 것 (지난 모임은 서버가 안 줘요)
  */
-export type OpenTargets = { friendRequests: number[]; invites: number[]; meetups: number[] };
+export type OpenTargets = {
+  friendRequests: number[];
+  invites: number[];
+  meetups: number[];
+  requesters: Record<number, number>; // 친구 요청 번호 → 요청을 보낸 회원 번호 (알림을 누르면 그 사람 프로필을 열 때 써요)
+};
 
 export async function fetchOpenTargets(): Promise<OpenTargets> {
   const [requests, invites, myCrew] = await Promise.all([
-    api<{ friendshipId: number }[]>('GET', '/api/friends/requests/received'),
+    api<{ friendshipId: number; member: { memberId: number } }[]>('GET', '/api/friends/requests/received'),
     api<{ inviteId: number; status: string }[]>('GET', '/api/run-invites/received'),
     api<{ crew: { crew: { crewId: number } } | null; status: string | null }>('GET', '/api/crews/me'),
   ]);
@@ -97,6 +102,7 @@ export async function fetchOpenTargets(): Promise<OpenTargets> {
       : [];
   return {
     friendRequests: requests.map((r) => r.friendshipId),
+    requesters: Object.fromEntries(requests.map((r) => [r.friendshipId, r.member.memberId])),
     invites: invites.filter((i) => i.status === 'PENDING').map((i) => i.inviteId),
     meetups: meetups.filter((m) => m.myAttendance !== 'ATTENDING').map((m) => m.meetupId),
   };

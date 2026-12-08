@@ -2,7 +2,7 @@
  * 크루 (탭) — 서버와 연결돼 있어요 (lib/crews.ts)
  *
  * 내 상태에 따라 세 가지 화면이 나와요.
- * 1. 크루가 없을 때: "크루 만들기"와, 지금 멤버를 모집하는 다른 사람의 크루 목록(가입하기)
+ * 1. 크루가 없을 때: "크루 만들기"와, 지금 멤버를 모집하는 다른 사람의 크루 목록(가입하기). 줄을 누르면 그 크루 상세(app/crew/info.tsx?id=크루번호)
  *    - 남의 크루에 가입하려면 1km 이상 러닝 기록이 5번 필요해요 (서버 규칙). 모자라면 몇 번 남았는지 알려 줘요
  * 2. 가입 신청을 보내고 기다리는 중: 신청한 크루와 "신청 취소"
  * 3. 가입한 크루가 있을 때
@@ -87,7 +87,7 @@ export default function CrewScreen() {
   // 상세 화면 열기. as Href: 새 화면 주소는 npx expo start가 주소 목록을 다시 만들기 전까지 타입 검사가 몰라서 알려 줘요
   const open = (path: string) => router.push(path as Href);
 
-  // 공지 상세에서 공지를 지우고 돌아오면, 거기서 맡겨 둔 안내를 띄워요
+  // 상세 화면에서 무언가 하고 돌아오면(공지 지우기 · 크루 가입 등), 거기서 맡겨 둔 안내를 띄워요
   useFocusEffect(
     useCallback(() => {
       const notice = takeCrewNotice();
@@ -160,6 +160,7 @@ export default function CrewScreen() {
                 <CrewRow
                   key={c.crewId}
                   crew={c}
+                  onOpen={() => open(`/crew/info?id=${c.crewId}`)}
                   onJoin={() => run(() => joinCrew(c.crewId), c.joinType === 'AUTO' ? `${c.name}에 가입했어요` : `${c.name}에 가입을 신청했어요`)}
                 />
               ))
@@ -167,7 +168,8 @@ export default function CrewScreen() {
           </>
         ) : data.state === 'pending' ? (
           <>
-            <CrewBanner crew={data.crew} />
+            {/* 승인을 기다리는 동안에도 칸을 누르면 그 크루의 정보 · 멤버를 볼 수 있어요 */}
+            <CrewBanner crew={data.crew} onOpen={() => open('/crew/info')} />
             <Text style={styles.muted}>가입 신청을 보냈어요. 크루장이 승인하면 모임과 공지를 볼 수 있어요.</Text>
             <View style={styles.dangerButtons}>
               <SmallButton
@@ -318,7 +320,7 @@ function joinLabel(joinType: JoinType) {
 function CrewBanner({ crew: detail, onOpen, onEdit }: { crew: CrewDetail; onOpen?: () => void; onEdit?: () => void }) {
   const crew = detail.crew;
   return (
-    // 칸을 누르면 크루 상세. 안쪽 "정보 수정"은 따로 눌려요. 가입 신청 중일 때는 onOpen이 없어서 안 눌려요
+    // 칸을 누르면 크루 상세. 안쪽 "정보 수정"은 따로 눌려요. onOpen이 없으면 안 눌려요
     <Pressable style={styles.banner} onPress={onOpen} disabled={!onOpen} accessibilityLabel={`${crew.name} 크루 정보 보기`}>
       <View style={styles.bannerTop}>
         <View style={styles.bannerTitle}>
@@ -394,10 +396,11 @@ function FoldHeader({
 
 // ───────────────────────── 둘러보는 크루 한 줄 ─────────────────────────
 
-function CrewRow({ crew, onJoin }: { crew: CrewSummary; onJoin: () => void }) {
+function CrewRow({ crew, onOpen, onJoin }: { crew: CrewSummary; onOpen: () => void; onJoin: () => void }) {
   const full = crew.memberCount >= crew.maxMembers;
   return (
-    <View style={styles.crewRow}>
+    // 줄을 누르면 크루 상세(멤버 · 모이는 때 등). 오른쪽 가입 버튼은 따로 눌려요
+    <Pressable style={styles.crewRow} onPress={onOpen} accessibilityLabel={`${crew.name} 크루 자세히 보기`}>
       <View style={styles.meetupBody}>
         <Text style={styles.meetupTitle}>{crew.name}</Text>
         <Text style={styles.meetupDetail}>
@@ -411,7 +414,7 @@ function CrewRow({ crew, onJoin }: { crew: CrewSummary; onJoin: () => void }) {
         {crew.tags.length > 0 ? <Text style={styles.crewRowTags}>{crew.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
       </View>
       {full ? <Text style={styles.endedText}>정원 마감</Text> : <SmallButton label={crew.joinType === 'AUTO' ? '가입' : '가입 신청'} onPress={onJoin} />}
-    </View>
+    </Pressable>
   );
 }
 

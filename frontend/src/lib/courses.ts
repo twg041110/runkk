@@ -120,7 +120,14 @@ export function saveCourse(courseId: number, save: boolean) {
 }
 
 /** 코스 후기 (저장한 코스 상세 아래 2개만) */
-export type CourseReview = { reviewId: number; member: { nickname: string }; rating: number; content: string | null; createdAt: string };
+export type CourseReview = {
+  reviewId: number;
+  member: { nickname: string };
+  rating: number;
+  content: string | null;
+  createdAt: string;
+  mine?: boolean; // 내가 쓴 후기인지 (내 후기에는 신고 버튼을 안 보여 줘요)
+};
 
 export async function fetchCourseReviews(courseId: number, size = 2) {
   return (await api<{ content: CourseReview[] }>('GET', `/api/courses/${courseId}/reviews?size=${size}`)).content;

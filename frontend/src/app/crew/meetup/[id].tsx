@@ -5,11 +5,12 @@
  * - 모이는 곳, 참석한다고 한 사람 수, 내 참석 여부
  * - 아래 버튼으로 참석 / 불참을 정해요 (크루 탭의 버튼과 같은 서버 요청)
  *
- * 크루장에게는 맨 아래에 "모임 지우기"가 보여요. 지우면 크루 탭으로 돌아가 안내가 떠요.
- * 누가 참석하는지 이름 목록은 서버가 주지 않아서 사람 수만 보여 줘요.
+ * - 참석 · 불참을 표시한 사람들 이름 (줄을 누르면 그 사람 프로필)
+ *
+ * 크루장에게는 맨 아래에 "모임 고치기" · "모임 지우기"가 보여요. 지우면 크루 탭으로 돌아가 안내가 떠요.
  */
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,11 +18,12 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Toast } from '@/components/common/toast';
 import { DetailState, InfoRow } from '@/components/crew/detail-parts';
+import { MeetupEditSheet } from '@/components/crew/edit-sheets';
 import { Palette } from '@/constants/theme';
 import { useServerData } from '@/hooks/use-server-data';
 import { errorMessage } from '@/lib/api';
-import { dDayLabel, setCrewNotice } from '@/lib/crew-detail';
-import { fetchCrewScreen, removeMeetup, setAttendance } from '@/lib/crews';
+import { dDayLabel, fetchAttendees, setCrewNotice, type Attendee } from '@/lib/crew-detail';
+import { editMeetup, fetchCrewScreen, removeMeetup, setAttendance } from '@/lib/crews';
 import { formatClock, formatDate } from '@/utils/when';
 
 export default function MeetupDetailScreen() {
@@ -31,8 +33,22 @@ export default function MeetupDetailScreen() {
   const [toast, setToast] = useState('');
   const [busy, setBusy] = useState(false); // 참석 여부를 보내는 중 (두 번 눌리지 않게)
   const [confirm, setConfirm] = useState(false); // "모임을 지울까요?" 팝업
+  const [editing, setEditing] = useState(false); // 모임 고치기 시트
 
   const meetup = data?.state === 'joined' ? data.meetups.find((m) => String(m.meetupId) === id) : undefined;
+
+  // 참석 / 불참을 표시한 사람들. 내가 참석을 바꾸면(attendTick) 다시 받아요. null이면 아직 못 받은 것
+  const [attendees, setAttendees] = useState<Attendee[] | null>(null);
+  const [attendTick, setAttendTick] = useState(0);
+  useEffect(() => {
+    let alive = true; // 화면을 떠난 뒤에 도착한 결과는 버려요
+    fetchAttendees(Number(id))
+      .then((list) => alive && setAttendees(list))
+      .catch(() => alive && setAttendees([]));
+    return () => {
+      alive = false;
+    };
+  }, [id, attendTick]);
 
   if (!meetup || data?.state !== 'joined') {
     return (
@@ -49,6 +65,7 @@ export default function MeetupDetailScreen() {
     try {
       await setAttendance(meetup.meetupId, next);
       await reload();
+      setAttendTick((n) => n + 1);
       setToast(next ? '참석으로 표시했어요' : '불참으로 표시했어요');
     } catch (e) {
       setToast(errorMessage(e));
@@ -68,6 +85,22 @@ export default function MeetupDetailScreen() {
       setToast(errorMessage(e));
     }
   };
+
+  // 모임 고치기 (크루장만): 성공하면 true (시트를 닫아요)
+  const save = async (values: { title: string; meetAt: number; place: string }) => {
+    try {
+      await editMeetup(meetup.meetupId, values);
+      await reload();
+      setToast('모임을 고쳤어요');
+      return true;
+    } catch (e) {
+      setToast(errorMessage(e));
+      return false;
+    }
+  };
+
+  const going = attendees?.filter((a) => a.status === 'ATTENDING') ?? [];
+  const notGoing = attendees?.filter((a) => a.status === 'ABSENT') ?? [];
 
   const mine = meetup.attending === null ? '아직 정하지 않았어요' : meetup.attending ? '참석해요' : '불참이에요';
 
@@ -90,10 +123,19 @@ export default function MeetupDetailScreen() {
           <InfoRow label="나는" value={mine} />
         </View>
 
+        {/* 누가 오는지. 아직 아무도 표시하지 않았으면 칸을 숨겨요 */}
+        {going.length > 0 ? <People title={`참석 ${going.length}명`} list={going} /> : null}
+        {notGoing.length > 0 ? <People title={`불참 ${notGoing.length}명`} list={notGoing} /> : null}
+
         {data.crew.iAmLeader ? (
-          <Pressable style={styles.delete} onPress={() => setConfirm(true)} accessibilityRole="button">
-            <Text style={styles.deleteText}>모임 지우기</Text>
-          </Pressable>
+          <View style={styles.leaderRow}>
+            <Pressable style={styles.delete} onPress={() => setEditing(true)} accessibilityRole="button">
+              <Text style={styles.editText}>모임 고치기</Text>
+            </Pressable>
+            <Pressable style={styles.delete} onPress={() => setConfirm(true)} accessibilityRole="button">
+              <Text style={styles.deleteText}>모임 지우기</Text>
+            </Pressable>
+          </View>
         ) : null}
       </ScrollView>
 
@@ -112,8 +154,33 @@ export default function MeetupDetailScreen() {
         onConfirm={remove}
         onCancel={() => setConfirm(false)}
       />
+      <MeetupEditSheet visible={editing} meetup={meetup} onClose={() => setEditing(false)} onSave={save} />
       <Toast message={toast} onHide={() => setToast('')} bottom={88 + insets.bottom} />
     </View>
+  );
+}
+
+/** "참석 3명" 제목 + 이름 줄들. 줄을 누르면 그 사람 프로필 */
+function People({ title, list }: { title: string; list: Attendee[] }) {
+  return (
+    <>
+      <Text style={styles.section}>{title}</Text>
+      <View style={styles.card}>
+        {list.map((a) => (
+          <Pressable
+            key={a.member.memberId}
+            style={styles.person}
+            onPress={() => router.push(`/member/${a.member.memberId}` as Href)}
+            accessibilityRole="button"
+            accessibilityLabel={`${a.member.nickname} 프로필 보기`}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{a.member.nickname.slice(0, 1)}</Text>
+            </View>
+            <Text style={styles.personName}>{a.member.nickname}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </>
   );
 }
 
@@ -165,6 +232,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderRadius: 16,
     backgroundColor: Palette.surface,
+  },
+  section: {
+    marginTop: 8,
+    fontSize: 16,
+    fontWeight: '800',
+    color: Palette.ink,
+  },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FCE3C3',
+  },
+  avatarText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  personName: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: Palette.ink,
+  },
+  leaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 28,
+  },
+  editText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
   },
   delete: {
     alignItems: 'center',

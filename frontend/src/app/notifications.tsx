@@ -9,7 +9,7 @@
  * - 알림 안 버튼은 서버에 바로 답해요: 친구 요청 수락 · 거절, 같이 달리기 참여하기 · 거절, 크루 모임 참석하기
  *   이미 답한 요청 · 약속, 이미 참석한 모임(친구 · 크루 탭에서 답한 것 포함)에는 버튼이 안 보여요
  */
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState, type ComponentType } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,9 +17,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BoltIcon, CommunityIcon, FlagIcon, HeartIcon, ProfileIcon, TrophyIcon } from '@/components/common/icons';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Toast } from '@/components/common/toast';
+import { requestFriendFocus } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
 import { errorMessage } from '@/lib/api';
 import { setAttendance } from '@/lib/crews';
+import { fetchFriendLocations } from '@/lib/live-location';
 import { acceptFriendRequest, acceptRunInvite, rejectFriendRequest, rejectRunInvite } from '@/lib/friends';
 import {
   canAnswer,
@@ -38,7 +40,10 @@ import {
 } from '@/lib/notifications';
 
 const SECTIONS = ['오늘', '이번 주', '이전'] as const;
-const NO_OPEN: OpenTargets = { friendRequests: [], invites: [], meetups: [] };
+const NO_OPEN: OpenTargets = { friendRequests: [], invites: [], meetups: [], requesters: {} };
+
+// 크루 공지 알림이 공지 번호를 가리키기 시작한 날. 그 전 알림은 크루 번호를 가리켜서 공지 상세를 열 수 없어요 (크루 탭으로 보내요)
+const NOTICE_LINK_FROM = new Date('2026-12-09T00:00:00').getTime();
 
 /** 알림 안 버튼 → 서버 요청(알림이 가리키는 번호로) + 끝나면 띄울 안내. 문구는 친구 · 크루 탭과 맞췄어요 */
 const ANSWERS: Record<string, { call: (id: number) => Promise<unknown>; done: string }> = {
@@ -111,11 +116,36 @@ export default function NotificationsScreen() {
     markRead(row.ids).catch(() => {}); // 못 바꿔도 다음에 다시 받을 때 빨간 점이 보일 뿐이라 넘어가요
   };
 
-  /** 알림을 누르면: 커뮤니티 → 그 글, 친구 → 친구 탭, 크루 → 크루 탭 */
-  const openRow = (row: NotiRow) => {
+  /**
+   * 알림을 누르면 그 알림이 말하는 곳까지 바로 가요.
+   * - 커뮤니티 → 그 글
+   * - 크루 모임 → 그 모임 상세, 크루 공지 → 그 공지 상세
+   * - 친구 요청(아직 답하지 않은 것) → 요청을 보낸 사람 프로필
+   * - 친구가 달리기 시작 → 홈 지도의 그 친구 위치 (이미 다 달렸으면 안내만)
+   * - 그 밖의 친구 알림 → 친구 탭, 크루 알림 → 크루 탭
+   */
+  const openRow = async (row: NotiRow) => {
     read(row);
+    const id = row.targetId;
     if (row.category === 'community') {
-      if (row.targetId !== null) router.push({ pathname: '/posts/[id]', params: { id: String(row.targetId) } });
+      if (id !== null) router.push({ pathname: '/posts/[id]', params: { id: String(id) } });
+    } else if (row.type === 'CREW_MEETUP' && id !== null) {
+      router.push(`/crew/meetup/${id}` as Href);
+    } else if (row.type === 'CREW_NOTICE' && id !== null && new Date(row.createdAt).getTime() >= NOTICE_LINK_FROM) {
+      router.push(`/crew/notice/${id}` as Href);
+    } else if (row.type === 'FRIEND_REQUEST' && id !== null && open.requesters[id] != null) {
+      router.push(`/member/${open.requesters[id]}` as Href);
+    } else if (row.type === 'FRIEND_RUN_START' && id !== null) {
+      // 알림이 가리키는 번호는 달리기 시작한 친구의 회원 번호예요. 지금도 달리는 중이면 위치를 받아 홈 지도로 가요
+      const running = await fetchFriendLocations()
+        .then((list) => list.find((f) => f.memberId === id))
+        .catch(() => undefined);
+      if (!running) {
+        setNotice('지금은 달리고 있지 않아요');
+        return;
+      }
+      requestFriendFocus({ lat: running.lat, lng: running.lng });
+      router.dismissTo('/');
     } else {
       // navigate는 탭을 하나 더 쌓아서, 알림 화면을 닫고 아래에 있는 탭으로 가요
       router.dismissTo(row.category === 'friend' ? '/friends' : '/crew');

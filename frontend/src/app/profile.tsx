@@ -8,6 +8,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { useLoginGate } from '@/components/common/login-sheet';
 import { hasToken } from '@/lib/api';
 import { fetchMe } from '@/lib/me';
 import { fetchMyRuns, type RunItem } from '@/lib/runs';
@@ -29,7 +30,6 @@ const COLORS = {
 
 const SAVED_COURSES_KEY = '@runkk_saved_courses';
 const MY_POSTS_KEY = '@runkk_my_posts';
-const FRIEND_CODE = 'RKK-4821';
 
 function getRunnerLevel(totalKm: number): string {
   if (totalKm >= 100) return '상급';
@@ -39,12 +39,16 @@ function getRunnerLevel(totalKm: number): string {
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  // 계정 없이 들어온 사람이 계정이 있어야 하는 메뉴(주간 목표 · 저장한 코스 · 일정 · 내가 쓴 글)를 누르면 로그인 안내 시트를 띄워요
+  const gate = useLoginGate();
   const [totalKm, setTotalKm] = useState(0);
   const [totalRuns, setTotalRuns] = useState(0);
   const [totalSec, setTotalSec] = useState(0);
   const [goalKm, setGoalKm] = useState(10);
   const [nickname, setNickname] = useState("");
   const [bio, setBio] = useState("");
+  // 내 친구 코드: 서버 내 정보(GET /api/members/me)에서 받아요. 계정 없이 들어왔으면 빈 값이라 코드 칸을 숨겨요
+  const [friendCode, setFriendCode] = useState("");
   const [savedCourseCount, setSavedCourseCount] = useState(0);
   const [myPostCount, setMyPostCount] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -55,6 +59,7 @@ export default function ProfileScreen() {
       if (meData) {
         setNickname(meData.nickname || "");
         setBio(meData.bio ?? "");
+        setFriendCode(meData.friendCode ?? "");
       }
       const [runs, goal, coursesRaw, postsRaw] = await Promise.all([
         fetchMyRuns().catch(() => [] as RunItem[]),
@@ -90,7 +95,7 @@ export default function ProfileScreen() {
 
   const handleCopyCode = async () => {
     try {
-      await Clipboard.setStringAsync(FRIEND_CODE);
+      await Clipboard.setStringAsync(friendCode);
     } catch {
       // 클립보드 미지원 환경 대비
     }
@@ -99,6 +104,7 @@ export default function ProfileScreen() {
   };
 
   const handleEditGoal = () => {
+    if (!gate.check()) return;
     router.push({ pathname: '/weekly-goal', params: { km: String(goalKm) } });
   };
 
@@ -128,7 +134,8 @@ export default function ProfileScreen() {
         <View style={styles.backButton} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {/* 아래는 폰의 내비게이션 바(안드로이드 뒤로 · 홈 버튼 줄)만큼 더 띄워서 마지막 메뉴가 가려지지 않게 해요 */}
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 36 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {/* 1. 흰색 프로필 카드 */}
         <View style={styles.profileCard}>
           <View style={styles.profileTopRow}>
@@ -148,19 +155,21 @@ export default function ProfileScreen() {
 
             <Pressable
               style={styles.editButton}
-              onPress={() => router.push('/profile-edit' as any)}
+              onPress={() => gate.check() && router.push('/profile-edit' as any)}
               accessibilityRole="button">
               <Text style={styles.editButtonText}>프로필 수정</Text>
             </Pressable>
           </View>
 
+          {friendCode ? (
           <View style={styles.friendCodeBox}>
             <Text style={styles.friendCodeLabel}>내 친구 코드</Text>
-            <Text style={styles.friendCodeValue}>{FRIEND_CODE}</Text>
+            <Text style={styles.friendCodeValue}>{friendCode}</Text>
             <Pressable onPress={handleCopyCode} hitSlop={8}>
               <Text style={styles.copyText}>{copied ? '복사됨' : '복사'}</Text>
             </Pressable>
           </View>
+          ) : null}
         </View>
 
         {/* 2. 검정 3단 요약 카드 (전체 누적 러닝 데이터 연동) */}
@@ -237,7 +246,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/saved-courses' as any)}
+            onPress={() => gate.check() && router.push('/saved-courses' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>저장한 코스</Text>
             <View style={styles.menuRight}>
@@ -250,7 +259,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/schedule' as any)}
+            onPress={() => gate.check() && router.push('/schedule' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>일정</Text>
             <View style={styles.menuRight}>
@@ -262,7 +271,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/my-posts' as any)}
+            onPress={() => gate.check() && router.push('/my-posts' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>내가 쓴 글</Text>
             <View style={styles.menuRight}>
@@ -284,6 +293,7 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      {gate.sheet}
     </View>
   );
 }

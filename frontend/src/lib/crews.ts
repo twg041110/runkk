@@ -162,6 +162,15 @@ export function addMeetup(crewId: number, meetup: { title: string; meetAt: numbe
   });
 }
 
+/** 모임 고치기 (크루장만): 이름 · 시간 · 장소 */
+export function editMeetup(meetupId: number, meetup: { title: string; meetAt: number; place: string }) {
+  return api('PUT', `/api/crews/meetups/${meetupId}`, {
+    runAt: toServerTime(new Date(meetup.meetAt)),
+    meetingPlace: meetup.place || null,
+    description: meetup.title,
+  });
+}
+
 /** 모임 지우기 (크루장만) */
 export const removeMeetup = (meetupId: number) => api('DELETE', `/api/crews/meetups/${meetupId}`);
 
@@ -170,5 +179,9 @@ export const setAttendance = (meetupId: number, attending: boolean) =>
 
 export const addNotice = (crewId: number, title: string, content: string) =>
   api('POST', `/api/crews/${crewId}/notices`, { title, content });
+
+/** 공지 고치기 (크루장만) */
+export const editNotice = (noticeId: number, title: string, content: string) =>
+  api('PUT', `/api/crews/notices/${noticeId}`, { title, content });
 
 export const removeNotice = (noticeId: number) => api('DELETE', `/api/crews/notices/${noticeId}`);
