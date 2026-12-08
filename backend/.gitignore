@@ -41,3 +41,6 @@ application-secret.yaml
 
 # 로컬 H2 DB 파일
 data/
+
+### 글 사진 (내 PC에서 올린 사진, 저장소에 올리지 않음) ###
+/uploads/

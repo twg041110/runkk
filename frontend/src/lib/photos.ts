@@ -1,0 +1,60 @@
+/**
+ * 글 사진: 앨범에서 고르기 · 줄이기 · 서버에 올리기 · 화면에 보일 주소 만들기
+ *
+ * - 고르기: expo-image-picker (폰 기본 사진 고르기 창. 요즘 폰은 이 창으로 고를 때 사진 권한을 따로 묻지 않아요)
+ * - 줄이기: expo-image-manipulator로 긴 쪽을 1080px로 줄이고 JPG로 바꿔요 (한 장에 보통 0.3MB 정도)
+ * - 올리기: POST /api/uploads (폼 칸 이름 file) → 서버가 "/uploads/파일이름"을 줘요. 이 주소를 글의 imageUrls에 넣어요
+ * - 보기: 서버 주소는 "/uploads/…"처럼 앞부분이 없어서 photoUrl()로 서버 주소를 붙여요 (서버 IP가 바뀌어도 그대로 쓸 수 있게)
+ */
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
+
+import { API_URL } from '@/constants/api';
+import { api } from '@/lib/api';
+
+export const MAX_PHOTOS = 10; // 글 하나에 붙일 수 있는 사진 수 (서버도 10장까지)
+const LONG_SIDE = 1080; // 줄인 사진의 긴 쪽 길이
+
+/** 사진 고르기 창을 열어요. 고른 사진의 폰 안 주소들 (취소하면 빈 목록) */
+export async function pickPhotos(limit: number): Promise<{ uri: string; width: number; height: number }[]> {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsMultipleSelection: true,
+    selectionLimit: limit,
+    orderedSelection: true, // 고른 순서대로
+    quality: 1, // 줄이기는 올릴 때 한 번만 해요
+  });
+  return result.canceled ? [] : result.assets.slice(0, limit).map((a) => ({ uri: a.uri, width: a.width, height: a.height }));
+}
+
+/** 이미 서버에 올라간 사진인지 ("/uploads/…") */
+export function isUploaded(photo: string) {
+  return photo.startsWith('/uploads/');
+}
+
+/** 화면에 보여 줄 주소: 서버 사진이면 서버 주소를 앞에 붙여요 */
+export function photoUrl(photo: string) {
+  return isUploaded(photo) ? `${API_URL}${photo}` : photo;
+}
+
+/** 폰 안 사진을 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요 */
+export async function uploadPhoto(photo: { uri: string; width: number; height: number }): Promise<string> {
+  const context = ImageManipulator.manipulate(photo.uri);
+  // 긴 쪽만 정해 주면 다른 쪽은 비율대로 맞춰져요. 크기를 모르거나(0) 이미 작으면 그대로 둬요
+  if (Math.max(photo.width, photo.height) > LONG_SIDE) {
+    context.resize(photo.width >= photo.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
+  }
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    // 웹은 파일 내용을 직접 넣어야 해요
+    form.append('file', await (await fetch(saved.uri)).blob(), 'photo.jpg');
+  } else {
+    // 폰은 { uri, name, type }을 넣으면 fetch가 파일을 읽어서 보내요
+    form.append('file', { uri: saved.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  }
+  return (await api<{ url: string }>('POST', '/api/uploads', form)).url;
+}

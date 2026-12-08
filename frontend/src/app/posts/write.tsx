@@ -6,23 +6,29 @@
  * - 주소에 board가 있으면 그 게시판으로 시작해요 (예: /posts/write?board=TIP)
  * - 주소에 id가 있으면 그 글을 고치는 화면이에요 (글 상세 ··· → 수정하기). 원래 글을 채워 두고, 버튼은 "저장"
  * - 러닝 기록 첨부: 내 러닝 기록 목록 시트에서 하나를 골라 붙여요 (붙인 기록은 X로 뗄 수 있어요)
- * - 사진 추가: 아직 준비 중이에요 (누르면 안내 팝업)
+ * - 사진 추가: 앨범에서 여러 장 골라요 (최대 10장). 버튼 아래 작은 사진들, 오른쪽 위 X로 빼요
+ *   등록할 때 새 사진만 줄여서 서버에 올리고(lib/photos.ts), 올린 주소들을 글과 같이 저장해요
  *
- * 서버 연결: 글쓰기 POST /api/posts, 수정 PUT /api/posts/{id}, 원래 글 GET /api/posts/{id}, 내 기록 GET /api/runs
+ * 서버 연결: 글쓰기 POST /api/posts, 수정 PUT /api/posts/{id}, 원래 글 GET /api/posts/{id}, 내 기록 GET /api/runs,
+ *   사진 올리기 POST /api/uploads
  */
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/common/bottom-sheet';
-import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ChevronDownIcon, CloseIcon, ImageIcon, TrendIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { BOARDS, findBoard, type BoardKey } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage } from '@/lib/api';
+import { MAX_PHOTOS, isUploaded, photoUrl, pickPhotos, uploadPhoto } from '@/lib/photos';
 import { fetchPost, savePost, type Page, type RunSummary } from '@/lib/posts';
+
+/** 붙인 사진 하나. 서버에 올린 사진은 uri가 "/uploads/…", 아직 안 올린 사진은 폰 안 주소 + 크기 */
+type Photo = { uri: string; width: number; height: number };
 
 /** 러닝 기록 한 줄: "12월 3일 · 5.2 km · 31분" */
 function recordLabel(r: RunSummary) {
@@ -45,7 +51,8 @@ export default function WriteScreen() {
   const [tries, setTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [photoNotice, setPhotoNotice] = useState(false); // 사진 추가 → "아직 준비 중이에요"
+  const [photos, setPhotos] = useState<Photo[]>([]); // 붙인 사진 (보이는 순서 = 글에 저장되는 순서)
+  const [uploading, setUploading] = useState(''); // "사진 올리는 중 1/3" (올리는 동안만)
 
   // 러닝 기록 고르기 시트
   const [pickRecord, setPickRecord] = useState(false);
@@ -64,6 +71,7 @@ export default function WriteScreen() {
         setContent(p.content);
         setRecord(p.record);
         setPlace(p.place);
+        setPhotos(p.photos.map((uri) => ({ uri, width: 0, height: 0 })));
         setLoaded(true);
       })
       .catch((e) => !cancelled && setLoadError(errorMessage(e)));
@@ -81,6 +89,11 @@ export default function WriteScreen() {
       .catch((e) => setRecordsError(errorMessage(e)));
   };
 
+  const addPhotos = async () => {
+    const picked = await pickPhotos(MAX_PHOTOS - photos.length);
+    if (picked.length > 0) setPhotos((now) => [...now, ...picked].slice(0, MAX_PHOTOS));
+  };
+
   const canPost = loaded && title.trim() !== '' && content.trim() !== '' && !saving;
 
   const submit = async () => {
@@ -88,13 +101,37 @@ export default function WriteScreen() {
     setSaving(true);
     setSaveError('');
     try {
+      // 아직 안 올린 사진만 하나씩 올려요. 올린 사진은 바로 서버 주소로 바꿔 둬서, 실패 뒤 다시 눌러도 또 올리지 않아요
+      const urls: string[] = [];
+      const total = photos.filter((p) => !isUploaded(p.uri)).length;
+      let done = 0;
+      for (const photo of photos) {
+        if (isUploaded(photo.uri)) {
+          urls.push(photo.uri);
+          continue;
+        }
+        done += 1;
+        setUploading(`사진 올리는 중 ${done}/${total}`);
+        const url = await uploadPhoto(photo);
+        urls.push(url);
+        setPhotos((now) => now.map((p) => (p === photo ? { ...p, uri: url } : p)));
+      }
+      setUploading('');
       const id = await savePost(
-        { boardType: board, title: title.trim(), content: content.trim(), runLocation: place, recordId: record?.recordId ?? null },
+        {
+          boardType: board,
+          title: title.trim(),
+          content: content.trim(),
+          runLocation: place,
+          recordId: record?.recordId ?? null,
+          imageUrls: urls,
+        },
         editId,
       );
       if (editId) router.back(); // 글 상세로 돌아가면 고친 글을 다시 받아요
       else router.replace({ pathname: '/posts/[id]', params: { id: String(id) } }); // 새 글은 그 글 상세로
     } catch (e) {
+      setUploading('');
       setSaveError(errorMessage(e));
       setSaving(false);
     }
@@ -169,11 +206,37 @@ export default function WriteScreen() {
               <TrendIcon color={Palette.ink} size={18} />
               <Text style={styles.attachLabel}>{record ? '다른 기록 고르기' : '러닝 기록 첨부'}</Text>
             </Pressable>
-            <Pressable style={styles.attachButton} onPress={() => setPhotoNotice(true)} accessibilityRole="button">
+            <Pressable
+              style={[styles.attachButton, photos.length >= MAX_PHOTOS && styles.attachOff]}
+              onPress={addPhotos}
+              disabled={photos.length >= MAX_PHOTOS || saving}
+              accessibilityRole="button">
               <ImageIcon color={Palette.ink} size={18} />
-              <Text style={styles.attachLabel}>사진 추가</Text>
+              <Text style={styles.attachLabel}>사진 추가{photos.length > 0 ? ` ${photos.length}/${MAX_PHOTOS}` : ''}</Text>
             </Pressable>
           </View>
+
+          {/* 붙인 사진: 작은 네모들, 오른쪽 위 X로 빼요 */}
+          {photos.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoRow}>
+              {photos.map((p, i) => (
+                <View key={`${p.uri}-${i}`} style={styles.photoBox}>
+                  <Image source={{ uri: photoUrl(p.uri) }} style={styles.photo} contentFit="cover" accessibilityLabel={`사진 ${i + 1}`} />
+                  {!saving && (
+                    <Pressable
+                      style={styles.photoRemove}
+                      onPress={() => setPhotos((now) => now.filter((x) => x !== p))}
+                      hitSlop={6}
+                      accessibilityRole="button"
+                      accessibilityLabel={`사진 ${i + 1} 빼기`}>
+                      <CloseIcon color={Palette.surface} size={12} />
+                    </Pressable>
+                  )}
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          {uploading !== '' && <Text style={styles.uploading}>{uploading}</Text>}
           {saveError !== '' && <Text style={styles.error}>{saveError}</Text>}
           <Text style={styles.notice}>커뮤니티 이용 규칙을 지켜주세요. 비방·광고성 글은 삭제될 수 있어요.</Text>
         </ScrollView>
@@ -231,16 +294,6 @@ export default function WriteScreen() {
           )}
         </ScrollView>
       </BottomSheet>
-
-      <ConfirmDialog
-        visible={photoNotice}
-        title="아직 준비 중이에요"
-        message="사진 올리기는 곧 쓸 수 있게 할게요."
-        confirmLabel="확인"
-        hideCancel
-        onConfirm={() => setPhotoNotice(false)}
-        onCancel={() => setPhotoNotice(false)}
-      />
     </View>
   );
 }
@@ -338,6 +391,39 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Palette.border,
     backgroundColor: Palette.surface,
+  },
+  attachOff: {
+    opacity: 0.45,
+  },
+  photoRow: {
+    gap: 8,
+    paddingTop: 6, // X 버튼이 위로 조금 튀어나와서
+    paddingRight: 6,
+  },
+  photoBox: {
+    width: 72,
+    height: 72,
+  },
+  photo: {
+    width: 72,
+    height: 72,
+    borderRadius: 12,
+    backgroundColor: Palette.border,
+  },
+  photoRemove: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Palette.ink,
+  },
+  uploading: {
+    fontSize: 13,
+    color: Palette.muted,
   },
   attachLabel: {
     fontSize: 13,

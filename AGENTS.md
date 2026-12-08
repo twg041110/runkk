@@ -68,6 +68,7 @@ runkk/
 | 컨테이너 | `runkk-backend-1`, `runkk-db-1` |
 | DB | MySQL 8.4, DB 이름 `runkk`, 시간대 Asia/Seoul |
 | DB 데이터 볼륨 | `runkk_db-data` (**지우면 서버 데이터 전부 사라짐**) |
+| 글 사진 볼륨 | `runkk_uploads` (컨테이너 `/app/uploads`, `UPLOAD_DIR`). 커뮤니티 글 사진 파일. **지우면 글 사진이 전부 사라짐** |
 | 배포 러너 | `~/actions-runner`, 라벨 `aws`, `svc.sh`로 서비스 등록(재부팅해도 자동 실행) |
 | 접속 방법 | EC2 콘솔 → 인스턴스 → **연결 → EC2 인스턴스 연결**(브라우저 터미널), 또는 키 파일 `runkk-key.pem`으로 SSH (키는 담당자만 보관, 공유 금지) |
 
@@ -233,7 +234,7 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
     - HOT 게시글은 좋아요 10개 이상(`constants/community.ts`의 `HOT_MIN_LIKES`)인 글만, 좋아요 많은 순(같으면 최근 글 먼저). 서버가 좋아요 순으로 주니까 앱에서 기준 미만을 빼요
     - 메인 `(tabs)/community/index.tsx`(HOT 2개 + 게시판 6개와 게시판별 최근 글 제목), 게시판 `community/board/[board].tsx`(최신순 · 인기순, 인기순이면 오른쪽 드롭다운으로 이번 주 · 전체), HOT `community/hot.tsx`(오늘 · 이번 주 · 전체, 서버 `period`), 내가 쓴 글 `community/mine.tsx`(GET /api/posts/me, 인기순은 앱에서 줄 세움)
     - 글 상세 `posts/[id].tsx`: 좋아요, 댓글 · 답글(한 단계) · 내 댓글 삭제, ··· 메뉴(내 글: 수정 · 삭제 / 남의 글: 신고(이유 고르기, POST /api/reports) · 차단(POST /api/blocks)). 크루 모집 글은 "크루 가입하러 가기" → 크루 탭(서버에서 글과 크루가 이어져 있지 않아서 크루 탭만 엶)
-    - 글쓰기 · 수정 `posts/write.tsx`(주소에 `id`가 있으면 수정): 러닝 기록 첨부는 내 기록(GET /api/runs)에서 고름. 사진 추가는 "아직 준비 중이에요" 팝업만
+    - 글쓰기 · 수정 `posts/write.tsx`(주소에 `id`가 있으면 수정): 러닝 기록 첨부는 내 기록(GET /api/runs)에서 고름. 사진 추가는 폰 사진 고르기 창(expo-image-picker)에서 여러 장(10장까지), 아래에 작은 네모로 보이고 X로 뺌. 등록할 때 새 사진만 긴 쪽 1080px JPG로 줄여서(expo-image-manipulator) POST /api/uploads로 올리고, 받은 주소들을 글 `imageUrls`로 저장(`lib/photos.ts`). 글 상세는 본문 아래 사진을 옆으로 밀어 넘김(4:3, 오른쪽 위 "1/3"), 글 목록(게시판 · HOT · 내가 쓴 글 · 검색)은 사진 있는 글 오른쪽에 첫 사진을 작게. 사진을 눌러 크게 보기는 없음. 서버 사진 주소는 `/uploads/…`라서 `photoUrl()`로 서버 주소를 붙여 보여 줌
     - 검색 `search/index.tsx`: GET /api/posts?keyword=. 최근 검색어는 폰에만 저장(AsyncStorage, 8개). 인기 검색어는 없앰
     - 계정 없이 들어오면 읽기 · 검색만 됩니다. 글쓰기 · 내가 쓴 글 · 좋아요 · 댓글 · ··· 메뉴는 "로그인이 필요해요" 시트(`components/common/login-sheet.tsx`, `useLoginGate`)가 뜹니다
     - 커뮤니티 "이번 주 챌린지" 배너는 없앴습니다(홈 주간 최고기록 챌린지와 겹쳐서, 2026-12-07 결정). Figma에는 남아 있지만 쓰지 않습니다
@@ -302,7 +303,7 @@ npx tsc --noEmit       # 타입 오류 확인 (커밋 전에 0개여야 함)
 
 1. **비밀 파일을 커밋하지 않습니다**: `.env`, `.env.local`, `application-secret.yaml`, 키 파일(`*.pem`, `*.jks`, `*.p12`, `*.key` 등).
 2. **비밀번호, 토큰, API 키, 서버 IP 주소를 저장소, 노션, 문서에 적지 않습니다.** 서버 주소는 팀 카톡으로만 공유합니다.
-3. **`docker compose down -v`, `docker volume rm runkk_db-data`를 실행하지 않습니다.** `-v`는 DB 데이터를 통째로 지웁니다. 재시작이 필요하면 `docker restart runkk-backend-1`을 씁니다.
+3. **`docker compose down -v`, `docker volume rm runkk_db-data` · `runkk_uploads`를 실행하지 않습니다.** `-v`는 DB 데이터와 글 사진을 통째로 지웁니다. 재시작이 필요하면 `docker restart runkk-backend-1`을 씁니다.
 4. **DB 포트(3306/3307)를 인터넷에 열지 않습니다.** AWS 보안 그룹에 추가하지 말고, `docker-compose.yml`의 DB 포트 `127.0.0.1:3307:3306`에서 `127.0.0.1:`을 지우지 않습니다. 보안 그룹은 22, 8080만 엽니다.
 5. **AWS 콘솔에서 사용자 확인 없이** 인스턴스 종료(Terminate), 탄력적 IP 릴리스, 플랜 업그레이드, AWS Organizations 가입을 하지 않습니다. 서버가 삭제되거나 요금이 청구될 수 있습니다.
 6. 서버 DB의 테이블이나 데이터를 지우는 명령(`DROP`, `DELETE`, `TRUNCATE`)을 **사용자 확인 없이 제안하거나 실행하지 않습니다.**
