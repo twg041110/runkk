@@ -8,6 +8,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { useLoginGate } from '@/components/common/login-sheet';
 import { hasToken } from '@/lib/api';
 import { fetchMe } from '@/lib/me';
 import { fetchMyRuns, type RunItem } from '@/lib/runs';
@@ -38,6 +39,8 @@ function getRunnerLevel(totalKm: number): string {
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  // 계정 없이 들어온 사람이 계정이 있어야 하는 메뉴(주간 목표 · 저장한 코스 · 일정 · 내가 쓴 글)를 누르면 로그인 안내 시트를 띄워요
+  const gate = useLoginGate();
   const [totalKm, setTotalKm] = useState(0);
   const [totalRuns, setTotalRuns] = useState(0);
   const [totalSec, setTotalSec] = useState(0);
@@ -101,6 +104,7 @@ export default function ProfileScreen() {
   };
 
   const handleEditGoal = () => {
+    if (!gate.check()) return;
     router.push({ pathname: '/weekly-goal', params: { km: String(goalKm) } });
   };
 
@@ -130,7 +134,8 @@ export default function ProfileScreen() {
         <View style={styles.backButton} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {/* 아래는 폰의 내비게이션 바(안드로이드 뒤로 · 홈 버튼 줄)만큼 더 띄워서 마지막 메뉴가 가려지지 않게 해요 */}
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 36 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {/* 1. 흰색 프로필 카드 */}
         <View style={styles.profileCard}>
           <View style={styles.profileTopRow}>
@@ -150,7 +155,7 @@ export default function ProfileScreen() {
 
             <Pressable
               style={styles.editButton}
-              onPress={() => router.push('/profile-edit' as any)}
+              onPress={() => gate.check() && router.push('/profile-edit' as any)}
               accessibilityRole="button">
               <Text style={styles.editButtonText}>프로필 수정</Text>
             </Pressable>
@@ -241,7 +246,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/saved-courses' as any)}
+            onPress={() => gate.check() && router.push('/saved-courses' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>저장한 코스</Text>
             <View style={styles.menuRight}>
@@ -254,7 +259,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/schedule' as any)}
+            onPress={() => gate.check() && router.push('/schedule' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>일정</Text>
             <View style={styles.menuRight}>
@@ -266,7 +271,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/my-posts' as any)}
+            onPress={() => gate.check() && router.push('/my-posts' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>내가 쓴 글</Text>
             <View style={styles.menuRight}>
@@ -288,6 +293,7 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
       </ScrollView>
+      {gate.sheet}
     </View>
   );
 }

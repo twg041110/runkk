@@ -168,7 +168,8 @@ export default function CrewScreen() {
           </>
         ) : data.state === 'pending' ? (
           <>
-            <CrewBanner crew={data.crew} />
+            {/* 승인을 기다리는 동안에도 칸을 누르면 그 크루의 정보 · 멤버를 볼 수 있어요 */}
+            <CrewBanner crew={data.crew} onOpen={() => open('/crew/info')} />
             <Text style={styles.muted}>가입 신청을 보냈어요. 크루장이 승인하면 모임과 공지를 볼 수 있어요.</Text>
             <View style={styles.dangerButtons}>
               <SmallButton
@@ -319,7 +320,7 @@ function joinLabel(joinType: JoinType) {
 function CrewBanner({ crew: detail, onOpen, onEdit }: { crew: CrewDetail; onOpen?: () => void; onEdit?: () => void }) {
   const crew = detail.crew;
   return (
-    // 칸을 누르면 크루 상세. 안쪽 "정보 수정"은 따로 눌려요. 가입 신청 중일 때는 onOpen이 없어서 안 눌려요
+    // 칸을 누르면 크루 상세. 안쪽 "정보 수정"은 따로 눌려요. onOpen이 없으면 안 눌려요
     <Pressable style={styles.banner} onPress={onOpen} disabled={!onOpen} accessibilityLabel={`${crew.name} 크루 정보 보기`}>
       <View style={styles.bannerTop}>
         <View style={styles.bannerTitle}>

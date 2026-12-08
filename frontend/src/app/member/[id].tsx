@@ -3,7 +3,7 @@
  *
  * 아직 친구가 아닌 사람의 프로필이에요.
  * - 사진 · 닉네임 · 레벨 · 지역 · 소개만 보여요. 친구 코드와 러닝 기록은 친구가 돼야 보여요 (서버가 주지 않아요)
- * - 친구 요청 보내기, 신고하기, 차단하기
+ * - 친구 요청 보내기, 신고하기, 차단하기 (차단하면 이 화면에 남아 "차단했어요" 안내와 푸는 곳을 알려 줘요)
  * - 이미 친구면 친구 상세(app/friend/[id].tsx)로 바꿔 열고, 나 자신이면 버튼 없이 프로필만 보여요
  *
  * 서버 요청은 lib/member-profile.ts
@@ -39,6 +39,7 @@ export default function MemberProfileScreen() {
   const [busy, setBusy] = useState(false); // 요청 · 차단을 보내는 중 (두 번 눌리지 않게)
   const [reportOpen, setReportOpen] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
+  const [blocked, setBlocked] = useState(false); // 이 화면에서 차단했는지 (차단하면 버튼들을 숨겨요)
 
   useEffect(() => {
     let alive = true; // 화면을 떠난 뒤에 도착한 결과는 버려요
@@ -85,9 +86,12 @@ export default function MemberProfileScreen() {
     setBusy(true);
     try {
       await blockMember(memberId);
-      router.back();
+      // 이 화면에 남아서 차단됐다고 알려 줘요 (들어온 곳이 여러 군데라, 돌아간 화면에서 안내를 띄우기 어려워요)
+      setBlocked(true);
+      setToast(`${view?.profile.nickname ?? ''} 님을 차단했어요`);
     } catch (e) {
       setToast(errorMessage(e));
+    } finally {
       setBusy(false);
     }
   };
@@ -120,7 +124,9 @@ export default function MemberProfileScreen() {
             {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
           </View>
 
-          {view.relation === 'other' ? (
+          {blocked ? (
+            <Text style={styles.hint}>차단한 회원이에요. 설정 &gt; 계정 관리 &gt; 차단한 친구에서 풀 수 있어요.</Text>
+          ) : view.relation === 'other' ? (
             <>
               <Text style={styles.hint}>러닝 기록은 친구가 되면 볼 수 있어요.</Text>
               <Pressable

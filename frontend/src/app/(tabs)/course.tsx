@@ -4,6 +4,7 @@
  * 서버에 있는 코스를 보여 줘요. 러닝 시작 > 코스 정하기와 같은 코스예요.
  * - 난이도(전체 / 초급 / 중급 / 상급)와 "저장한 코스만"으로 목록을 걸러요
  * - 맨 위 "추천 코스": 걸러진 코스 중 후기 별점이 가장 높은 코스. 별점이 같으면 후기가 많은 코스, 이번 주에 많이 달린 코스 순서예요
+ * - 상세 시트의 [이 코스로 달리기]는 러닝 코스 상세(app/run/course-detail.tsx)로, [자세히 보기]는 전체 화면 코스 상세(app/saved-courses/[id].tsx)로 가요 (지도 경로가 있는 코스만)
  * - 코스를 누르면 상세 시트가 열려서 지도에 코스 길(경로가 있는 코스만)을 노란 선으로 보여 주고, 저장, 후기 쓰기(별점 1~5 + 내용), 내 후기 지우기를 할 수 있어요
  * - 후기는 한 코스에 한 번만 쓸 수 있어요 (서버 규칙). 지우면 다시 쓸 수 있어요
  *
@@ -15,6 +16,7 @@
  *
  * 코스 목록 · 후기 보기는 계정 없이도 돼요. 저장 · 후기 쓰기 · 코스 등록은 로그인이 필요해요.
  */
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -437,6 +439,31 @@ function CourseDetail({ course, onToast, onChanged, needLogin, onClose }: Detail
         </View>
       ) : null}
 
+      {/* 지도 경로가 있는 코스만: 바로 달리거나, 전체 화면 상세(고도 · 이 코스를 달린 친구 · 친구와 함께)로 가요.
+          경로 없이 등록한 코스는 따라 달릴 길이 없어서 버튼을 숨겨요 */}
+      {extra && extra.route.length >= 2 ? (
+        <View style={styles.goRow}>
+          <Pressable
+            style={[styles.goButton, styles.goOutline]}
+            onPress={() => {
+              onClose();
+              router.push({ pathname: '/saved-courses/[id]', params: { id: String(course.courseId) } });
+            }}
+            accessibilityRole="button">
+            <Text style={styles.goOutlineText}>자세히 보기</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.goButton, styles.goMain]}
+            onPress={() => {
+              onClose();
+              router.push({ pathname: '/run/course-detail', params: { id: String(course.courseId) } });
+            }}
+            accessibilityRole="button">
+            <Text style={styles.goMainText}>이 코스로 달리기</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <PrimaryButton
         label={course.saved ? '저장 취소' : '코스 저장'}
         onPress={() => run(() => setCourseSaved(course.courseId, !course.saved), course.saved ? '저장을 취소했어요' : '코스를 저장했어요')}
@@ -802,6 +829,34 @@ const styles = StyleSheet.create({
   },
   reviewDelete: {
     alignSelf: 'flex-end',
+  },
+  goRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  goButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderRadius: 14,
+  },
+  goOutline: {
+    borderWidth: 1,
+    borderColor: Palette.border,
+    backgroundColor: Palette.surface,
+  },
+  goMain: {
+    backgroundColor: Palette.accent,
+  },
+  goOutlineText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  goMainText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Palette.ink,
   },
   deleteText: {
     fontSize: 13,

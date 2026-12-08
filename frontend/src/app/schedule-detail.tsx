@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Alert,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +8,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+// SafeAreaView는 react-native 것이 아니라 이쪽 것을 써요. react-native 것은 안드로이드에서 아무 일도 안 해서 화면 위아래가 잘려요
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { errorMessage } from '../lib/api';
 import { acceptRunInvite, cancelRunInvite, rejectRunInvite } from '../lib/friends';
@@ -33,6 +34,7 @@ export default function ScheduleDetailScreen() {
     subLocationSummary?: string;
     meetingPlace?: string;
     course?: string;
+    courseId?: string;
     targetPace?: string;
     inviter?: string;
     status?: string;
@@ -44,7 +46,8 @@ export default function ScheduleDetailScreen() {
   const dayTimeHeading = params.dayTimeHeading ?? '';
   const subLocationSummary = params.subLocationSummary ?? '';
   const meetingPlace = params.meetingPlace ?? '장소 미정';
-  const course = params.course ?? '장소 미정';
+  const course = params.course ?? '정하지 않았어요';
+  const courseId = params.courseId ? Number(params.courseId) : null; // 코스를 골라 보낸 약속이면 그 코스 번호
   const targetPace = params.targetPace ?? '자유 페이스';
   const inviter = params.inviter ?? '';
 
@@ -141,10 +144,15 @@ export default function ScheduleDetailScreen() {
             <Text style={styles.infoLabel}>만나는 곳</Text>
             <Text style={styles.infoValue}>{meetingPlace}</Text>
           </View>
-          <View style={styles.infoRow}>
+          {/* 코스를 골라 보낸 약속이면 코스 이름을 눌러 코스 상세(지도 · 거리 · 이 코스로 달리기)를 볼 수 있어요 */}
+          <TouchableOpacity
+            style={styles.infoRow}
+            disabled={courseId === null}
+            activeOpacity={0.7}
+            onPress={() => courseId !== null && router.push({ pathname: '/saved-courses/[id]', params: { id: String(courseId) } })}>
             <Text style={styles.infoLabel}>코스</Text>
-            <Text style={styles.infoValue}>{course}</Text>
-          </View>
+            <Text style={[styles.infoValue, courseId !== null && styles.infoLink]}>{course}</Text>
+          </TouchableOpacity>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>목표 페이스</Text>
             <Text style={styles.infoValue}>{targetPace}</Text>
@@ -306,6 +314,9 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: '700',
     color: '#17191C',
+  },
+  infoLink: {
+    textDecorationLine: 'underline',
   },
   friendsRow: {
     flexDirection: 'row',

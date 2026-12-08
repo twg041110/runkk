@@ -46,7 +46,7 @@ import {
 import { Palette } from '@/constants/theme';
 import { hasToken } from '@/lib/api';
 import { fetchMe, takeProfileNotice } from '@/lib/me';
-import { fetchMyRuns, type RunItem } from '@/lib/runs';
+import { fetchMyRuns, takeRunNotice, type RunItem } from '@/lib/runs';
 import { formatDuration, formatPace } from '@/utils/run-format';
 import { STORAGE_KEYS } from '@/utils/runStorage';
 
@@ -100,7 +100,8 @@ export function WeeklyView({ top, navigable = true }: { top?: ReactNode; navigab
       )
         .then((g) => !cancelled && setGoalKm(g))
         .catch(() => {});
-      const message = takeProfileNotice(); // 주간 목표 화면에서 저장하고 돌아오면 "주간 목표를 15km로 저장했어요"
+      // 주간 목표 화면에서 저장하고 돌아오면 "주간 목표를 15km로 저장했어요", 기록 상세에서 지우고 돌아오면 "기록을 삭제했어요"
+      const message = takeProfileNotice() || takeRunNotice();
       if (message) setNotice(message);
       return () => {
         cancelled = true;

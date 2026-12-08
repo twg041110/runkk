@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -10,7 +9,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// SafeAreaView는 react-native 것이 아니라 이쪽 것을 써요 (react-native 것은 안드로이드에서 아무 일도 안 해서 위가 잘려요)
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage } from '@/lib/api';
 import { setProfileNotice, updateMe } from '@/lib/me';
 import * as runsApi from '@/lib/runs';
@@ -62,7 +62,7 @@ export default function WeeklyGoalScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => router.back()}

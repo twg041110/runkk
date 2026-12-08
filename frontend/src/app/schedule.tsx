@@ -2,7 +2,6 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+// SafeAreaView는 react-native 것이 아니라 이쪽 것을 써요. react-native 것은 안드로이드에서 아무 일도 안 해서 화면 위아래가 잘려요
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { fetchFriendsScreen, RunInvite } from '../lib/friends';
 import { fetchCrewScreen, Meetup, setAttendance } from '../lib/crews';
@@ -32,6 +33,7 @@ type ScheduleItem = {
   subLocationSummary: string;
   meetingPlace: string;
   course: string;
+  courseId?: number | null; // 코스를 골라 보낸 약속이면 그 코스 번호
   targetPace: string;
   inviter: string;
   friends: { initial: string; name: string; isMe?: boolean }[];
@@ -106,7 +108,8 @@ function mapRunInviteToSchedule(inv: RunInvite): ScheduleItem {
     dayTimeHeading: p.dayTimeHeading,
     subLocationSummary: `${p.monthDayText} · ${place} · ${paceText}`,
     meetingPlace: place,
-    course: place,
+    course: inv.courseName ?? '정하지 않았어요',
+    courseId: inv.courseId,
     targetPace: paceText,
     inviter: inv.mine ? '나' : partnerName,
     friends: [
@@ -264,6 +267,11 @@ export default function ScheduleScreen() {
   };
 
   const openDetail = (item: ScheduleItem) => {
+    // 크루 모임은 크루 탭과 같은 모임 상세(참석자 이름 · 크루장 고치기)를 열어요. 같은 모임이 두 가지 화면으로 보이지 않게요
+    if (item.kind === 'crew') {
+      router.push(`/crew/meetup/${item.rawId}` as any);
+      return;
+    }
     router.push({
       pathname: '/schedule-detail' as any,
       params: {
@@ -275,6 +283,7 @@ export default function ScheduleScreen() {
         subLocationSummary: item.subLocationSummary,
         meetingPlace: item.meetingPlace,
         course: item.course,
+        courseId: item.courseId != null ? String(item.courseId) : '',
         targetPace: item.targetPace,
         inviter: item.inviter,
         // 아직 답하지 않은 약속인지 (일정 상세가 받은 약속에 수락 · 거절 버튼을 보여 줄 때 써요)

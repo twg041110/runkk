@@ -9,6 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LoadState } from '@/components/common/load-state';
 import { ScreenHeader } from '@/components/common/screen-header';
@@ -23,6 +24,7 @@ type BlockItem = { blockId: number; member: { memberId: number; nickname: string
 const blockedDate = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
 
 export default function BlockedFriendsScreen() {
+  const insets = useSafeAreaInsets(); // 목록 맨 아래를 폰 내비게이션 바만큼 띄워요
   const [list, setList] = useState<BlockItem[] | null>(null); // null = 받는 중
   const [loadError, setLoadError] = useState('');
   const [tries, setTries] = useState(0); // 다시 시도를 누르면 1씩 늘어서 다시 받아요
@@ -68,7 +70,7 @@ export default function BlockedFriendsScreen() {
       <FlatList
         data={list}
         keyExtractor={(item) => String(item.blockId)}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 + insets.bottom }]}
         ListHeaderComponent={
           <Text style={styles.guide}>
             차단한 친구는 내 기록과 러닝 중 상태를 볼 수 없고, 같이 달리기 초대도 보낼 수 없어요.

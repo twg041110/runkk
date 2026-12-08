@@ -14,8 +14,8 @@
  * 러닝 화면들은 홈 위에 투명하게 겹쳐 열려 있어서(app/_layout.tsx의 run 설정), 묶음 전체를 흐리게 하면 홈이 보여요.
  * 쓰는 법: const { closeToButton, fadeOut } = useRunClose();
  */
-import { router } from 'expo-router';
-import { createContext, use, useRef, type ReactNode } from 'react';
+import { router, useNavigation } from 'expo-router';
+import { createContext, use, useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
@@ -66,6 +66,20 @@ export function RunCloseProvider({ children }: { children: ReactNode }) {
 
   const goHome = () => router.dismissTo('/'); // 러닝 화면들을 모두 닫고 홈으로
 
+  // 홈 버튼이 아닌 곳(내 러닝 기록 · 코스 상세 등)에서 열었으면, 닫을 때 홈이 아니라 열기 전 화면으로 돌아가요.
+  // 여기서 navigation은 러닝 화면 묶음 바깥(앱 전체) 것이라, goBack 한 번에 러닝 화면들이 모두 닫혀요
+  const navigation = useNavigation();
+  const leave = () => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else goHome();
+  };
+  // 러닝 화면 묶음이 닫히면 버튼 위치를 지워요. 안 지우면 다음에 다른 곳에서 열었을 때도 홈 버튼으로 줄어드는 모션이 나와요
+  useEffect(() => {
+    return () => {
+      runButtonCenter.current = null;
+    };
+  }, []);
+
   const fadeOut = (after: () => void) => {
     if (busyRef.current) return;
     busyRef.current = true;
@@ -78,7 +92,7 @@ export function RunCloseProvider({ children }: { children: ReactNode }) {
 
   const closeToButton = () => {
     if (!runButtonCenter.current) {
-      fadeOut(goHome); // 버튼 위치를 모르면(버튼으로 안 열었으면) 그냥 흐려지며 닫아요
+      fadeOut(leave); // 홈 버튼으로 열지 않았으면 그냥 흐려지며 닫고, 열기 전 화면으로 돌아가요
       return;
     }
     if (busyRef.current) return;

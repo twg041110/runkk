@@ -26,6 +26,8 @@ type ServerInvite = {
   meetingPlace: string | null;
   targetPaceSec: number | null;
   status: 'PENDING' | 'ACCEPTED';
+  courseId?: number | null;
+  courseName?: string | null;
 };
 
 /** 같이 달리기 약속. mine: 내가 보낸 약속인지, other: 같이 달릴 상대 */
@@ -37,6 +39,9 @@ export type RunInvite = {
   meetingPlace: string;
   targetPaceSec: number | null;
   status: 'PENDING' | 'ACCEPTED';
+  // 코스를 골라 보낸 약속이면 그 코스 (코스 상세의 "친구와 함께"로 보낸 약속). 아니면 null
+  courseId: number | null;
+  courseName: string | null;
 };
 
 export type FriendsScreenData = {
@@ -55,6 +60,8 @@ const toInvite = (i: ServerInvite, mine: boolean): RunInvite => ({
   meetingPlace: i.meetingPlace ?? '',
   targetPaceSec: i.targetPaceSec,
   status: i.status,
+  courseId: i.courseId ?? null,
+  courseName: i.courseName ?? null,
 });
 
 /** 친구 화면에 필요한 것을 한 번에 받아요 */

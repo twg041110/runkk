@@ -367,7 +367,8 @@ public class CrewService {
         n.setTitle(req.title().trim());
         n.setContent(req.content().trim());
         notices.save(n);
-        notifyMembers(crewId, me, Notification.Type.CREW_NOTICE, c.getName() + " 공지", n.getTitle(), crewId);
+        // 알림이 가리키는 번호는 공지 번호 (앱이 알림을 누르면 그 공지 상세를 연다. 2026-12-09 전에는 크루 번호였다)
+        notifyMembers(crewId, me, Notification.Type.CREW_NOTICE, c.getName() + " 공지", n.getTitle(), n.getNoticeId());
         return CrewDto.Notice.of(n);
     }
 
