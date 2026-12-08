@@ -54,7 +54,7 @@ import {
   type RunInvite,
 } from '@/lib/friends';
 import { formatWhen, isPast, nextRoundTime } from '@/utils/when';
-import { photoUrl } from '@/lib/photos';
+import { serverPhotoUrl } from '@/lib/photos';
 
 // 친구 코드 모양: RKK- 뒤에 영문 대문자 · 숫자 4~8자 (서버의 friendCode와 같은 모양)
 const FRIEND_CODE = /^RKK-[A-Z0-9]{4,8}$/;
@@ -313,7 +313,7 @@ function Avatar({ member }: { member: MemberSimple }) {
   return (
     <View style={styles.avatar}>
       {member.profileImageUrl ? (
-        <Image source={photoUrl(member.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <Image source={serverPhotoUrl(member.profileImageUrl)} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
         <Text style={styles.avatarText}>{member.nickname.slice(0, 1)}</Text>
       )}

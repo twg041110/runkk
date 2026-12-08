@@ -20,7 +20,7 @@ import { ScreenHeader } from '@/components/common/screen-header';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage, type AvailableResponse } from '@/lib/api';
 import { fetchMe, setProfileNotice, takePickedRegion, updateMe, type Me } from '@/lib/me';
-import { pickProfilePhoto, photoUrl, uploadPhoto } from '@/lib/photos';
+import { pickProfilePhoto, serverPhotoUrl, uploadPhoto } from '@/lib/photos';
 
 const NICK_MAX = 12;
 const BIO_MAX = 30;
@@ -164,7 +164,7 @@ export default function ProfileEditScreen() {
               accessibilityLabel="프로필 사진 바꾸기">
               <Text style={styles.avatarText}>{nick.slice(0, 1)}</Text>
               {photo !== '' && (
-                <Image source={{ uri: typeof photo === 'string' ? photoUrl(photo) : photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                <Image source={typeof photo === 'string' ? serverPhotoUrl(photo) : photo.uri} style={StyleSheet.absoluteFill} contentFit="cover" />
               )}
             </Pressable>
             <View style={styles.photoLinks}>

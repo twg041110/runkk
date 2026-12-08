@@ -70,7 +70,15 @@ public class MemberService {
             }
             m.setNickname(nickname);
         }
-        setIfPresent(req.profileImageUrl(), m::setProfileImageUrl);
+        if (req.profileImageUrl() != null) {
+            // 프로필 사진은 우리 서버에 올린 사진("/uploads/파일이름")만 받아요. 빈 글자는 사진 빼기.
+            // 바깥 주소를 받으면 이 프로필을 보는 다른 사람의 폰이 그 주소에 접속하게 돼요
+            String url = req.profileImageUrl().trim();
+            if (!url.isEmpty() && !url.matches("/uploads/[A-Za-z0-9._-]+")) {
+                throw ApiException.badRequest("프로필 사진은 앱에서 올린 사진만 쓸 수 있어요.");
+            }
+            m.setProfileImageUrl(url.isEmpty() ? null : url);
+        }
         setIfPresent(req.bio(), m::setBio);
         setIfPresent(req.region(), m::setRegion);
         setIfPresent(req.gender(), m::setGender);

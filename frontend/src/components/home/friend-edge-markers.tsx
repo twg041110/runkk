@@ -16,7 +16,7 @@ import type MapView from 'react-native-maps';
 import { requestFriendFocus, useFriendFocus, useFriendLocations } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
 import type { FriendLocation } from '@/lib/live-location';
-import { photoUrl } from '@/lib/photos';
+import { serverPhotoUrl } from '@/lib/photos';
 
 /** 지도를 움직이는 동안 따라오도록 이 간격으로 친구가 화면 어디쯤인지 다시 계산해요 */
 const CHECK_EVERY_MS = 300;
@@ -117,7 +117,7 @@ export function FriendEdgeMarkers({ mapRef }: { mapRef: RefObject<MapView | null
           </View>
           <View style={styles.avatar}>
             {friend.profileImageUrl ? (
-              <Image source={{ uri: photoUrl(friend.profileImageUrl) }} style={styles.photo} contentFit="cover" />
+              <Image source={serverPhotoUrl(friend.profileImageUrl)} style={styles.photo} contentFit="cover" />
             ) : (
               <Text style={styles.initial}>{friend.nickname.slice(0, 1)}</Text>
             )}

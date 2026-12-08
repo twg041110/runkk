@@ -12,7 +12,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { hasToken } from '@/lib/api';
 import { fetchMe } from '@/lib/me';
-import { photoUrl } from '@/lib/photos';
+import { serverPhotoUrl } from '@/lib/photos';
 import { fetchMyRuns, type RunItem } from '@/lib/runs';
 import { formatPace } from '@/utils/run-format';
 import { STORAGE_KEYS } from '@/utils/runStorage';
@@ -145,7 +145,7 @@ export default function ProfileScreen() {
           <View style={styles.profileTopRow}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{(nickname.trim().charAt(0) || "러")}</Text>
-              {photo !== "" && <Image source={{ uri: photoUrl(photo) }} style={StyleSheet.absoluteFill} contentFit="cover" />}
+              {photo !== "" && <Image source={serverPhotoUrl(photo)} style={StyleSheet.absoluteFill} contentFit="cover" />}
             </View>
 
             <View style={styles.profileInfo}>

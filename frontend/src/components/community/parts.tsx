@@ -26,7 +26,7 @@ import { useLoginGate } from '@/components/common/login-sheet';
 import { avatarColor, findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import type { usePostPages } from '@/hooks/use-posts';
-import { photoUrl } from '@/lib/photos';
+import { serverPhotoUrl } from '@/lib/photos';
 import type { Post } from '@/lib/posts';
 
 export function TopBar({ title, right, onBack }: { title: string; right?: ReactNode; onBack?: () => void }) {
@@ -178,7 +178,7 @@ export function PostList({ posts, showBoard, fromSearch, empty = '아직 글이 
               </Text>
             </View>
           </View>
-          {p.thumbnail && <Image source={{ uri: photoUrl(p.thumbnail) }} style={styles.thumb} contentFit="cover" accessibilityLabel="첫 사진" />}
+          {p.thumbnail && <Image source={serverPhotoUrl(p.thumbnail)} style={styles.thumb} contentFit="cover" accessibilityLabel="첫 사진" />}
         </Pressable>
       ))}
     </View>
@@ -219,7 +219,7 @@ export function Avatar({ name, size = 36, photo }: { name: string; size?: number
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name) }]}>
       <Text style={[styles.avatarText, { fontSize: size * 0.4 }]}>{name.slice(0, 1)}</Text>
-      {photo ? <Image source={{ uri: photoUrl(photo) }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+      {photo ? <Image source={serverPhotoUrl(photo)} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
     </View>
   );
 }
