@@ -4,13 +4,14 @@
  * - SearchButton: 돋보기 (검색 화면으로). 누르면 검색창이 이 자리에서 옆으로 늘어나며 나타나요 (app/search.tsx)
  * - Chips: 최신순 · 인기순 같은 고르기 버튼 줄
  * - Dropdown: 누르면 바로 아래에 고르기 목록이 펼쳐지는 버튼 (게시판 인기순의 이번 주 · 전체)
- * - PostList: 글 목록 카드 (누르면 글 상세)
+ * - PostList: 글 목록 카드 (누르면 글 상세). 사진이 있는 글은 오른쪽에 첫 사진을 작게 보여 줘요
  * - PostPages: 서버에서 20개씩 받는 글 목록 (받는 중 · 오류 · 빈 목록 · "더 보기"까지)
  * - Avatar: 이름 첫 글자 동그라미
  * - WriteFab: 오른쪽 아래 + 버튼. 누르면 +가 반 바퀴쯤 돌아 X가 되고,
  *   "글쓰기 · 내가 쓴 글"이 버튼 자리에서 위로 올라오며 펼쳐져요 (Figma: 글쓰기 메뉴 오버레이)
  *   계정 없이 들어왔으면 메뉴를 눌렀을 때 "로그인이 필요해요" 시트가 떠요
  */
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -24,6 +25,7 @@ import { useLoginGate } from '@/components/common/login-sheet';
 import { avatarColor, findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import type { usePostPages } from '@/hooks/use-posts';
+import { photoUrl } from '@/lib/photos';
 import type { Post } from '@/lib/posts';
 
 export function TopBar({ title, right, onBack }: { title: string; right?: ReactNode; onBack?: () => void }) {
@@ -157,22 +159,25 @@ export function PostList({ posts, showBoard, fromSearch, empty = '아직 글이 
           onPress={() => router.push({ pathname: fromSearch ? '/search/post/[id]' : '/posts/[id]', params: { id: String(p.id) } })}
           accessibilityRole="button"
           accessibilityLabel={p.title}>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            {p.title}
-          </Text>
-          <Text style={styles.rowPreview} numberOfLines={1}>
-            {p.preview}
-          </Text>
-          <View style={styles.meta}>
-            <Text style={styles.metaText}>
-              {[showBoard ? findBoard(p.board)?.name : null, p.author, p.ago].filter(Boolean).join(' · ')} ·{' '}
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {p.title}
             </Text>
-            <HeartIcon color={Palette.hint} size={12} />
-            <Text style={styles.metaText}>
-              {' '}
-              {p.likes} · 댓글 {p.comments}
+            <Text style={styles.rowPreview} numberOfLines={1}>
+              {p.preview}
             </Text>
+            <View style={styles.meta}>
+              <Text style={styles.metaText}>
+                {[showBoard ? findBoard(p.board)?.name : null, p.author, p.ago].filter(Boolean).join(' · ')} ·{' '}
+              </Text>
+              <HeartIcon color={Palette.hint} size={12} />
+              <Text style={styles.metaText}>
+                {' '}
+                {p.likes} · 댓글 {p.comments}
+              </Text>
+            </View>
           </View>
+          {p.thumbnail && <Image source={{ uri: photoUrl(p.thumbnail) }} style={styles.thumb} contentFit="cover" accessibilityLabel="첫 사진" />}
         </Pressable>
       ))}
     </View>
@@ -421,8 +426,20 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.surface,
   },
   row: {
-    gap: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     paddingVertical: 14,
+  },
+  rowText: {
+    flex: 1,
+    gap: 4,
+  },
+  thumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 10,
+    backgroundColor: Palette.border,
   },
   rowLine: {
     borderTopWidth: 1,
