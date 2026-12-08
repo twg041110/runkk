@@ -43,16 +43,23 @@ export default function ProfileScreen() {
   const [totalRuns, setTotalRuns] = useState(0);
   const [totalSec, setTotalSec] = useState(0);
   const [goalKm, setGoalKm] = useState(10);
+  const [nickname, setNickname] = useState("");
+  const [bio, setBio] = useState("");
   const [savedCourseCount, setSavedCourseCount] = useState(0);
   const [myPostCount, setMyPostCount] = useState(0);
   const [copied, setCopied] = useState(false);
 
   const loadProfileData = useCallback(async () => {
     try {
+      const meData = hasToken() ? await fetchMe().catch(() => null) : null;
+      if (meData) {
+        setNickname(meData.nickname || "");
+        setBio(meData.bio ?? "");
+      }
       const [runs, goal, coursesRaw, postsRaw] = await Promise.all([
         fetchMyRuns().catch(() => [] as RunItem[]),
-        (hasToken()
-          ? fetchMe().then((me) => (me.weeklyGoalKm == null ? 10 : Number(me.weeklyGoalKm)))
+        (meData
+          ? Promise.resolve(meData.weeklyGoalKm == null ? 10 : Number(meData.weeklyGoalKm))
           : AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM).then((v) => (v ? Number(v) : 10))
         ).catch(() => 10),
         (hasToken() ? fetchSavedCourses().catch(() => []) : Promise.resolve([])),
@@ -126,22 +133,22 @@ export default function ProfileScreen() {
         <View style={styles.profileCard}>
           <View style={styles.profileTopRow}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>진</Text>
+              <Text style={styles.avatarText}>{(nickname.trim().charAt(0) || "러")}</Text>
             </View>
 
             <View style={styles.profileInfo}>
               <View style={styles.nameRow}>
-                <Text style={styles.nickname}>진환</Text>
+                <Text style={styles.nickname}>{nickname || "러너"}</Text>
                 <View style={styles.levelBadge}>
                   <Text style={styles.levelBadgeText}>{getRunnerLevel(totalKm)}</Text>
                 </View>
               </View>
-              <Text style={styles.bioText}>주 3회 달리는 러너</Text>
+              <Text style={styles.bioText}>{bio || "한 줄 소개를 입력해 보세요"}</Text>
             </View>
 
             <Pressable
               style={styles.editButton}
-              onPress={() => router.push('/settings/account' as any)}
+              onPress={() => router.push('/profile-edit' as any)}
               accessibilityRole="button">
               <Text style={styles.editButtonText}>프로필 수정</Text>
             </Pressable>
