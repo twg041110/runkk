@@ -20,6 +20,20 @@ spring:
         globally_quoted_identifiers: true
   jackson:
     time-zone: Asia/Seoul
+  mail:
+    # 이메일 인증 코드를 Gmail로 보내요. 서버에서는 .env 의 MAIL_USERNAME(보내는 Gmail 주소) · MAIL_PASSWORD(앱 비밀번호 16자리)
+    # 주소가 비어 있으면(내 PC · 테스트) 메일을 보내지 않고 runkk.auth.verify-code 하나만 통과시켜요 (auth/EmailCodeService)
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   servlet:
     multipart:
       # 글 사진 한 장 크기 (앱이 1080px로 줄여서 보내서 보통 0.3MB 정도예요)
@@ -32,7 +46,7 @@ runkk:
     secret: ${JWT_SECRET:}
     expire-days: 14
   auth:
-    # 이메일 인증 코드 (회원가입 · 비밀번호 찾기). 메일 보내기 기능이 생기기 전까지는 이 번호 하나만 통과시킨다.
+    # 이메일 인증 코드 (회원가입 · 비밀번호 찾기). 메일 설정(spring.mail.username)이 없을 때만 이 번호 하나를 통과시킨다.
     # 서버에서는 .env 의 AUTH_VERIFY_CODE 로 넣는다 (값은 팀 카톡으로만 공유, 저장소에 적지 않음). 비어 있으면 인증이 안 된다
     verify-code: ${AUTH_VERIFY_CODE:}
   ai:

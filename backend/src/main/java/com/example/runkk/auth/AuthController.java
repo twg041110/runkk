@@ -44,10 +44,17 @@ public class AuthController {
         return new AuthDto.AvailableResponse(service.nicknameAvailable(nickname));
     }
 
+    /** 이메일 인증 코드 메일 보내기 (회원가입 1단계 · 비밀번호 찾기). 보냈으면 204 */
+    @PostMapping("/send-code")
+    public ResponseEntity<Void> sendCode(@Valid @RequestBody AuthDto.SendCodeRequest req) {
+        service.sendCode(req);
+        return ResponseEntity.noContent().build();
+    }
+
     /** 이메일 인증 코드가 맞으면 204, 틀리면 400 */
     @PostMapping("/verify-code")
     public ResponseEntity<Void> verifyCode(@Valid @RequestBody AuthDto.VerifyCodeRequest req) {
-        service.verifyCode(req.code());
+        service.verifyCode(req.email(), req.code());
         return ResponseEntity.noContent().build();
     }
 
