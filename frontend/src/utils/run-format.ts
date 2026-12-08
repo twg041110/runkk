@@ -47,7 +47,7 @@ export function toServerTime(date: Date) {
 
 /**
  * 소모 칼로리 (대략값): 1km 달릴 때마다 몸무게(kg) × 1.036 kcal
- * TODO: 지금은 몸무게를 65kg으로 가정해요. 서버 내 정보(weightKg)를 받으면 그 값으로 바꿔요.
+ * 몸무게를 모르면(안 넣었거나 계정 없이) 65kg으로 계산해요.
  */
 export function estimateCalories(meters: number, weightKg = 65) {
   return Math.round((meters / 1000) * weightKg * 1.036);

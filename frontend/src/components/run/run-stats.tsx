@@ -10,12 +10,15 @@
  * - 'distance'(기본): 큰 숫자 = 거리, 카드 = 시간 · 평균 페이스 · 칼로리
  * - 'time': 큰 숫자 = 시간, 카드 = 거리 · 평균 페이스 · 칼로리 (시간 목표 러닝, 목표 결과 "기록")
  * remainingM: 있으면 칼로리 카드 대신 "남은 거리" 카드를 보여 줘요 (코스 러닝 중)
+ * 칼로리는 내 정보의 몸무게로 계산해요 (서버도 기록을 저장할 때 같은 식으로 계산). 몸무게가 없거나 계정 없이면 65kg
  */
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
+import { hasToken } from '@/lib/api';
+import { fetchMe } from '@/lib/me';
 import { estimateCalories, formatDistance, formatDuration, formatPace } from '@/utils/run-format';
 
 type Props = {
@@ -33,6 +36,16 @@ export function RunStats({ distanceM, elapsedSec, label, primary = 'distance', b
   const { settings } = useSettings();
   const unit = settings.distanceUnit; // 설정 → 거리 단위 (km / mi)
   const isTime = primary === 'time';
+  const [weightKg, setWeightKg] = useState<number>(); // 비어 있으면 estimateCalories가 65kg으로 계산해요
+
+  useEffect(() => {
+    if (!hasToken()) return;
+    fetchMe()
+      .then((me) => {
+        if (me.weightKg) setWeightKg(Number(me.weightKg));
+      })
+      .catch(() => {}); // 못 받으면 65kg으로 계산해요
+  }, []);
 
   return (
     <View style={styles.wrap}>
@@ -58,7 +71,7 @@ export function RunStats({ distanceM, elapsedSec, label, primary = 'distance', b
         )}
         <StatCard title="평균 페이스" value={formatPace(distanceM, elapsedSec, unit)} />
         {remainingM === undefined ? (
-          <StatCard title="칼로리" value={String(estimateCalories(distanceM))} unit="kcal" />
+          <StatCard title="칼로리" value={String(estimateCalories(distanceM, weightKg))} unit="kcal" />
         ) : (
           <StatCard title="남은 거리" value={formatDistance(remainingM, unit)} unit={unit} />
         )}
