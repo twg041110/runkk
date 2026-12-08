@@ -4,7 +4,7 @@
  * 서버: GET /api/notifications (최신 것부터), GET /api/notifications/unread-count,
  *       PATCH /api/notifications/{id}/read, PATCH /api/notifications/read-all
  * 서버 문구는 "새 친구 요청"처럼 짧아서, 여기서 종류마다 Figma 문장으로 바꿔요 (describe).
- * - 카테고리: 친구(친구 요청 · 같이 달리기) · 크루 · 커뮤니티(댓글 · 좋아요). 러닝 알림은 없어요 (12/07 결정)
+ * - 카테고리: 친구(친구 요청 · 같이 달리기) · 크루 · 커뮤니티(댓글 · 좋아요 · HOT 게시글). 러닝 알림은 없어요 (12/07 결정)
  * - 같은 글의 좋아요는 하나로 묶어요: "내 글에 좋아요 12개가 달렸어요" (groupLikes)
  * - 묶음: 오늘 · 이번 주(월요일부터) · 이전 (sectionOf), 시간: "10분 전" · "어제" · "2일 전" (timeAgo)
  * - 알림 안 버튼(수락 · 거절 · 참여하기 · 참석하기)은 아직 답하지 않은 것에만 보여요 (fetchOpenTargets, canAnswer)
@@ -24,7 +24,8 @@ export type NotiType =
   | 'CREW_NOTICE'
   | 'CREW_MEETUP'
   | 'COMMENT'
-  | 'LIKE';
+  | 'LIKE'
+  | 'HOT_POST';
 
 /** 서버 알림 하나 (backend NotificationService.Item). targetId: 친구 요청 · 초대 · 크루 · 모임 · 글 번호 */
 export type Noti = {
@@ -144,6 +145,8 @@ export function describe(n: Noti): Omit<NotiRow, 'ids' | 'read' | 'createdAt' | 
       };
     case 'LIKE': // 서버: 내용 "닉네임님이 내 글을 좋아해요: 글 제목" (몇 개인지는 groupLikes에서)
       return { ...base, category: 'community', title: '내 글에 좋아요가 달렸어요', desc: `‘${afterColon(n.content)}’` };
+    case 'HOT_POST': // 서버: 내용 "내 글이 HOT 게시글에 올랐어요: 글 제목" (좋아요가 처음 10개가 될 때 한 번)
+      return { ...base, category: 'community', title: '내 글이 HOT 게시글에 올랐어요', desc: `‘${afterColon(n.content)}’` };
   }
 }
 

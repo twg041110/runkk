@@ -162,7 +162,7 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| GET | `/api/notifications` | 알림 목록입니다. 설정에서 끈 종류의 알림은 만들어지지 않습니다. |
+| GET | `/api/notifications` | 알림 목록입니다. 설정에서 끈 종류의 알림은 만들어지지 않습니다. 내 글의 좋아요가 처음으로 10개가 되면 `HOT_POST` 알림이 한 번 옵니다(`targetId` = 글 번호, 설정 `notifyHotPost`). |
 | GET | `/api/notifications/unread-count` | 안 읽은 알림 수입니다. 응답은 `{ count }`입니다. |
 | PATCH | `/api/notifications/{id}/read`, `/api/notifications/read-all` | 알림을 읽음으로 표시합니다. |
 | GET | `/api/blocks` | 내가 차단한 사람 목록입니다. |
