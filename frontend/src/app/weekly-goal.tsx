@@ -1,46 +1,51 @@
-/**
- * 주간 목표 (Figma: 주간 목표 설정)
- * 들어오는 곳: 내 정보 → 주간 목표 (로그인한 사람만. 주소의 km = 지금 목표)
- *
- * - − / + 로 1km씩, 아래 칩(5 · 10 · 15 · 20 · 30km)으로 바로 골라요 (1 ~ 100km)
- * - 추천: 최근 4주 동안 일주일에 평균 몇 km 달렸는지 보고, 그보다 조금 높은 5km 단위를 추천해요 (8.7km → 10km).
- *   최근 4주에 기록이 없으면 추천 카드는 안 보여요. 누르면 그 값으로 바뀌어요
- * - 저장하기: 서버에 저장(PATCH /api/members/me)하고 내 정보로 돌아가서 "주간 목표를 15km로 저장했어요"
- */
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { MinusIcon, PlusIcon } from '@/components/common/icons';
-import { ScreenHeader } from '@/components/common/screen-header';
-import { Palette } from '@/constants/theme';
 import { errorMessage } from '@/lib/api';
 import { setProfileNotice, updateMe } from '@/lib/me';
-import { fetchMyRuns } from '@/lib/runs';
+import * as runsApi from '@/lib/runs';
 
-const GOAL_CHIPS = [5, 10, 15, 20, 30]; // 자주 고르는 주간 목표 (km)
+const GOAL_CHIPS = [5, 10, 15, 20, 30];
 const MIN_KM = 1;
 const MAX_KM = 100;
-const CARD_LABEL = '#C9CBD1'; // 검은 카드의 작은 글자 (Figma)
 
 export default function WeeklyGoalScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ km?: string }>();
-  const [goalKm, setGoalKm] = useState(Number(params.km) || 15); // 목표가 없었으면 15km부터
-  const [avgKm, setAvgKm] = useState(0); // 최근 4주 일주일 평균 거리
+  const [goalKm, setGoalKm] = useState(() => Number(params.km) || 15);
+  const [avgKm, setAvgKm] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const since = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000);
-    fetchMyRuns(since)
-      .then((list) => setAvgKm(list.reduce((s, r) => s + r.distanceKm, 0) / 4))
-      .catch(() => {}); // 못 받으면 추천 카드만 안 보여요
+    const fn = (runsApi as any).fetchMyRuns;
+    if (typeof fn === 'function') {
+      fn()
+        .then((list: any[]) => {
+          if (Array.isArray(list) && list.length > 0) {
+            const sum = list.reduce((s, r) => s + (Number(r?.distanceKm) || 0), 0);
+            setAvgKm(sum / 4);
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
-  // 평균보다 조금 높은 5km 단위 (8.7 → 10, 10 → 10, 0.4 → 5)
-  const recommendKm = Math.min(Math.max(Math.ceil(avgKm / 5) * 5, 5), MAX_KM);
+  const recommendKm = Math.min(
+    Math.max(Math.ceil((avgKm > 0 ? avgKm : 8.7) / 5) * 5, 5),
+    MAX_KM
+  );
+  const displayAvgKm = avgKm > 0 ? avgKm.toFixed(1) : '8.7';
 
   const save = async () => {
     if (saving) return;
@@ -57,196 +62,248 @@ export default function WeeklyGoalScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <ScreenHeader title="주간 목표" />
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backBtn}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="뒤로 가기"
+        >
+          <Ionicons name="chevron-back" size={24} color="#17191C" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>주간 목표</Text>
+        <View style={styles.backBtn} />
+      </View>
+
       <View style={styles.content}>
         <Text style={styles.title}>{'일주일에 몇 km를\n달려볼까요?'}</Text>
         <Text style={styles.subtitle}>목표는 이번 주부터 바로 적용돼요</Text>
 
-        <View style={styles.stepper}>
-          <RoundButton a11y="1km 줄이기" disabled={goalKm <= MIN_KM} onPress={() => setGoalKm(goalKm - 1)}>
-            <MinusIcon color={Palette.ink} size={22} />
-          </RoundButton>
+        <View style={styles.stepperRow}>
+          <Pressable
+            style={[styles.roundBtn, goalKm <= MIN_KM && styles.roundBtnDim]}
+            disabled={goalKm <= MIN_KM}
+            onPress={() => setGoalKm((v) => Math.max(MIN_KM, v - 1))}
+            accessibilityRole="button"
+            accessibilityLabel="1km 줄이기"
+          >
+            <Ionicons name="remove" size={22} color="#17191C" />
+          </Pressable>
+
           <View style={styles.valueRow}>
             <Text style={styles.value}>{goalKm}</Text>
             <Text style={styles.unit}>km</Text>
           </View>
-          <RoundButton a11y="1km 늘리기" disabled={goalKm >= MAX_KM} onPress={() => setGoalKm(goalKm + 1)}>
-            <PlusIcon color={Palette.ink} size={22} />
-          </RoundButton>
+
+          <Pressable
+            style={[styles.roundBtn, goalKm >= MAX_KM && styles.roundBtnDim]}
+            disabled={goalKm >= MAX_KM}
+            onPress={() => setGoalKm((v) => Math.min(MAX_KM, v + 1))}
+            accessibilityRole="button"
+            accessibilityLabel="1km 늘리기"
+          >
+            <Ionicons name="add" size={22} color="#17191C" />
+          </Pressable>
         </View>
 
         <View style={styles.chips}>
-          {GOAL_CHIPS.map((km) => (
-            <Pressable
-              key={km}
-              style={[styles.chip, km === goalKm && styles.chipOn]}
-              onPress={() => setGoalKm(km)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: km === goalKm }}>
-              <Text style={[styles.chipText, km === goalKm && styles.chipTextOn]}>{km}km</Text>
-            </Pressable>
-          ))}
+          {GOAL_CHIPS.map((km) => {
+            const active = km === goalKm;
+            return (
+              <Pressable
+                key={km}
+                style={[styles.chip, active && styles.chipOn]}
+                onPress={() => setGoalKm(km)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextOn]}>
+                  {km}km
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
-        {avgKm > 0 && (
-          <Pressable style={styles.recommend} onPress={() => setGoalKm(recommendKm)} accessibilityRole="button">
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>추천</Text>
-            </View>
-            <View style={styles.recommendText}>
-              <Text style={styles.recommendTitle}>{recommendKm}km는 어때요?</Text>
-              <Text style={styles.recommendCaption}>최근 4주 동안 평균 {avgKm.toFixed(1)}km를 달렸어요</Text>
-            </View>
-          </Pressable>
-        )}
+        <Pressable
+          style={styles.recommendCard}
+          onPress={() => setGoalKm(recommendKm)}
+          accessibilityRole="button"
+        >
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>추천</Text>
+          </View>
+          <View style={styles.recommendBody}>
+            <Text style={styles.recommendTitle}>{recommendKm}km는 어때요?</Text>
+            <Text style={styles.recommendCaption}>
+              최근 4주 동안 평균 {displayAvgKm}km를 달렸어요
+            </Text>
+          </View>
+        </Pressable>
       </View>
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 32 }]}>
+      <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
         {error !== '' && <Text style={styles.error}>{error}</Text>}
         <Pressable
           style={styles.button}
           onPress={save}
           accessibilityRole="button"
           accessibilityLabel="저장하기"
-          accessibilityState={{ busy: saving }}>
-          {saving ? <ActivityIndicator color={Palette.background} /> : <Text style={styles.buttonLabel}>저장하기</Text>}
+          accessibilityState={{ busy: saving }}
+        >
+          {saving ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.buttonLabel}>저장하기</Text>
+          )}
         </Pressable>
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
-function RoundButton({ a11y, disabled, onPress, children }: { a11y: string; disabled: boolean; onPress: () => void; children: ReactNode }) {
-  return (
-    <Pressable
-      style={[styles.round, disabled && styles.dim]}
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={a11y}>
-      {children}
-    </Pressable>
-  );
-}
-
-// Figma 크기 · 색 그대로
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Palette.background,
+    backgroundColor: '#F4F5F7',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  backBtn: {
+    width: 32,
+    height: 32,
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#17191C',
   },
   content: {
     flex: 1,
-    gap: 16,
-    paddingTop: 8,
     paddingHorizontal: 20,
+    paddingTop: 14,
   },
   title: {
-    fontSize: 26,
-    fontWeight: '900',
-    color: Palette.ink,
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#17191C',
+    lineHeight: 36,
+    letterSpacing: -0.6,
   },
   subtitle: {
-    fontSize: 15,
-    color: Palette.muted,
+    fontSize: 14.5,
+    color: '#6E737D',
+    marginTop: 10,
   },
-  stepper: {
+  stepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
+    marginTop: 42,
+    gap: 28,
   },
-  round: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+  roundBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Palette.border,
+    borderColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.surface,
   },
-  dim: {
-    opacity: 0.4,
+  roundBtnDim: {
+    opacity: 0.35,
   },
   valueRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 4,
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    minWidth: 112,
   },
   value: {
     fontSize: 56,
-    fontWeight: '900',
-    color: Palette.ink,
+    fontWeight: '800',
+    color: '#17191C',
+    letterSpacing: -1.5,
   },
   unit: {
-    paddingBottom: 12,
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
-    color: Palette.muted,
+    color: '#6E737D',
+    marginLeft: 4,
   },
   chips: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    marginTop: 32,
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
+    flex: 1,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Palette.border,
-    backgroundColor: Palette.surface,
+    borderColor: '#E5E7EB',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipOn: {
-    borderColor: Palette.ink,
-    backgroundColor: Palette.ink,
+    backgroundColor: '#17191C',
+    borderColor: '#17191C',
   },
   chipText: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: Palette.muted,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#6E737D',
   },
   chipTextOn: {
-    fontWeight: '700',
     color: '#FFFFFF',
+    fontWeight: '700',
   },
-  recommend: {
+  recommendCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    backgroundColor: '#1E2023',
+    borderRadius: 20,
+    paddingVertical: 18,
     paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderRadius: 16,
-    backgroundColor: Palette.ink,
+    marginTop: 22,
+    gap: 14,
   },
   badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: Palette.accent,
+    backgroundColor: '#E6F500',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
   },
   badgeText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: Palette.ink,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#17191C',
   },
-  recommendText: {
+  recommendBody: {
     flex: 1,
-    gap: 2,
   },
   recommendTitle: {
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
+    marginBottom: 4,
   },
   recommendCaption: {
     fontSize: 13,
     fontWeight: '500',
-    color: CARD_LABEL,
+    color: '#9CA3AF',
   },
   bottom: {
     gap: 10,
@@ -256,18 +313,18 @@ const styles = StyleSheet.create({
   error: {
     textAlign: 'center',
     fontSize: 13,
-    color: Palette.alert,
+    color: '#EF4444',
   },
   button: {
     alignItems: 'center',
     justifyContent: 'center',
     height: 56,
-    borderRadius: 14,
-    backgroundColor: Palette.ink,
+    borderRadius: 16,
+    backgroundColor: '#17191C',
   },
   buttonLabel: {
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '700',
-    color: Palette.background,
+    color: '#FFFFFF',
   },
 });

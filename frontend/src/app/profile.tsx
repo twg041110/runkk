@@ -1,3 +1,4 @@
+import { fetchSavedCourses } from '@/lib/courses';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
@@ -53,7 +54,7 @@ export default function ProfileScreen() {
           ? fetchMe().then((me) => (me.weeklyGoalKm == null ? 10 : Number(me.weeklyGoalKm)))
           : AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM).then((v) => (v ? Number(v) : 10))
         ).catch(() => 10),
-        AsyncStorage.getItem(SAVED_COURSES_KEY),
+        (hasToken() ? fetchSavedCourses().catch(() => []) : Promise.resolve([])),
         AsyncStorage.getItem(MY_POSTS_KEY),
       ]);
 
@@ -65,7 +66,7 @@ export default function ProfileScreen() {
       setTotalSec(durationSum);
       setGoalKm(goal);
 
-      const courses = coursesRaw ? JSON.parse(coursesRaw) : [];
+      const courses = Array.isArray(coursesRaw) ? coursesRaw : [];
       const posts = postsRaw ? JSON.parse(postsRaw) : [];
       setSavedCourseCount(Array.isArray(courses) ? courses.length : 0);
       setMyPostCount(Array.isArray(posts) ? posts.length : 0);
@@ -91,37 +92,7 @@ export default function ProfileScreen() {
   };
 
   const handleEditGoal = () => {
-    Alert.alert('주간 목표 설정', '매주 달릴 목표 거리를 선택하세요', [
-      {
-        text: '10 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '10');
-          setGoalKm(10);
-        },
-      },
-      {
-        text: '15 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '15');
-          setGoalKm(15);
-        },
-      },
-      {
-        text: '20 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '20');
-          setGoalKm(20);
-        },
-      },
-      {
-        text: '30 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '30');
-          setGoalKm(30);
-        },
-      },
-      { text: '취소', style: 'cancel' },
-    ]);
+    router.push({ pathname: '/weekly-goal', params: { km: String(goalKm) } });
   };
 
   const avgPaceText =
