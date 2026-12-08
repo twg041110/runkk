@@ -40,7 +40,7 @@ export default function AppTabs() {
               <RunButton />
             </TabTrigger>
             <TabTrigger name="friends" href="/friends" asChild>
-              <TabButton label="친구와 러닝" Icon={FriendsIcon} />
+              <TabButton label="친구" Icon={FriendsIcon} />
             </TabTrigger>
             <TabTrigger name="crew" href="/crew" asChild>
               <TabButton label="크루" Icon={FlagIcon} />
@@ -124,9 +124,9 @@ function RunButton({ isFocused, onPress, ...props }: TriggerProps) {
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.08 * runButtonPulse.get() }] }));
 
   const openRun = () => {
-    // 버튼 칸의 화면 위치를 재서 원의 가운데를 구해요 (원은 칸 위쪽으로 21 튀어나와 있고 지름 82)
+    // 버튼 칸의 화면 위치를 재서 원의 가운데를 구해요 (원은 칸 위쪽으로 10 튀어나와 있고 지름 64)
     cellRef.current?.measureInWindow((x, y, width) => {
-      const center = { x: x + width / 2, y: y - 21 + 41 };
+      const center = { x: x + width / 2, y: y - 10 + 32 };
       runButtonCenter.current = center; // 닫을 때 원이 이 자리로 줄어들어요 (run-close.tsx)
       router.push({ pathname: '/run', params: { rx: String(center.x), ry: String(center.y) } });
     });
@@ -181,11 +181,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
   },
+  // 탭 하나의 자리. 글자 수와 상관없이 모든 탭이 같은 크기라서 덮는 사각형도 크기가 같아요
   tab: {
+    alignSelf: 'stretch',
+    height: 50,
+    marginHorizontal: 3,
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 3,
-    paddingVertical: 7,
-    paddingHorizontal: 8,
   },
   // 보고 있는 탭을 덮는 검은 사각형 (tab과 같은 자리 · 같은 배치라서 아이콘과 글씨가 딱 겹쳐요)
   tabCover: {
@@ -208,22 +211,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Palette.background,
   },
-  // 가운데 버튼의 바깥 원: 화면 배경색 테두리(두께 5)라서 띠에서 살짝 떨어져 보여요
+  // 가운데 버튼의 바깥 원: 화면 배경색 테두리(두께 4)라서 띠에서 살짝 떨어져 보여요
+  // 옆 탭의 검은 사각형과 겹치지 않게 탭 한 칸 너비보다 작게 둬요
   runButton: {
-    width: 82,
-    height: 82,
-    marginTop: -21,
-    borderRadius: 41,
+    width: 64,
+    height: 64,
+    marginTop: -10,
+    borderRadius: 32,
     backgroundColor: Palette.background,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: '0px 12px 20px -10px rgba(31, 36, 48, 0.5)',
   },
-  // 가운데 버튼의 안쪽 원 (지름 72)
+  // 가운데 버튼의 안쪽 원 (지름 56)
   runCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: Palette.ink,
     alignItems: 'center',
     justifyContent: 'center',
@@ -233,7 +237,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.muted,
   },
   runLabel: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
     color: Palette.background,
   },
