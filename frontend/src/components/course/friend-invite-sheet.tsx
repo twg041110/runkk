@@ -8,10 +8,12 @@
  *   [OO님에게 초대 보내기] → 서버에 코스 번호와 같이 보내요 (lib/course-invite.ts)
  *   → 1단계로 돌아와서 그 친구는 "초대함", 아래에 "OO님에게 초대를 보냈어요"
  * Figma 친구 줄의 "이 코스 최고 27:40 · 최근 러닝 · 오늘"은 서버가 친구 기록을 주지 않아서 뺐어요.
+ * 짧은 화면(아이폰 SE 등)에서는 시트가 화면보다 길어져서, 화면 높이를 넘으면 시트 안을 위아래로 굴려 볼 수 있어요.
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/common/bottom-sheet';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '@/components/common/icons';
@@ -42,6 +44,10 @@ export function FriendInviteSheet({ visible, onClose, course }: { visible: boole
   const [error, setError] = useState('');
   const [target, setTarget] = useState<InviteFriend | null>(null); // 2단계에서 시간을 정하는 친구
   const [notice, setNotice] = useState('');
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // 시트 안 내용이 이보다 길면 굴려서 봐요 (위 · 아래 안전 영역과 손잡이 · 여백 자리를 빼요)
+  const maxHeight = height - insets.top - insets.bottom - 80;
 
   // 시트를 열 때마다 새로 받아요 (친구 탭에서 친구가 늘었을 수 있어서)
   useEffect(() => {
@@ -70,59 +76,61 @@ export function FriendInviteSheet({ visible, onClose, course }: { visible: boole
   return (
     <BottomSheet visible={visible} onClose={onClose}>
       <View>
-        {target ? (
-          <TimeStep friend={target} course={course} onBack={() => setTarget(null)} onSent={() => sent(target)} onError={setNotice} />
-        ) : (
-          <>
-            <Text style={styles.title}>같이 달릴 친구 초대</Text>
-            <Text style={styles.sub}>
-              {course.name} {course.distanceKm}km · 초대받은 친구에게 알림이 가요
-            </Text>
-            {error ? (
-              <Text style={styles.empty}>친구 목록을 불러오지 못했어요. {error}</Text>
-            ) : friends === null ? (
-              <ActivityIndicator style={styles.loading} color={Palette.muted} />
-            ) : friends.length === 0 ? (
-              <View style={styles.emptyBox}>
-                <Text style={styles.empty}>아직 친구가 없어요. 친구를 추가하면 같이 달리자고 초대할 수 있어요.</Text>
-                <Pressable
-                  style={styles.findButton}
-                  onPress={() => {
-                    onClose();
-                    router.dismissTo('/friends');
-                  }}
-                  accessibilityRole="button">
-                  <Text style={styles.findLabel}>친구 찾으러 가기</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <View style={styles.list}>
-                {friends.map((f) => {
-                  const done = invited.includes(f.memberId);
-                  return (
-                    <View key={f.memberId} style={styles.row}>
-                      <View style={[styles.avatar, { backgroundColor: avatarColor(f.nickname) }]}>
-                        <Text style={styles.avatarText}>{f.nickname.slice(0, 1)}</Text>
+        <ScrollView style={{ maxHeight }} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          {target ? (
+            <TimeStep friend={target} course={course} onBack={() => setTarget(null)} onSent={() => sent(target)} onError={setNotice} />
+          ) : (
+            <>
+              <Text style={styles.title}>같이 달릴 친구 초대</Text>
+              <Text style={styles.sub}>
+                {course.name} {course.distanceKm}km · 초대받은 친구에게 알림이 가요
+              </Text>
+              {error ? (
+                <Text style={styles.empty}>친구 목록을 불러오지 못했어요. {error}</Text>
+              ) : friends === null ? (
+                <ActivityIndicator style={styles.loading} color={Palette.muted} />
+              ) : friends.length === 0 ? (
+                <View style={styles.emptyBox}>
+                  <Text style={styles.empty}>아직 친구가 없어요. 친구를 추가하면 같이 달리자고 초대할 수 있어요.</Text>
+                  <Pressable
+                    style={styles.findButton}
+                    onPress={() => {
+                      onClose();
+                      router.dismissTo('/friends');
+                    }}
+                    accessibilityRole="button">
+                    <Text style={styles.findLabel}>친구 찾으러 가기</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.list}>
+                  {friends.map((f) => {
+                    const done = invited.includes(f.memberId);
+                    return (
+                      <View key={f.memberId} style={styles.row}>
+                        <View style={[styles.avatar, { backgroundColor: avatarColor(f.nickname) }]}>
+                          <Text style={styles.avatarText}>{f.nickname.slice(0, 1)}</Text>
+                        </View>
+                        <Text style={styles.name} numberOfLines={1}>
+                          {f.nickname}
+                        </Text>
+                        <Pressable
+                          style={[styles.inviteButton, done && styles.inviteDone]}
+                          disabled={done}
+                          onPress={() => setTarget(f)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${f.nickname} ${done ? '초대함' : '초대'}`}
+                          accessibilityState={{ disabled: done }}>
+                          <Text style={[styles.inviteLabel, done && styles.inviteDoneLabel]}>{done ? '초대함' : '초대'}</Text>
+                        </Pressable>
                       </View>
-                      <Text style={styles.name} numberOfLines={1}>
-                        {f.nickname}
-                      </Text>
-                      <Pressable
-                        style={[styles.inviteButton, done && styles.inviteDone]}
-                        disabled={done}
-                        onPress={() => setTarget(f)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${f.nickname} ${done ? '초대함' : '초대'}`}
-                        accessibilityState={{ disabled: done }}>
-                        <Text style={[styles.inviteLabel, done && styles.inviteDoneLabel]}>{done ? '초대함' : '초대'}</Text>
-                      </Pressable>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </>
-        )}
+                    );
+                  })}
+                </View>
+              )}
+            </>
+          )}
+        </ScrollView>
         <Toast message={notice} onHide={() => setNotice('')} bottom={0} />
       </View>
     </BottomSheet>
@@ -260,6 +268,10 @@ function Calendar({
   const blanks = new Date(y, m, 1).getDay(); // 1일 앞의 빈칸 수 (일요일 = 0)
   const count = new Date(y, m + 1, 0).getDate();
   const cells: (Date | null)[] = [...Array(blanks).fill(null), ...Array.from({ length: count }, (_, i) => new Date(y, m, i + 1))];
+  // 일주일(7칸)씩 한 줄로 묶어요. 칸 너비를 퍼센트로 나누면 아이폰에서 픽셀 반올림 때문에
+  // 7칸 합이 줄보다 조금 넓어져 토요일이 다음 줄로 밀려요. 줄 안에서 flex: 1로 나누면 항상 7칸이 들어가요
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   const canPrev = month > first;
   const canNext = month < last;
   return (
@@ -275,39 +287,43 @@ function Calendar({
           <ChevronRightIcon color={canNext ? Palette.ink : Palette.border} size={18} />
         </Pressable>
       </View>
-      <View style={styles.grid}>
+      <View style={styles.week}>
         {DAYS.map((d, i) => (
           <Text key={d} style={[styles.cell, styles.weekday, i === 0 && styles.sunday]}>
             {d}
           </Text>
         ))}
-        {cells.map((d, i) =>
-          d === null ? (
-            <View key={`b${i}`} style={styles.cell} />
-          ) : (
-            <Pressable
-              key={d.getDate()}
-              style={styles.cell}
-              disabled={d < today}
-              onPress={() => setDay(d)}
-              accessibilityRole="button"
-              accessibilityLabel={`${m + 1}월 ${d.getDate()}일`}
-              accessibilityState={{ selected: sameDay(d, day), disabled: d < today }}>
-              <View style={[styles.dayCircle, sameDay(d, today) && styles.todayCircle, sameDay(d, day) && styles.pickedCircle]}>
-                <Text
-                  style={[
-                    styles.dayText,
-                    d.getDay() === 0 && styles.sunday,
-                    d < today && styles.pastDay,
-                    sameDay(d, day) && styles.pickedText,
-                  ]}>
-                  {d.getDate()}
-                </Text>
-              </View>
-            </Pressable>
-          ),
-        )}
       </View>
+      {weeks.map((week, w) => (
+        <View key={w} style={styles.week}>
+          {week.map((d, i) =>
+            d === null ? (
+              <View key={`b${i}`} style={styles.cell} />
+            ) : (
+              <Pressable
+                key={d.getDate()}
+                style={styles.cell}
+                disabled={d < today}
+                onPress={() => setDay(d)}
+                accessibilityRole="button"
+                accessibilityLabel={`${m + 1}월 ${d.getDate()}일`}
+                accessibilityState={{ selected: sameDay(d, day), disabled: d < today }}>
+                <View style={[styles.dayCircle, sameDay(d, today) && styles.todayCircle, sameDay(d, day) && styles.pickedCircle]}>
+                  <Text
+                    style={[
+                      styles.dayText,
+                      d.getDay() === 0 && styles.sunday,
+                      d < today && styles.pastDay,
+                      sameDay(d, day) && styles.pickedText,
+                    ]}>
+                    {d.getDate()}
+                  </Text>
+                </View>
+              </Pressable>
+            ),
+          )}
+        </View>
+      ))}
     </View>
   );
 }
@@ -422,12 +438,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Palette.ink,
   },
-  grid: {
+  week: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
   },
   cell: {
-    width: `${100 / 7}%`,
+    flex: 1,
     height: 36,
     alignItems: 'center',
     justifyContent: 'center',
