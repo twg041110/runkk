@@ -30,13 +30,13 @@ public final class MemberDto {
         }
     }
 
-    /** 다른 사람에게 보이는 프로필 */
+    /** 다른 사람에게 보이는 프로필. 친구 코드는 본인만 보는 값이라 넣지 않는다 (본인 것은 Me에 있다) */
     public record Profile(Long memberId, String nickname, String profileImageUrl, String bio, String region,
-            Member.Level level, String friendCode) {
+            Member.Level level) {
 
         public static Profile of(Member m) {
             return new Profile(m.getMemberId(), m.getNickname(), m.getProfileImageUrl(), m.getBio(), m.getRegion(),
-                    m.getLevel(), m.getFriendCode());
+                    m.getLevel());
         }
     }
 

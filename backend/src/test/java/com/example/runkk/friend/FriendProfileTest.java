@@ -106,6 +106,16 @@ class FriendProfileTest {
 
         mvc.perform(get("/api/friends/" + friendId + "/profile").header("Authorization", stranger))
                 .andExpect(status().isForbidden());
+
+        // 상대의 친구 코드는 친구 목록 · 닉네임 검색 · 다른 회원 프로필 어디에도 없다. 내 코드는 내 정보에만 있다
+        mvc.perform(get("/api/friends").header("Authorization", me))
+                .andExpect(jsonPath("$[0].friend.nickname").value("profb"))
+                .andExpect(jsonPath("$[0].friend.friendCode").doesNotExist());
+        mvc.perform(get("/api/members/search").param("nickname", "profb").header("Authorization", stranger))
+                .andExpect(jsonPath("$[0].nickname").value("profb"))
+                .andExpect(jsonPath("$[0].friendCode").doesNotExist());
+        mvc.perform(get("/api/members/" + friendId)).andExpect(jsonPath("$.friendCode").doesNotExist());
+        mvc.perform(get("/api/members/me").header("Authorization", me)).andExpect(jsonPath("$.friendCode").isString());
         mvc.perform(get("/api/friends/" + friendId + "/profile")).andExpect(status().isUnauthorized());
     }
 

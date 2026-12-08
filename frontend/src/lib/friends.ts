@@ -10,8 +10,8 @@ import { toServerTime } from '@/utils/run-format';
 /** 목록에 쓰는 짧은 회원 정보 (backend MemberDto.Simple) */
 export type MemberSimple = { memberId: number; nickname: string; profileImageUrl: string | null };
 
-/** 다른 사람 프로필 (backend MemberDto.Profile 중 쓰는 값만) */
-export type MemberProfile = MemberSimple & { friendCode: string | null };
+/** 다른 사람 프로필 (backend MemberDto.Profile 중 쓰는 값만). 서버가 상대의 친구 코드는 주지 않아요 */
+export type MemberProfile = MemberSimple;
 
 export type Friend = { friendshipId: number; friend: MemberProfile };
 

@@ -184,7 +184,7 @@ export default function FriendsScreen() {
                       <Avatar member={r.member} />
                       <View style={styles.friendTexts}>
                         <Text style={styles.friendName}>{r.member.nickname}</Text>
-                        <Text style={styles.friendCode}>{r.member.friendCode ?? ''}</Text>
+                        <Text style={styles.friendCode}>친구 요청을 보냈어요</Text>
                       </View>
                       <SmallButton
                         label="거절"
@@ -359,12 +359,12 @@ function AddFriendSheet({ visible, onClose, onSent }: { visible: boolean; onClos
     onClose();
   };
 
-  // 요청 보내기. 성공하면 시트를 닫고 안내를 띄워요
-  const send = async (target: { friendCode: string } | { memberId: number }, name: string) => {
+  // 요청 보내기. 성공하면 시트를 닫고 안내를 띄워요. 안내에는 상대 코드나 이름을 넣지 않아요 (친구 코드는 본인만 보는 값)
+  const send = async (target: { friendCode: string } | { memberId: number }) => {
     setBusy(true);
     try {
       await sendFriendRequest(target);
-      onSent(`${name}에게 친구 요청을 보냈어요`);
+      onSent('친구 요청을 보냈어요');
       close();
     } catch (e) {
       setError(errorMessage(e));
@@ -375,7 +375,7 @@ function AddFriendSheet({ visible, onClose, onSent }: { visible: boolean; onClos
 
   const submit = async () => {
     setError('');
-    if (isCode) return send({ friendCode: value.toUpperCase() }, value.toUpperCase());
+    if (isCode) return send({ friendCode: value.toUpperCase() });
     if (value.length < 2) return setError('친구 코드나 닉네임(2자 이상)을 입력해 주세요');
     setBusy(true);
     try {
@@ -415,9 +415,8 @@ function AddFriendSheet({ visible, onClose, onSent }: { visible: boolean; onClos
           <Avatar member={m} />
           <View style={styles.friendTexts}>
             <Text style={styles.friendName}>{m.nickname}</Text>
-            <Text style={styles.friendCode}>{m.friendCode ?? ''}</Text>
           </View>
-          <SmallButton label="요청 보내기" onPress={() => send({ memberId: m.memberId }, `${m.nickname} 님`)} />
+          <SmallButton label="요청 보내기" onPress={() => send({ memberId: m.memberId })} />
         </View>
       ))}
     </FormSheet>
