@@ -96,18 +96,17 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthDto.TokenResponse login(AuthDto.LoginRequest req) {
+    public AuthDto.TokenResponse login(AuthDto.LoginRequest req, String ip) {
         // 이메일이 없는 경우와 비밀번호가 틀린 경우를 같은 말로 답해서, 가입 여부를 알 수 없게 한다
         String email = normalizeEmail(req.email());
-        loginAttempts.check(email); // 10분 안에 10번 틀렸으면 잠깐 막아요
+        loginAttempts.reserve(email, ip); // 비밀번호를 보기 전에 한 번을 먼저 세요. 10분 안에 10번 넘게 틀렸으면 막아요
         Member m = members.findByEmail(email)
                 .filter(found -> passwordEncoder.matches(req.password(), found.getPassword()))
                 .orElse(null);
         if (m == null) {
-            loginAttempts.failed(email);
             throw ApiException.unauthorized("이메일 또는 비밀번호가 맞지 않아요.");
         }
-        loginAttempts.succeeded(email);
+        loginAttempts.succeeded(email, ip);
         if (!m.isActive()) {
             throw ApiException.unauthorized("탈퇴한 계정이에요.");
         }

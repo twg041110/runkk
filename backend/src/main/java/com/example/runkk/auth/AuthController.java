@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 /** 회원가입, 로그인 (로그인 없이 부를 수 있다) */
@@ -30,8 +31,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthDto.TokenResponse login(@Valid @RequestBody AuthDto.LoginRequest req) {
-        return service.login(req);
+    public AuthDto.TokenResponse login(@Valid @RequestBody AuthDto.LoginRequest req, HttpServletRequest http) {
+        // 접속한 곳(IP)도 넘겨요. 로그인 시도 횟수를 "이메일 + 접속한 곳"으로 세요
+        return service.login(req, http.getRemoteAddr());
     }
 
     @GetMapping("/check-email")

@@ -43,7 +43,7 @@ cd backend
 | 방법 | 주소 | 설명 |
 |---|---|---|
 | POST | `/signup` | `email`, `password`(영문+숫자 8자 이상), `nickname`(2~12자), `agreedTerms`가 필요합니다. `agreedTerms`에는 `["SERVICE","PRIVACY","LOCATION","AGE14"]`가 모두 들어 있어야 합니다. 선택 항목은 `gender`, `birthYear`, `region`, `level`, `heightCm`, `weightKg`입니다. 메일 설정이 켜진 서버는 `/verify-code`로 인증한(30분 안) 이메일만 가입시키고, 아니면 400 "이메일 인증을 먼저 해 주세요."입니다. |
-| POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. 같은 이메일로 10분 안에 10번 틀리면 10분 동안 429 "로그인을 여러 번 틀렸어요. 10분 뒤에 다시 시도해 주세요."입니다(서버 메모리, 서버를 다시 켜면 풀림). |
+| POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. 같은 곳(IP)에서 같은 이메일로 10분 안에 10번 틀리거나, 같은 곳에서 이메일을 바꿔 가며 50번 틀리면 10분 동안 429 "로그인을 여러 번 틀렸어요. 10분 뒤에 다시 시도해 주세요."입니다(서버 메모리, 서버를 다시 켜면 풀림). |
 | GET | `/check-email?email=` | `{ available: true/false }`를 돌려줍니다. |
 | GET | `/check-nickname?nickname=` | 위와 같습니다. |
 | POST | `/send-code` | 이메일 인증 코드 메일을 보냅니다. 본문은 `{ email, purpose: SIGNUP \| RESET }`입니다. 보냈으면 204입니다. 가입용(`SIGNUP`)인데 이미 가입한 이메일이면 409, 비밀번호 찾기용(`RESET`)인데 가입 안 한 이메일이면 404입니다(메일 안 보냄). 다시 받기는 1분 간격 · 하루 10번까지(넘으면 400 + 안내), 메일 보내기가 실패하면 503입니다. 메일 설정(`spring.mail.username`, 서버는 `.env`의 `MAIL_USERNAME`)이 없으면 메일은 보내지 않고 204만 줍니다. |

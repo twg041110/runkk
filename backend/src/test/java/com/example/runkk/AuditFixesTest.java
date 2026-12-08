@@ -143,7 +143,7 @@ class AuditFixesTest {
     }
 
     @Test
-    @DisplayName("같은 이메일로 10번 틀리면 맞는 비밀번호로도 잠깐 로그인이 막힌다")
+    @DisplayName("같은 곳에서 같은 이메일로 10번 틀리면 맞는 비밀번호로도 잠깐 로그인이 막힌다")
     void locksLoginAfterManyFails() throws Exception {
         signup("auditlg");
         String wrong = "{\"email\":\"auditlg@runkk.app\",\"password\":\"wrong1234\"}";
@@ -154,6 +154,14 @@ class AuditFixesTest {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"auditlg@runkk.app\",\"password\":\"audit1234\"}"))
                 .andExpect(status().isTooManyRequests());
+        // 다른 곳(IP)에서는 맞는 비밀번호로 로그인된다 (남이 일부러 틀려서 내 계정을 잠글 수 없게)
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .with(request -> {
+                    request.setRemoteAddr("10.9.8.7");
+                    return request;
+                })
+                .content("{\"email\":\"auditlg@runkk.app\",\"password\":\"audit1234\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test
