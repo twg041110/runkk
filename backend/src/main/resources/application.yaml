@@ -12,7 +12,7 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false  # SQL을 로그에 찍지 않아요 (서버 로그가 SQL로 가득 차서 오류를 찾기 어려웠어요)
     properties:
       hibernate:
         format_sql: true

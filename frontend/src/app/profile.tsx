@@ -10,8 +10,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { useLoginGate } from '@/components/common/login-sheet';
+import { Toast } from '@/components/common/toast';
 import { hasToken } from '@/lib/api';
-import { fetchMe } from '@/lib/me';
+import { fetchMe, takeProfileNotice } from '@/lib/me';
 import { photoUrl } from '@/lib/photos';
 import { fetchMyRuns, type RunItem } from '@/lib/runs';
 import { formatPace } from '@/utils/run-format';
@@ -43,6 +44,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   // 계정 없이 들어온 사람이 계정이 있어야 하는 메뉴(주간 목표 · 저장한 코스 · 일정 · 내가 쓴 글)를 누르면 로그인 안내 시트를 띄워요
   const gate = useLoginGate();
+  const [notice, setNotice] = useState(""); // 프로필 수정 · 주간 목표에서 저장하고 돌아오면 "프로필을 저장했어요"
   const [totalKm, setTotalKm] = useState(0);
   const [totalRuns, setTotalRuns] = useState(0);
   const [totalSec, setTotalSec] = useState(0);
@@ -93,6 +95,8 @@ export default function ProfileScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      const message = takeProfileNotice();
+      if (message) setNotice(message);
       loadProfileData();
     }, [loadProfileData])
   );
@@ -302,6 +306,7 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
       {gate.sheet}
+      <Toast message={notice} onHide={() => setNotice("")} />
     </View>
   );
 }
