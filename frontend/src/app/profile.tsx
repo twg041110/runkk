@@ -91,37 +91,7 @@ export default function ProfileScreen() {
   };
 
   const handleEditGoal = () => {
-    Alert.alert('주간 목표 설정', '매주 달릴 목표 거리를 선택하세요', [
-      {
-        text: '10 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '10');
-          setGoalKm(10);
-        },
-      },
-      {
-        text: '15 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '15');
-          setGoalKm(15);
-        },
-      },
-      {
-        text: '20 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '20');
-          setGoalKm(20);
-        },
-      },
-      {
-        text: '30 km',
-        onPress: async () => {
-          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '30');
-          setGoalKm(30);
-        },
-      },
-      { text: '취소', style: 'cancel' },
-    ]);
+    router.push({ pathname: '/weekly-goal', params: { km: String(goalKm) } });
   };
 
   const avgPaceText =
