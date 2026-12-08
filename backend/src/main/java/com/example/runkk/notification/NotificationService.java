@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,11 +26,14 @@ public class NotificationService {
     private final NotificationRepository repo;
     private final MemberService memberService;
     private final ExpoPushClient push;
+    private final long loginDays; // 로그인이 유지되는 날 수 (토큰 만료와 같은 값)
 
-    public NotificationService(NotificationRepository repo, MemberService memberService, ExpoPushClient push) {
+    public NotificationService(NotificationRepository repo, MemberService memberService, ExpoPushClient push,
+            @Value("${runkk.jwt.expire-days:14}") long loginDays) {
         this.repo = repo;
         this.memberService = memberService;
         this.push = push;
+        this.loginDays = loginDays;
     }
 
     public record Item(Long notificationId, Notification.Type type, String title, String content, Long targetId,
@@ -44,6 +48,7 @@ public class NotificationService {
     /**
      * 알림 만들기. 받는 사람이 푸시 알림 받기를 껐거나 그 종류의 알림을 꺼 두었으면 만들지 않는다.
      * 만들면 폰에도 푸시 알림을 보낸다. 단 방해 금지 시간에는 푸시 없이 앱 알림 목록에만 쌓인다(빨간 점은 뜸).
+     * 14일 넘게 앱을 열지 않은 사람(폰의 로그인이 풀림)에게도 푸시를 보내지 않는다.
      * 다른 기능(친구 요청, 댓글 등)의 저장과 같은 트랜잭션 안에서 불린다.
      */
     @Transactional
@@ -64,7 +69,9 @@ public class NotificationService {
         repo.save(n);
 
         String token = receiver.getPushToken();
-        if (token != null && !inQuietTime(settings, LocalTime.now(SEOUL))) {
+        LocalDateTime lastOpened = receiver.getLastLoginAt();
+        boolean signedIn = lastOpened != null && lastOpened.isAfter(LocalDateTime.now().minusDays(loginDays));
+        if (token != null && signedIn && !inQuietTime(settings, LocalTime.now(SEOUL))) {
             // 원래 요청(친구 요청 등)이 저장된 뒤에만 보낸다 (중간에 실패해서 취소되면 푸시도 안 감)
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override

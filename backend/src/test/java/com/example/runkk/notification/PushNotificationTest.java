@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.regex.Matcher;
@@ -30,6 +31,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.example.runkk.member.Member;
+import com.example.runkk.member.MemberRepository;
 import com.example.runkk.member.MemberSettings;
 
 /**
@@ -37,6 +40,7 @@ import com.example.runkk.member.MemberSettings;
  * - 방해 금지 시간에는 푸시 없이 앱 알림 목록에만 쌓인다
  * - 푸시 알림 받기를 끄면 알림을 아예 만들지 않는다
  * - 한 폰(같은 토큰)에서 다른 계정으로 로그인하면 예전 계정 알림은 그 폰에 안 간다
+ * - 14일 넘게 앱을 열지 않았으면(로그인이 풀렸으면) 푸시 없이 앱 알림 목록에만 쌓인다
  */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:pushtest;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE",
@@ -57,15 +61,20 @@ class PushNotificationTest {
     @MockitoBean
     ExpoPushClient push;
 
+    @Autowired
+    MemberRepository members;
+
     private static int seq; // 테스트마다 객체가 새로 생겨서, 이메일이 겹치지 않게 static
 
     private String writer; // 글쓴이 (알림 받는 사람)
+    private String writerEmail;
     private String commenter; // 댓글 쓰는 사람
     private long postId;
 
     @BeforeEach
     void setUp() throws Exception {
         writer = signup();
+        writerEmail = "push%d@runkk.app".formatted(seq);
         commenter = signup();
         String res = mvc.perform(post("/api/posts").header("Authorization", "Bearer " + writer)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -158,6 +167,24 @@ class PushNotificationTest {
         comment();
         verify(push, never()).send(any(), any(), any());
         expectUnread(writer, 2);
+    }
+
+    @Test
+    @DisplayName("14일 넘게 앱을 열지 않은 사람에게는 푸시를 보내지 않고, 다시 열면(로그인 연장) 보낸다")
+    void staleLoginKeepsOnlyInApp() throws Exception {
+        registerPhone(writer);
+        Member m = members.findByEmail(writerEmail).orElseThrow();
+        m.setLastLoginAt(LocalDateTime.now().minusDays(15));
+        members.save(m);
+        comment();
+        verify(push, never()).send(any(), any(), any());
+        expectUnread(writer, 1);
+
+        // 시험용 토큰은 아직 살아 있어서 연장할 수 있어요 (실제로는 14일이 지나면 토큰도 끝나서 다시 로그인해요)
+        mvc.perform(post("/api/auth/refresh").header("Authorization", "Bearer " + writer))
+                .andExpect(status().isOk());
+        comment();
+        verify(push).send(eq(PHONE), eq("새 댓글"), anyString());
     }
 
     @Test

@@ -4,7 +4,7 @@
  * 쓰는 법: const res = await api<TokenResponse>('POST', '/api/auth/login', { email, password });
  * - 로그인하면 setToken(토큰)으로 넣어 두고, 그 뒤 요청마다 "Authorization: Bearer 토큰"을 붙여요.
  * - 실패하면 ApiError를 던져요. message는 화면에 그대로 보여 줘도 되는 한국어 문장이에요.
- * - 로그인 유지를 체크하면 토큰을 폰에도 저장해 둬요 (lib/token-store.ts). 앱을 켤 때 _layout.tsx가 꺼내서 setToken해요.
+ * - 로그인 · 가입하면 토큰을 폰에도 저장해 둬요 (lib/token-store.ts). 앱을 켤 때 _layout.tsx가 꺼내서 setToken해요.
  * - 서버가 "로그인이 풀렸다"(401)고 하면 setUnauthorizedHandler로 넣어 둔 일(로그아웃)을 해요.
  * - body에 FormData를 넣으면 파일(사진)을 보내요 (lib/photos.ts). 이때는 JSON으로 바꾸지 않아요.
  */

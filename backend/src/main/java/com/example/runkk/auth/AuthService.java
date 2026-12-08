@@ -114,6 +114,16 @@ public class AuthService {
         return token(m);
     }
 
+    /** 로그인 연장. 탈퇴했거나 없는 회원이면 401(다시 로그인) */
+    @Transactional
+    public AuthDto.TokenResponse refresh(Long memberId) {
+        Member m = members.findById(memberId)
+                .filter(Member::isActive)
+                .orElseThrow(() -> ApiException.unauthorized("다시 로그인해 주세요."));
+        m.setLastLoginAt(LocalDateTime.now()); // 마지막으로 앱을 연 때 (푸시를 보낼지 정할 때 씀)
+        return token(m);
+    }
+
     public boolean emailAvailable(String email) {
         return email != null && !email.isBlank() && !members.existsByEmail(normalizeEmail(email));
     }
