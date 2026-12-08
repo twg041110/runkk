@@ -124,9 +124,9 @@ function RunButton({ isFocused, onPress, ...props }: TriggerProps) {
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.08 * runButtonPulse.get() }] }));
 
   const openRun = () => {
-    // 버튼 칸의 화면 위치를 재서 원의 가운데를 구해요 (원은 칸 위쪽으로 10 튀어나와 있고 지름 64)
+    // 버튼 칸의 화면 위치를 재서 원의 가운데를 구해요 (원은 칸 위쪽으로 13 튀어나와 있고 지름 70)
     cellRef.current?.measureInWindow((x, y, width) => {
-      const center = { x: x + width / 2, y: y - 10 + 32 };
+      const center = { x: x + width / 2, y: y - 13 + 35 };
       runButtonCenter.current = center; // 닫을 때 원이 이 자리로 줄어들어요 (run-close.tsx)
       router.push({ pathname: '/run', params: { rx: String(center.x), ry: String(center.y) } });
     });
@@ -184,8 +184,8 @@ const styles = StyleSheet.create({
   // 탭 하나의 자리. 글자 수와 상관없이 모든 탭이 같은 크기라서 덮는 사각형도 크기가 같아요
   tab: {
     alignSelf: 'stretch',
-    height: 50,
-    marginHorizontal: 3,
+    height: 44,
+    marginHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    borderRadius: 12,
+    borderRadius: 11,
     backgroundColor: Palette.ink,
   },
   tabLabel: {
@@ -211,23 +211,24 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Palette.background,
   },
-  // 가운데 버튼의 바깥 원: 화면 배경색 테두리(두께 4)라서 띠에서 살짝 떨어져 보여요
-  // 옆 탭의 검은 사각형과 겹치지 않게 탭 한 칸 너비보다 작게 둬요
+  // 가운데 버튼의 바깥 원: 화면 배경색 테두리(두께 5)라서 띠에서 살짝 떨어져 보여요
+  // 옆 탭의 검은 사각형과 겹치지 않으려면: 지름 <= 탭 한 칸 너비 + 사각형 양옆 여백(6 x 2).
+  // 화면 너비 326부터 안 겹쳐요 (요즘 폰은 360 이상)
   runButton: {
-    width: 64,
-    height: 64,
-    marginTop: -10,
-    borderRadius: 32,
+    width: 70,
+    height: 70,
+    marginTop: -13,
+    borderRadius: 35,
     backgroundColor: Palette.background,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: '0px 12px 20px -10px rgba(31, 36, 48, 0.5)',
   },
-  // 가운데 버튼의 안쪽 원 (지름 56)
+  // 가운데 버튼의 안쪽 원 (지름 60)
   runCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     backgroundColor: Palette.ink,
     alignItems: 'center',
     justifyContent: 'center',
@@ -237,7 +238,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.muted,
   },
   runLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
     color: Palette.background,
   },
