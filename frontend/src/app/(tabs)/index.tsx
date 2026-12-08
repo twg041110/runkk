@@ -20,6 +20,7 @@ import {
   SunIcon,
 } from '@/components/common/icons';
 import { useLoginGate } from '@/components/common/login-sheet';
+import { NoTabSwipe } from '@/components/common/tab-swipe';
 import { FriendEdgeMarkers } from '@/components/home/friend-edge-markers';
 import { FriendMarkers } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
@@ -336,7 +337,8 @@ export default function HomeScreen() {
         </Pressable>
 
         {/* 실제 GPS 지도 카드 */}
-        <View style={styles.mapCard}>
+        {/* 지도 안에서 좌우로 움직여도 탭이 넘어가지 않게 해요 (components/common/tab-swipe.tsx) */}
+        <NoTabSwipe style={styles.mapCard}>
           {locationOff ? (
             <View style={styles.permissionCover}>
               <View style={styles.permissionIcon}>
@@ -408,7 +410,7 @@ export default function HomeScreen() {
               <FriendEdgeMarkers mapRef={mapRef} />
             </>
           )}
-        </View>
+        </NoTabSwipe>
       </View>
       {gate.sheet}
     </View>
