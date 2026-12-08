@@ -20,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.runkk.common.ApiException;
 import com.example.runkk.common.PageResponse;
+import com.example.runkk.crew.CrewMember;
+import com.example.runkk.crew.CrewRepositories.CrewMemberRepository;
+import com.example.runkk.crew.CrewRepositories.CrewRepository;
 import com.example.runkk.member.Member;
 import com.example.runkk.member.MemberDto;
 import com.example.runkk.member.MemberService;
@@ -52,10 +55,13 @@ public class PostService {
     private final MemberService memberService;
     private final NotificationService notifications;
     private final PhotoStore photos;
+    private final CrewMemberRepository crewMembers;
+    private final CrewRepository crews;
 
     public PostService(PostRepository posts, CommentRepository comments, PostLikeRepository likes,
             PostImageRepository images, RunRecordRepository records, BlockRepository blocks,
-            MemberService memberService, NotificationService notifications, PhotoStore photos) {
+            MemberService memberService, NotificationService notifications, PhotoStore photos,
+            CrewMemberRepository crewMembers, CrewRepository crews) {
         this.posts = posts;
         this.comments = comments;
         this.likes = likes;
@@ -65,6 +71,8 @@ public class PostService {
         this.memberService = memberService;
         this.notifications = notifications;
         this.photos = photos;
+        this.crewMembers = crewMembers;
+        this.crews = crews;
     }
 
     // ===== 글 =====
@@ -253,6 +261,11 @@ public class PostService {
         p.setTitle(req.title().trim());
         p.setContent(req.content().trim());
         p.setRunLocation(req.runLocation());
+        // 크루 모집 글: 글쓴이가 가입한 크루를 같이 적어 둬요 (글에서 "크루 가입하러 가기"를 누르면 그 크루가 열리게)
+        p.setCrewId(req.boardType() == Post.BoardType.CREW_RECRUIT
+                ? crewMembers.findActiveOf(me, List.of(CrewMember.JoinStatus.JOINED)).stream().findFirst()
+                        .map(cm -> cm.getCrew().getCrewId()).orElse(null)
+                : null);
         if (req.recordId() != null) {
             RunRecord r = records.findById(req.recordId())
                     .filter(found -> found.getMember().getMemberId().equals(me))
@@ -311,7 +324,10 @@ public class PostService {
         return new PostDto.Detail(id, p.getBoardType(), p.getTitle(), p.getContent(), urls, p.getRunLocation(),
                 MemberDto.Simple.of(p.getMember()), p.getRecord() == null ? null : RunDto.Summary.of(p.getRecord()),
                 p.getViewCount(), likeCount, commentCount, liked,
-                me != null && p.getMember().getMemberId().equals(me), p.getCreatedAt(), p.getUpdatedAt());
+                me != null && p.getMember().getMemberId().equals(me),
+                // 크루가 해체됐으면 번호를 주지 않아요 (앱은 그때 크루 탭을 열어요)
+                p.getCrewId() != null && crews.existsById(p.getCrewId()) ? p.getCrewId() : null,
+                p.getCreatedAt(), p.getUpdatedAt());
     }
 
     private static PostDto.CommentItem toComment(Comment c, Long me) {

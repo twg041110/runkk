@@ -86,6 +86,11 @@ public final class RunRepositories {
         List<RunInvite> findSent(@Param("memberId") Long memberId,
                 @Param("statuses") Collection<RunInvite.Status> statuses);
 
+        /** member 가 보냈거나 받은 약속 중 아직 지나지 않은 것 (탈퇴할 때 취소하는 데 써요) */
+        @Query("select i from RunInvite i where (i.inviter.memberId = :memberId or i.invitee.memberId = :memberId) and i.status in :statuses and i.runAt >= :now")
+        List<RunInvite> findOpenWith(@Param("memberId") Long memberId,
+                @Param("statuses") Collection<RunInvite.Status> statuses, @Param("now") LocalDateTime now);
+
         /** 코스가 지워질 때: 약속은 남기고 코스 연결만 끊는다 */
         @Modifying
         @Query("update RunInvite i set i.course = null where i.course.courseId = :courseId")

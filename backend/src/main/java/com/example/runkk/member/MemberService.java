@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Consumer;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +20,15 @@ public class MemberService {
     private final MemberSettingsRepository settingsRepo;
     private final PasswordEncoder passwordEncoder;
     private final PhotoStore photos;
+    private final ApplicationEventPublisher events;
 
     public MemberService(MemberRepository members, MemberSettingsRepository settingsRepo,
-            PasswordEncoder passwordEncoder, PhotoStore photos) {
+            PasswordEncoder passwordEncoder, PhotoStore photos, ApplicationEventPublisher events) {
         this.members = members;
         this.settingsRepo = settingsRepo;
         this.passwordEncoder = passwordEncoder;
         this.photos = photos;
+        this.events = events;
     }
 
     /** 로그인한 회원. 탈퇴했거나 없는 회원이면 다시 로그인하게 한다 */
@@ -93,7 +96,8 @@ public class MemberService {
     }
 
     /**
-     * 회원 탈퇴. 기록을 지우지는 않고 상태만 바꾼다.
+     * 회원 탈퇴. 러닝 기록 · 글은 지우지 않고 상태만 바꾼다.
+     * 크루(크루장이면 넘기거나 해체) · 친구 · 같이 달리기 약속은 MemberWithdrawnEvent를 듣는 쪽이 정리한다.
      * 같은 이메일로 다시 가입할 수 있도록 이메일은 알아볼 수 없는 값으로 바꾼다.
      */
     @Transactional
@@ -108,6 +112,7 @@ public class MemberService {
         m.setProfileImageUrl(null);
         photos.deleteIfUnused(photo);
         m.setBio(null);
+        events.publishEvent(new MemberWithdrawnEvent(memberId));
     }
 
     /** 비밀번호 변경. 현재 비밀번호가 맞을 때만 새 비밀번호를 암호화해서 저장한다 */

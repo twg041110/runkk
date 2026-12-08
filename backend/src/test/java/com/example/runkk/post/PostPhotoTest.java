@@ -160,4 +160,17 @@ class PostPhotoTest {
                 .andExpect(status().is2xxSuccessful());
         mvc.perform(get(shared)).andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("글 사진으로 바깥 주소나 다른 경로를 넣으면 거절한다")
+    void rejectsOutsidePhotoAddress() throws Exception {
+        String token = signup();
+        for (String url : new String[] { "https://example.com/a.jpg", "/uploads/../api/ping", "/api/ping" }) {
+            mvc.perform(post("/api/posts").header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"boardType\":\"FREE\",\"title\":\"사진 글\",\"content\":\"내용\",\"imageUrls\":[\"%s\"]}"
+                            .formatted(url)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
 }

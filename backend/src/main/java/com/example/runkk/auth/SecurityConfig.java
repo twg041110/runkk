@@ -54,7 +54,7 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/api/ping", "/api/test-db", "/api/auth/**", "/error").permitAll()
+                        .requestMatchers("/api/ping", "/api/auth/**", "/error").permitAll()
                         // 둘러보기는 로그인 없이도 된다
                         .requestMatchers(HttpMethod.GET, "/api/courses/**", "/api/crews/**", "/api/posts/**",
                                 "/api/members/*", "/uploads/*")

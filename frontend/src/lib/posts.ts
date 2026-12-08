@@ -45,6 +45,7 @@ type ServerDetail = ServerSummary & {
   imageUrls: string[];
   record: RunSummary | null;
   mine: boolean;
+  crewId: number | null;
 };
 
 type ServerComment = {
@@ -79,6 +80,7 @@ export type PostDetail = Post & {
   photos: string[]; // 사진 주소들 ("/uploads/…", 올린 순서)
   liked: boolean;
   mine: boolean; // 내가 쓴 글이면 ··· 메뉴에 수정 · 삭제
+  crewId: number | null; // 크루 모집 글이면 글쓴이의 크루 번호 (크루가 없거나 해체됐으면 null)
   record: RunSummary | null;
 };
 
@@ -133,7 +135,7 @@ export async function fetchPostPage(path: string, page: number, size: number): P
 
 export async function fetchPost(id: number): Promise<PostDetail> {
   const d = await api<ServerDetail>('GET', `/api/posts/${id}`);
-  return { ...toPost(d), content: d.content, photos: d.imageUrls ?? [], liked: d.liked, mine: d.mine, record: d.record };
+  return { ...toPost(d), content: d.content, photos: d.imageUrls ?? [], liked: d.liked, mine: d.mine, crewId: d.crewId ?? null, record: d.record };
 }
 
 export async function fetchComments(postId: number): Promise<Comment[]> {

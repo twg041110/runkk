@@ -1,26 +1,14 @@
 package com.example.runkk;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
-import java.util.List;
 
+/** 서버가 켜져 있는지 확인하는 주소 (GET /api/ping → ok). 앱이 켜질 때와 배포 뒤 확인에 써요 */
 @RestController
-@CrossOrigin(origins = "http://localhost:5173")
 public class PingController {
-
-    @Autowired
-    private TestRepository testRepository;
 
     @GetMapping("/api/ping")
     public String ping() {
         return "ok";
-    }
-
-    // DB에서 데이터 꺼내오는 새로운 테스트 API
-    @GetMapping("/api/test-db")
-    public List<TestItem> getTestData() {
-        return testRepository.findAll();
     }
 }

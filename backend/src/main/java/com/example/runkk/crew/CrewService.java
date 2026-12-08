@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
+import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ import com.example.runkk.crew.CrewRepositories.MeetupAttendanceRepository;
 import com.example.runkk.member.Member;
 import com.example.runkk.member.MemberDto;
 import com.example.runkk.member.MemberService;
+import com.example.runkk.member.MemberWithdrawnEvent;
 import com.example.runkk.notification.Notification;
 import com.example.runkk.notification.NotificationService;
 import com.example.runkk.run.RunRepositories.RunRecordRepository;
@@ -156,6 +158,11 @@ public class CrewService {
     public void disband(Long me, Long crewId) {
         Crew c = get(crewId);
         requireLeader(me, crewId);
+        deleteCrew(c);
+    }
+
+    private void deleteCrew(Crew c) {
+        Long crewId = c.getCrewId();
         List<Long> meetupIds = meetups.findIdsByCrew(crewId);
         if (!meetupIds.isEmpty()) {
             attendances.deleteByMeetups(meetupIds);
@@ -166,6 +173,39 @@ public class CrewService {
         tags.deleteByCrew(crewId);
         crewMembers.deleteByCrew(crewId);
         crews.delete(c);
+    }
+
+    /**
+     * 회원이 탈퇴하면 크루에서도 빼요.
+     * - 일반 멤버 · 가입 신청 중: 크루에서 나간 것으로 (참석 표시도 지움)
+     * - 크루장: 가장 먼저 가입한 멤버에게 크루장을 넘기고 알려 줘요. 넘길 멤버가 없으면 크루를 해체해요
+     */
+    @EventListener
+    @Transactional
+    public void onMemberWithdrawn(MemberWithdrawnEvent event) {
+        Long memberId = event.memberId();
+        for (CrewMember mine : crewMembers.findActiveOf(memberId, ACTIVE)) {
+            Crew c = mine.getCrew();
+            Long crewId = c.getCrewId();
+            if (mine.isLeader()) {
+                // findByCrewAndStatus는 크루장 다음에 먼저 가입한 순서로 줘요
+                Optional<CrewMember> next = crewMembers.findByCrewAndStatus(crewId, CrewMember.JoinStatus.JOINED)
+                        .stream().filter(cm -> !cm.getMember().getMemberId().equals(memberId)).findFirst();
+                if (next.isEmpty()) {
+                    deleteCrew(c);
+                    continue;
+                }
+                next.get().setRole(CrewMember.Role.LEADER);
+                mine.setRole(CrewMember.Role.MEMBER);
+                notifications.send(next.get().getMember(), Notification.Type.CREW_APPROVED, "크루장이 됐어요",
+                        "크루장이 탈퇴해서 " + c.getName() + "의 크루장을 넘겨받았어요.", crewId);
+            }
+            List<Long> meetupIds = meetups.findIdsByCrew(crewId);
+            if (!meetupIds.isEmpty()) {
+                attendances.deleteByMeetupsAndMember(meetupIds, memberId);
+            }
+            mine.setJoinStatus(CrewMember.JoinStatus.LEFT);
+        }
     }
 
     // ===== 가입, 탈퇴, 승인 =====

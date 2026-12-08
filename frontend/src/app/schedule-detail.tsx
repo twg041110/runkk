@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,8 @@ import { Ionicons } from '@expo/vector-icons';
 // SafeAreaView는 react-native 것이 아니라 이쪽 것을 써요. react-native 것은 안드로이드에서 아무 일도 안 해서 화면 위아래가 잘려요
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ConfirmDialog } from '../components/common/confirm-dialog';
+import { Toast } from '../components/common/toast';
 import { errorMessage } from '../lib/api';
 import { acceptRunInvite, cancelRunInvite, rejectRunInvite } from '../lib/friends';
 import { setAttendance } from '../lib/crews';
@@ -24,6 +25,8 @@ type FriendMember = {
 export default function ScheduleDetailScreen() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState(false); // "일정을 취소할까요?" 팝업이 떠 있는지
+  const [notice, setNotice] = useState(''); // 실패했을 때 아래에 잠깐 뜨는 안내
 
   const params = useLocalSearchParams<{
     kind?: string;
@@ -71,41 +74,37 @@ export default function ScheduleDetailScreen() {
       await (accept ? acceptRunInvite(idNum) : rejectRunInvite(idNum));
       router.back();
     } catch (e) {
-      Alert.alert(accept ? '수락하지 못했어요' : '거절하지 못했어요', errorMessage(e));
+      setNotice(errorMessage(e));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleCancelSchedule = () => {
-    Alert.alert('일정 취소', '이 러닝 일정을 취소할까요?', [
-      { text: '닫기', style: 'cancel' },
-      {
-        text: '일정 취소',
-        style: 'destructive',
-        onPress: async () => {
-          const idNum = Number(params.rawId);
-          if (!idNum || submitting) {
-            router.back();
-            return;
-          }
-          try {
-            setSubmitting(true);
-            if (params.kind === 'crew') {
-              await setAttendance(idNum, false);
-            } else {
-              await cancelRunInvite(idNum);
-            }
-            router.back();
-          } catch (e) {
-            // 실패를 숨기지 않아요. 취소가 안 됐는데 된 것처럼 보이면 약속이 그대로 남아요
-            Alert.alert('취소하지 못했어요', errorMessage(e));
-          } finally {
-            setSubmitting(false);
-          }
-        },
-      },
-    ]);
+  // "일정 취소"를 누르면 먼저 팝업으로 한 번 더 물어봐요
+  const handleCancelSchedule = () => setConfirming(true);
+
+  // 팝업에서 "일정 취소"를 눌렀을 때
+  const cancelSchedule = async () => {
+    setConfirming(false);
+    const idNum = Number(params.rawId);
+    if (!idNum || submitting) {
+      router.back();
+      return;
+    }
+    try {
+      setSubmitting(true);
+      if (params.kind === 'crew') {
+        await setAttendance(idNum, false);
+      } else {
+        await cancelRunInvite(idNum);
+      }
+      router.back();
+    } catch (e) {
+      // 실패를 숨기지 않아요. 취소가 안 됐는데 된 것처럼 보이면 약속이 그대로 남아요
+      setNotice(errorMessage(e));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -217,6 +216,17 @@ export default function ScheduleDetailScreen() {
           </TouchableOpacity>
         )}
       </View>
+      <ConfirmDialog
+        visible={confirming}
+        title="일정 취소"
+        message="이 러닝 일정을 취소할까요?"
+        confirmLabel="일정 취소"
+        cancelLabel="닫기"
+        danger
+        onConfirm={cancelSchedule}
+        onCancel={() => setConfirming(false)}
+      />
+      {notice !== '' && <Toast message={notice} onHide={() => setNotice('')} bottom={120} />}
     </SafeAreaView>
   );
 }

@@ -6,6 +6,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,6 +31,7 @@ import com.example.runkk.member.Member;
 import com.example.runkk.member.MemberDto;
 import com.example.runkk.member.MemberService;
 import com.example.runkk.run.RunRepositories.RunInviteRepository;
+import com.example.runkk.safety.BlockRepository;
 import com.example.runkk.run.RunRepositories.RunRecordRepository;
 
 import jakarta.validation.constraints.DecimalMax;
@@ -51,10 +53,12 @@ public class CourseService {
     private final RunRecordRepository runs;
     private final RunInviteRepository invites;
     private final MemberService memberService;
+    private final BlockRepository blocks;
 
     public CourseService(CourseRepository courses, CourseFeatureRepository features, CourseReviewRepository reviews,
             SavedCourseRepository saved, RunRecordRepository runs, RunInviteRepository invites,
-            MemberService memberService) {
+            MemberService memberService, BlockRepository blocks) {
+        this.blocks = blocks;
         this.courses = courses;
         this.features = features;
         this.reviews = reviews;
@@ -202,7 +206,13 @@ public class CourseService {
 
     public PageResponse<Review> reviews(Long me, Long courseId, int page, int size) {
         get(courseId);
-        return PageResponse.of(reviews.findByCourse(courseId, PageRequest.of(page, size)), r -> toReview(r, me));
+        // 내가 차단한 사람의 후기는 목록에서 빼요 (별점 평균에는 그대로 들어가요)
+        List<Long> hidden = me == null ? new ArrayList<>() : new ArrayList<>(blocks.findBlockedIds(me));
+        if (hidden.isEmpty()) {
+            hidden.add(-1L); // 'not in'에 빈 목록을 넣으면 DB마다 동작이 달라요
+        }
+        return PageResponse.of(reviews.findByCourse(courseId, hidden, PageRequest.of(page, size)),
+                r -> toReview(r, me));
     }
 
     @Transactional
