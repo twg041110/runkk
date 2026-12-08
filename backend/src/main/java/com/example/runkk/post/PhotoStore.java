@@ -14,9 +14,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.example.runkk.common.ApiException;
+import com.example.runkk.member.MemberRepository;
+import com.example.runkk.post.PostRepositories.PostImageRepository;
 
 /**
- * 글 사진 파일을 서버 폴더에 저장 · 찾기 · 지우기
+ * 사진 파일(글 사진 · 프로필 사진)을 서버 폴더에 저장 · 찾기 · 지우기
  *
  * - 폴더: runkk.upload.dir (서버에서는 docker-compose의 uploads 볼륨, 내 PC에서는 backend/uploads)
  * - 파일 이름은 서버가 새로 만들어요 (무작위 이름 + .jpg/.png). 올린 사람이 정한 이름은 쓰지 않아서 덮어쓰기 · 다른 폴더 접근이 안 돼요
@@ -34,9 +36,13 @@ public class PhotoStore {
     private static final Pattern NAME = Pattern.compile("[0-9a-f-]{36}\\.(jpg|png)");
 
     private final Path dir;
+    private final PostImageRepository images;
+    private final MemberRepository members;
 
-    public PhotoStore(@Value("${runkk.upload.dir}") String dir) {
+    public PhotoStore(@Value("${runkk.upload.dir}") String dir, PostImageRepository images, MemberRepository members) {
         this.dir = Path.of(dir).toAbsolutePath();
+        this.images = images;
+        this.members = members;
     }
 
     /** 사진을 저장하고 "/uploads/파일이름" 주소를 돌려줘요 */
@@ -80,6 +86,13 @@ public class PhotoStore {
                 log.warn("사진 파일을 지우지 못했어요: {}", path, e);
             }
         });
+    }
+
+    /** 이제 아무 글 · 회원도 쓰지 않는 사진이면 파일을 지워요 (같은 주소를 쓰는 곳이 남아 있으면 그대로 둬요) */
+    public void deleteIfUnused(String url) {
+        if (url != null && !images.existsByImageUrl(url) && !members.existsByProfileImageUrl(url)) {
+            delete(url);
+        }
     }
 
     private static boolean startsWith(byte[] bytes, int... head) {

@@ -179,7 +179,7 @@ export default function PostScreen() {
         <View style={styles.deletedAvatar} />
       ) : (
         <Pressable onPress={() => c.authorId !== null && openProfile(c.authorId)} accessibilityRole="button" accessibilityLabel={`${c.author} 프로필 보기`}>
-          <Avatar name={c.author} size={reply ? 28 : 32} />
+          <Avatar name={c.author} photo={c.authorPhoto} size={reply ? 28 : 32} />
         </Pressable>
       )}
       <View style={styles.commentText}>
@@ -227,7 +227,7 @@ export default function PostScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Pressable style={styles.author} onPress={() => openProfile(post.authorId)} accessibilityRole="button" accessibilityLabel={`${post.author} 프로필 보기`}>
-            <Avatar name={post.author} />
+            <Avatar name={post.author} photo={post.authorPhoto} />
             <View style={styles.authorText}>
               <Text style={styles.authorName}>{post.author}</Text>
               <Text style={styles.authorMeta}>{[post.place, post.ago].filter(Boolean).join(' · ')}</Text>

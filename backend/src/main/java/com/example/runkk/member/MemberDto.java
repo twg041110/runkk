@@ -54,7 +54,8 @@ public final class MemberDto {
     /** 프로필 수정. 보내지 않은(null) 칸은 그대로 둔다 */
     public record UpdateRequest(
             @Size(min = 2, max = 12, message = "닉네임은 2~12자로 정해 주세요.") String nickname,
-            @Size(max = 500) String profileImageUrl,
+            // 서버에 올린 사진(/uploads/…)이나 빈 글자(기본 이미지로)만 받아요
+            @Pattern(regexp = "(/uploads/[0-9a-f-]{36}\\.(jpg|png))?", message = "프로필 사진을 다시 골라 주세요.") String profileImageUrl,
             @Size(max = 200, message = "소개는 200자까지 쓸 수 있어요.") String bio,
             @Size(max = 50) String region,
             Member.Gender gender,
