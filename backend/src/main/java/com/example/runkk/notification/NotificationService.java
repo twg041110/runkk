@@ -60,6 +60,16 @@ public class NotificationService {
         send(receiver, type, title, content, targetId);
     }
 
+    /** send와 같지만, 내용까지 똑같은 알림을 이미 보냈으면 다시 보내지 않는다 */
+    @Transactional
+    public void sendUnlessSame(Member receiver, Notification.Type type, String title, String content, Long targetId) {
+        if (receiver != null && repo.existsByMemberMemberIdAndTypeAndTargetIdAndContent(receiver.getMemberId(), type,
+                targetId, content)) {
+            return;
+        }
+        send(receiver, type, title, content, targetId);
+    }
+
     private static boolean wants(MemberSettings s, Notification.Type type) {
         return switch (type) {
             case FRIEND_REQUEST, FRIEND_ACCEPTED -> s.isNotifyFriendRequest();

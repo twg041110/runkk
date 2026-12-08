@@ -117,4 +117,20 @@ class HotPostNotificationTest {
         }
         assertThat(hotNotices(author)).isEmpty();
     }
+
+    @Test
+    @DisplayName("같은 사람이 좋아요를 취소했다 다시 눌러도 좋아요 알림은 1개만 온다")
+    void likeNotificationOncePerPerson() throws Exception {
+        String author = signup();
+        long postId = write(author, "다시 누른 좋아요");
+        String fan = signup();
+        like(fan, postId);
+        mvc.perform(delete("/api/posts/" + postId + "/like").header("Authorization", "Bearer " + fan))
+                .andExpect(status().isOk());
+        like(fan, postId);
+        like(signup(), postId); // 다른 사람은 따로 와요
+        String res = mvc.perform(get("/api/notifications?size=100").header("Authorization", "Bearer " + author))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(Pattern.compile("\"type\":\"LIKE\"").matcher(res).results().count()).isEqualTo(2);
+    }
 }
