@@ -70,10 +70,21 @@ public class NotificationService {
         send(receiver, type, title, content, targetId);
     }
 
+    /** send와 같지만, 같은 종류 · 같은 대상의 알림을 최근 minutes분 안에 보냈으면 다시 보내지 않는다 */
+    @Transactional
+    public void sendUnlessRecent(Member receiver, Notification.Type type, String title, String content, Long targetId,
+            long minutes) {
+        if (receiver != null && repo.existsByMemberMemberIdAndTypeAndTargetIdAndCreatedAtAfter(receiver.getMemberId(),
+                type, targetId, java.time.LocalDateTime.now().minusMinutes(minutes))) {
+            return;
+        }
+        send(receiver, type, title, content, targetId);
+    }
+
     private static boolean wants(MemberSettings s, Notification.Type type) {
         return switch (type) {
             case FRIEND_REQUEST, FRIEND_ACCEPTED -> s.isNotifyFriendRequest();
-            case RUN_INVITE, RUN_INVITE_ACCEPTED -> s.isNotifyRunInvite();
+            case RUN_INVITE, RUN_INVITE_ACCEPTED, FRIEND_RUN_START -> s.isNotifyRunInvite();
             case CREW_JOIN_REQUEST, CREW_APPROVED -> s.isNotifyCrewMember();
             case CREW_NOTICE -> s.isNotifyCrewNotice();
             case CREW_MEETUP -> s.isNotifyCrewSchedule();

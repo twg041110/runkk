@@ -34,7 +34,9 @@ public class Notification {
         FRIEND_REQUEST, FRIEND_ACCEPTED,
         RUN_INVITE, RUN_INVITE_ACCEPTED,
         CREW_JOIN_REQUEST, CREW_APPROVED, CREW_NOTICE, CREW_MEETUP,
-        COMMENT, LIKE, HOT_POST
+        COMMENT, LIKE, HOT_POST,
+        /** 친구가 달리기를 시작함 (위치 공개를 켠 친구만). targetId는 그 친구의 회원 번호 */
+        FRIEND_RUN_START
     }
 
     @Id

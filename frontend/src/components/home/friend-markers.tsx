@@ -3,6 +3,8 @@
  *
  * 지도(MapView) 안에 <FriendMarkers />를 넣으면, 지금 달리는 중이고 위치 공개를 켠 친구가
  * 프로필 사진(없으면 닉네임 첫 글자) + 닉네임 이름표로 지도에 보여요.
+ * 마커를 누르면 지금까지 달린 거리 · 시간 · 페이스가 말풍선으로 떠요.
+ * 홈 지도와 러닝 중 지도(components/run/run-map.tsx) 두 곳에서 써요.
  * - 홈 화면이 보이는 동안 REFRESH_EVERY_MS마다 서버에서 다시 받아요 (lib/live-location.ts)
  * - 계정 없이 들어왔으면 아무것도 안 그려요
  * - 서버에 연결되지 않으면 마지막으로 받은 마커를 그대로 둬요
@@ -15,7 +17,7 @@ import { Marker } from 'react-native-maps';
 
 import { Palette } from '@/constants/theme';
 import { hasToken } from '@/lib/api';
-import { fetchFriendLocations, type FriendLocation } from '@/lib/live-location';
+import { fetchFriendLocations, runInfoLabel, type FriendLocation } from '@/lib/live-location';
 
 const REFRESH_EVERY_MS = 10_000;
 
@@ -34,6 +36,29 @@ function subscribe(fn: () => void) {
   return () => {
     listeners.delete(fn);
   };
+}
+
+/*
+ * "이 친구 위치로 홈 지도를 옮겨 주세요" 부탁. 친구 탭의 "지금 달리는 중" 줄을 누르면 여기에 넣고,
+ * 홈 지도 쪽(friend-edge-markers.tsx)이 꺼내서 지도를 움직인 뒤 비워요.
+ */
+let focusTarget: { lat: number; lng: number } | null = null;
+const focusListeners = new Set<() => void>();
+export function requestFriendFocus(target: { lat: number; lng: number } | null) {
+  focusTarget = target;
+  focusListeners.forEach((fn) => fn());
+}
+/** 지도를 옮겨 달라는 부탁이 있으면 그 자리 (없으면 null) */
+export function useFriendFocus() {
+  return useSyncExternalStore(
+    (fn) => {
+      focusListeners.add(fn);
+      return () => {
+        focusListeners.delete(fn);
+      };
+    },
+    () => focusTarget,
+  );
 }
 
 /** 지금 지도에 그려진 친구들 (값이 바뀌면 화면을 다시 그려요) */
@@ -73,7 +98,9 @@ export function FriendMarkers() {
           key={f.memberId}
           coordinate={{ latitude: f.lat, longitude: f.lng }}
           anchor={{ x: 0.5, y: 0.5 }}
-          title={`${f.nickname} 님이 달리는 중이에요`}>
+          // 마커를 누르면 말풍선이 떠요: 닉네임 + 지금까지 달린 거리 · 시간 · 페이스
+          title={`${f.nickname} 님이 달리는 중이에요`}
+          description={runInfoLabel(f) || undefined}>
           <View style={styles.box}>
             <View style={styles.avatar}>
               {f.profileImageUrl ? (

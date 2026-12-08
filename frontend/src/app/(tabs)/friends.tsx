@@ -15,6 +15,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 
 import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { useLoginGate } from '@/components/common/login-sheet';
+import { RunningFriends } from '@/components/friend/running-friends';
 import { Toast } from '@/components/common/toast';
 import {
   Choice,
@@ -138,6 +139,9 @@ export default function FriendsScreen() {
                   </Text>
                 </View>
               ) : null}
+
+              {/* 지금 달리는 중인 친구. 누르면 홈 지도의 그 친구 위치로 가요 (components/friend/running-friends.tsx) */}
+              <RunningFriends />
 
               {data.received.length > 0 ? (
                 <>

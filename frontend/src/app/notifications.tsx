@@ -62,6 +62,7 @@ const ICON: Record<NotiType, ComponentType<{ color: string; size?: number }>> = 
   COMMENT: CommunityIcon,
   LIKE: HeartIcon,
   HOT_POST: TrophyIcon,
+  FRIEND_RUN_START: BoltIcon,
 };
 
 export default function NotificationsScreen() {

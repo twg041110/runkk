@@ -20,6 +20,10 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     boolean existsByMemberMemberIdAndTypeAndTargetIdAndContent(Long memberId, Notification.Type type, Long targetId,
             String content);
 
+    /** 이 사람에게 이 종류 · 이 대상의 알림을 since 뒤에 보낸 적이 있는지 (같은 알림을 짧은 시간에 여러 번 보내지 않으려고) */
+    boolean existsByMemberMemberIdAndTypeAndTargetIdAndCreatedAtAfter(Long memberId, Notification.Type type,
+            Long targetId, java.time.LocalDateTime since);
+
     @Modifying
     @Query("update Notification n set n.isRead = true where n.member.memberId = :memberId and n.isRead = false")
     int markAllRead(@Param("memberId") Long memberId);

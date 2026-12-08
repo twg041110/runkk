@@ -32,6 +32,7 @@ type Props = {
   live: boolean;
   course?: { route: LatLng[]; doneM: number };
   snapshot?: RefObject<(() => Promise<string>) | null>;
+  showFriends?: boolean; // 웹 그림 지도에는 친구를 그리지 않아요 (폰 지도에서만)
 };
 
 const toLine = (xy: { x: number; y: number }[]) => xy.map((p) => `${p.x},${p.y}`).join(' ');

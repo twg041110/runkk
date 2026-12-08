@@ -25,7 +25,8 @@ export type NotiType =
   | 'CREW_MEETUP'
   | 'COMMENT'
   | 'LIKE'
-  | 'HOT_POST';
+  | 'HOT_POST'
+  | 'FRIEND_RUN_START';
 
 /** 서버 알림 하나 (backend NotificationService.Item). targetId: 친구 요청 · 초대 · 크루 · 모임 · 글 번호 */
 export type Noti = {
@@ -145,6 +146,8 @@ export function describe(n: Noti): Omit<NotiRow, 'ids' | 'read' | 'createdAt' | 
       };
     case 'LIKE': // 서버: 내용 "닉네임님이 내 글을 좋아해요: 글 제목" (몇 개인지는 groupLikes에서)
       return { ...base, category: 'community', title: '내 글에 좋아요가 달렸어요', desc: `‘${afterColon(n.content)}’` };
+    case 'FRIEND_RUN_START': // 서버: 제목 "닉네임님이 달리기 시작했어요" (위치 공개를 켠 친구가 달리기 시작할 때). 누르면 친구 탭의 "지금 달리는 중"
+      return { ...base, category: 'friend', title: n.title };
     case 'HOT_POST': // 서버: 내용 "내 글이 HOT 게시글에 올랐어요: 글 제목" (좋아요가 처음 10개가 될 때 한 번)
       return { ...base, category: 'community', title: '내 글이 HOT 게시글에 올랐어요', desc: `‘${afterColon(n.content)}’` };
   }

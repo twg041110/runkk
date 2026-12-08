@@ -151,4 +151,44 @@ class LiveLocationTest {
         mvc.perform(put("/api/live-location").header("Authorization", runner).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"lat\":37.5}")).andExpect(status().isBadRequest());
     }
+
+    @Test
+    @DisplayName("달린 거리 · 시간이 친구에게 같이 보이고, 달리기를 시작하면 친구에게 알림이 한 번만 간다")
+    void runInfoAndStartNotice() throws Exception {
+        String runner = signup("liveg");
+        String friend = signup("liveh");
+        makeFriends(runner, friend);
+        share(runner, true);
+
+        mvc.perform(put("/api/live-location").header("Authorization", runner).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lat\":37.5096,\"lng\":127.1022,\"distanceM\":0,\"elapsedSec\":0}"))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(put("/api/live-location").header("Authorization", runner).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"lat\":37.5100,\"lng\":127.1030,\"distanceM\":1200,\"elapsedSec\":420}"))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/live-location/friends").header("Authorization", friend))
+                .andExpect(jsonPath("$[0].distanceM").value(1200))
+                .andExpect(jsonPath("$[0].elapsedSec").value(420));
+
+        // 친구가 받은 알림: 친구 요청 1개 + 달리기 시작 1개 (위치를 두 번 보냈어도 알림은 한 번)
+        mvc.perform(get("/api/notifications").header("Authorization", friend))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].type").value("FRIEND_RUN_START"))
+                .andExpect(jsonPath("$.content[0].title").value("liveg님이 달리기 시작했어요"))
+                .andExpect(jsonPath("$.content[0].targetId").value(idOf(runner)));
+
+        // 달리기를 끝내고 곧바로 다시 시작해도 30분 안에는 또 보내지 않는다
+        mvc.perform(delete("/api/live-location").header("Authorization", runner));
+        sendLocation(runner);
+        mvc.perform(get("/api/notifications").header("Authorization", friend))
+                .andExpect(jsonPath("$.totalElements").value(2));
+
+        // 위치 공개를 꺼 둔 사람이 달리면 알림이 가지 않는다
+        share(friend, false);
+        long before = idOf(runner);
+        sendLocation(friend);
+        mvc.perform(get("/api/notifications").header("Authorization", runner))
+                .andExpect(jsonPath("$.content[?(@.type == 'FRIEND_RUN_START')]").isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(before > 0);
+    }
 }
