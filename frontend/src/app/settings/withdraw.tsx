@@ -9,7 +9,7 @@
  * - 러닝 기록 개수: 내 기록 목록(GET /api/runs)의 전체 개수
  * - 탈퇴하기: DELETE /api/members/me (고른 이유도 같이) → 폰에 저장한 로그인 토큰을 지우고 완료 화면으로
  * - 안내 문구는 서버가 실제로 하는 일에 맞췄어요 (backend MemberService.withdraw:
- *   계정을 "탈퇴" 상태로 바꾸고 이메일 · 닉네임 · 프로필을 지워요. 기록 · 글은 남지만 볼 수 없거나 "탈퇴한 회원"으로 보여요)
+ *   계정을 "탈퇴" 상태로 바꾸고 이메일 · 닉네임 · 프로필을 지워요. 러닝 기록 · 저장한 코스도 지워요. 글 · 댓글은 남고 "탈퇴한 회원"으로 보여요)
  */
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -24,7 +24,7 @@ import { clearStoredToken } from '@/lib/token-store';
 
 /** 탈퇴 안내. runCount: 내 러닝 기록 수 (아직 못 받았으면 null) */
 const notices = (runCount: number | null) => [
-  `${runCount === null ? '러닝 기록' : `러닝 기록 ${runCount}개`}와 통계를 더 이상 볼 수 없어요`,
+  `${runCount === null ? '러닝 기록' : `러닝 기록 ${runCount}개`}와 달린 경로, 저장한 코스가 지워지고 되돌릴 수 없어요`,
   '이메일 · 닉네임 · 프로필이 지워지고, 이 계정으로 다시 로그인할 수 없어요',
   '친구 목록과 가입한 크루에서 빠지고, 잡아 둔 같이 달리기 약속은 취소돼요',
   '내가 크루장인 크루는 가장 먼저 가입한 멤버에게 넘어가고, 혼자였다면 크루가 없어져요',

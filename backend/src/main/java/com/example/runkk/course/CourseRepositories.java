@@ -56,9 +56,10 @@ public final class CourseRepositories {
     public interface CourseReviewRepository extends JpaRepository<CourseReview, Long> {
 
         /** hidden: 내가 차단한 사람들 (그 사람의 후기는 빼요. 없으면 없는 번호 하나를 넣어요) */
-        @Query(value = "select r from CourseReview r join fetch r.member where r.course.courseId = :courseId and r.member.memberId not in :hidden order by r.createdAt desc",
-                countQuery = "select count(r) from CourseReview r where r.course.courseId = :courseId and r.member.memberId not in :hidden")
+        @Query(value = "select r from CourseReview r join fetch r.member where r.course.courseId = :courseId and r.member.memberId not in :hidden and r.reviewId not in :reported order by r.createdAt desc",
+                countQuery = "select count(r) from CourseReview r where r.course.courseId = :courseId and r.member.memberId not in :hidden and r.reviewId not in :reported")
         Page<CourseReview> findByCourse(@Param("courseId") Long courseId, @Param("hidden") Collection<Long> hidden,
+                @Param("reported") Collection<Long> reported,
                 Pageable pageable);
 
         /** 이 사람이 이 코스에 후기를 썼는지 (코스마다 한 번만 쓸 수 있어서) */
@@ -91,5 +92,10 @@ public final class CourseRepositories {
         @Modifying
         @Query("delete from SavedCourse s where s.course.courseId = :courseId")
         void deleteByCourse(@Param("courseId") Long courseId);
+
+        /** 회원 탈퇴: 그 회원이 저장한 코스를 모두 지워요 */
+        @Modifying
+        @Query("delete from SavedCourse s where s.member.memberId = :memberId")
+        void deleteByMember(@Param("memberId") Long memberId);
     }
 }
