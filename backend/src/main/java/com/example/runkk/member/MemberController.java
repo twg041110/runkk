@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -63,6 +64,21 @@ public class MemberController {
     public MemberDto.Settings updateSettings(@AuthenticationPrincipal Jwt jwt,
             @RequestBody MemberDto.SettingsUpdate req) {
         return service.updateSettings(CurrentUser.id(jwt), req);
+    }
+
+    /** 이 폰의 푸시 토큰 저장 (앱이 로그인할 때) */
+    @PutMapping("/me/push-token")
+    public ResponseEntity<Void> setPushToken(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody MemberDto.PushTokenRequest req) {
+        service.setPushToken(CurrentUser.id(jwt), req.token());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 푸시 토큰 지우기 (앱이 로그아웃할 때) */
+    @DeleteMapping("/me/push-token")
+    public ResponseEntity<Void> deletePushToken(@AuthenticationPrincipal Jwt jwt) {
+        service.setPushToken(CurrentUser.id(jwt), null);
+        return ResponseEntity.noContent().build();
     }
 
     /** 닉네임으로 회원 찾기 (친구 추가 화면) */

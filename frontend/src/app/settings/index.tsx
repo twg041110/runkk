@@ -26,7 +26,7 @@ export default function SettingsScreen() {
           {/* router.push('/주소'): 그 화면을 위에 쌓아서 열어요 (뒤로가기로 여기로 돌아와요) */}
           <SettingRow
             title="알림 설정"
-            description="친구 · 크루 · 커뮤니티 · 러닝 알림"
+            description="친구 · 크루 · 커뮤니티 알림"
             onPress={() => router.push('/settings/notifications')}
           />
         </SettingSection>

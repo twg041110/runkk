@@ -162,6 +162,19 @@ public class MemberService {
         return MemberDto.Settings.of(s);
     }
 
+    /**
+     * 이 폰의 푸시 토큰을 내 계정에 저장한다 (null이면 지움: 로그아웃).
+     * 한 폰에서 다른 계정으로 바꿔 로그인했으면, 예전 계정에서는 이 토큰을 지워서 그 계정 알림이 이 폰에 오지 않게 한다
+     */
+    @Transactional
+    public void setPushToken(Long memberId, String token) {
+        Member m = getActive(memberId);
+        if (token != null) {
+            members.findByPushToken(token).forEach(other -> other.setPushToken(null));
+        }
+        m.setPushToken(token);
+    }
+
     /** 설정이 없으면(예전에 가입한 회원) 기본값으로 만든다 */
     @Transactional
     public MemberSettings settingsOf(Member m) {

@@ -8,7 +8,8 @@ import { GuestRunsMove } from '@/components/common/guest-runs-move';
 import { API_URL } from '@/constants/api';
 import { AuthContext } from '@/hooks/use-auth';
 import { SettingsProvider } from '@/hooks/use-settings';
-import { setToken, setUnauthorizedHandler } from '@/lib/api';
+import { hasToken, setToken, setUnauthorizedHandler } from '@/lib/api';
+import { registerPush, unregisterPush } from '@/lib/push';
 import { takeReturnTo } from '@/lib/return-to';
 import { clearStoredToken, loadStoredToken } from '@/lib/token-store';
 
@@ -21,8 +22,9 @@ export default function RootLayout() {
   // 앱을 켤 때 저장된 토큰(로그인 유지)을 꺼내는 동안은 true. 그동안 시작 화면(스플래시)을 그대로 보여 줘요
   const [restoring, setRestoring] = useState(true);
 
-  // 로그아웃: 지금 쓰는 토큰과 폰에 저장한 토큰을 둘 다 지우고 로그인 화면으로
+  // 로그아웃: 이 폰에 푸시가 안 오게 하고, 지금 쓰는 토큰과 폰에 저장한 토큰을 둘 다 지우고 로그인 화면으로
   const signOut = useCallback(() => {
+    unregisterPush();
     setToken(null);
     clearStoredToken();
     setSignedIn(false);
@@ -45,6 +47,11 @@ export default function RootLayout() {
     if (!signedIn) return;
     const path = takeReturnTo();
     if (path) router.navigate(path as Href);
+  }, [signedIn]);
+
+  // 계정으로 로그인하면 이 폰을 푸시 알림 받을 폰으로 서버에 알려요 (lib/push.ts)
+  useEffect(() => {
+    if (signedIn && hasToken()) registerPush();
   }, [signedIn]);
 
   // 쓰는 도중 로그인이 풀리면(서버가 401) 로그아웃
