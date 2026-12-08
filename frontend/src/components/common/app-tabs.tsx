@@ -11,9 +11,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, type ComponentRef, type ComponentType, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CommunityIcon, CourseIcon, FlagIcon, FriendsIcon, PlayIcon } from '@/components/common/icons';
+import { TAB_BAR_HEIGHT, useTabBarBottom } from '@/components/common/tab-bar-space';
 import { TabSwipeArea } from '@/components/common/tab-swipe';
 import { runButtonCenter, runButtonPulse } from '@/components/run/run-close';
 import { Palette } from '@/constants/theme';
@@ -33,8 +33,8 @@ export default function AppTabs() {
             <TabTrigger name="community" href="/community" asChild>
               <TabButton label="커뮤니티" Icon={CommunityIcon} />
             </TabTrigger>
-            <TabTrigger name="course" href="/course" asChild>
-              <TabButton label="코스 추천" Icon={CourseIcon} />
+            <TabTrigger name="crew" href="/crew" asChild>
+              <TabButton label="크루" Icon={FlagIcon} />
             </TabTrigger>
             <TabTrigger name="index" href="/" asChild>
               <RunButton />
@@ -42,8 +42,8 @@ export default function AppTabs() {
             <TabTrigger name="friends" href="/friends" asChild>
               <TabButton label="친구" Icon={FriendsIcon} />
             </TabTrigger>
-            <TabTrigger name="crew" href="/crew" asChild>
-              <TabButton label="크루" Icon={FlagIcon} />
+            <TabTrigger name="course" href="/course" asChild>
+              <TabButton label="코스 추천" Icon={CourseIcon} />
             </TabTrigger>
           </TabBar>
         </TabList>
@@ -52,13 +52,13 @@ export default function AppTabs() {
   );
 }
 
-// 탭 바: 화면 아래에 둥근 흰 띠가 떠 있는 모양이에요
-// 바깥 칸(barWrap)은 화면 배경색으로 자리만 잡고, 그 안의 둥근 띠(bar)에 탭 버튼들이 들어가요
+// 탭 바: 둥근 띠만 화면 위에 떠 있어요. 뒤로는 탭 화면이 화면 맨 아래까지 그대로 보여요
+// 바깥 칸(barWrap)은 색이 없는 자리 잡기용이고, 띠 둘레는 손가락이 통과해서 뒤 화면을 그대로 만질 수 있어요
+// 탭 화면들은 띠에 가려지지 않게 아래 여백을 둬요 (components/common/tab-bar-space.ts)
 function TabBar({ children, ...props }: TabListProps) {
-  const insets = useSafeAreaInsets();
-  // 폰 아래쪽 버튼(뒤로가기 · 홈)이나 홈 막대와 겹치지 않게, 그 높이(insets.bottom)보다 조금 더 띄워요
+  const bottom = useTabBarBottom();
   return (
-    <View {...props} style={[styles.barWrap, { paddingBottom: Math.max(insets.bottom + 6, 14) }]}>
+    <View {...props} pointerEvents="box-none" style={[styles.barWrap, { paddingBottom: bottom }]}>
       <View style={styles.bar}>{children}</View>
     </View>
   );
@@ -172,16 +172,18 @@ function RunButton({ isFocused, onPress, ...props }: TriggerProps) {
 }
 
 const styles = StyleSheet.create({
-  // 탭 바가 차지하는 자리 (화면 배경색). 둥근 띠 둘레의 여백이 돼요
+  // 띠를 화면 맨 아래에 띄워 두는 칸 (색 없음)
   barWrap: {
-    paddingTop: 10,
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: 12,
-    backgroundColor: Palette.background,
   },
   // 떠 있는 둥근 띠
   bar: {
     flexDirection: 'row',
-    height: 68,
+    height: TAB_BAR_HEIGHT,
     paddingHorizontal: 6,
     borderRadius: 34,
     backgroundColor: Palette.surface,

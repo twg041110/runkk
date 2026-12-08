@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { AiPicks } from '@/components/course/ai-picks';
 import { MyRunPicker, type MyRun } from '@/components/course/my-run-picker';
@@ -66,6 +67,7 @@ const LOOP_GAP_M = 150;
 const EASY_PACE_MIN_PER_KM = 6;
 
 export default function CourseScreen() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const gate = useLoginGate();
   const { data, loading, error, reload } = useServerData(fetchCourseItems);
   const [filter, setFilter] = useState<Filter>('ALL');
@@ -88,7 +90,7 @@ export default function CourseScreen() {
       <FlatList
         data={rest}
         keyExtractor={(c) => String(c.courseId)}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 40 + tabSpace }]}
         ListHeaderComponent={
           courses.length > 0 ? (
             <View style={styles.headerBlock}>
@@ -145,7 +147,8 @@ export default function CourseScreen() {
         }}
       />
 
-      <Toast message={toast} onHide={() => setToast('')} />
+      {/* 안내가 떠 있는 탭 바 위에 보이게 그만큼 올려요 */}
+      <Toast message={toast} onHide={() => setToast('')} bottom={12 + tabSpace} />
       {gate.sheet}
     </View>
   );

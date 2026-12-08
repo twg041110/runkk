@@ -13,6 +13,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { Toast } from '@/components/common/toast';
 import {
@@ -59,6 +60,7 @@ const PACE_OPTIONS: { value: number; label: string }[] = [
 ];
 
 export default function FriendsScreen() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const signedIn = hasToken();
   const gate = useLoginGate();
   const { data, loading, error, reload } = useServerData(fetchFriendsScreen, signedIn);
@@ -110,7 +112,7 @@ export default function FriendsScreen() {
       <FlatList
         data={friends}
         keyExtractor={(f) => String(f.friendshipId)}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 40 + tabSpace }]}
         ListEmptyComponent={
           loading ? (
             <ActivityIndicator style={styles.loading} color={Palette.muted} />
@@ -237,7 +239,8 @@ export default function FriendsScreen() {
         onRemove={(friend) => run(() => removeFriendship(friend.friendshipId), `${friend.friend.nickname} 님과 친구를 끊었어요`)}
       />
 
-      <Toast message={toast} onHide={() => setToast('')} />
+      {/* 안내가 떠 있는 탭 바 위에 보이게 그만큼 올려요 */}
+      <Toast message={toast} onHide={() => setToast('')} bottom={12 + tabSpace} />
     </View>
   );
 }
