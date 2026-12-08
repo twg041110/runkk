@@ -18,7 +18,7 @@ cd backend
 
 1. 회원가입이나 로그인을 하면 응답에 `accessToken`이 옵니다.
 2. 앱은 이 값을 저장해 두고, 이후 요청마다 `Authorization: Bearer <accessToken>` 헤더를 붙입니다.
-3. 토큰은 14일 동안 유효합니다.
+3. 토큰은 14일 동안 유효합니다. 앱은 열 때마다 `POST /api/auth/refresh`로 새 토큰을 받습니다.
 
 🔓 표시는 로그인 없이 부를 수 있는 API입니다. 로그인한 상태로 부르면 "저장함", "좋아요함" 같은 내 상태가 함께 옵니다.
 
@@ -44,6 +44,7 @@ cd backend
 |---|---|---|
 | POST | `/signup` | `email`, `password`(영문+숫자 8자 이상), `nickname`(2~12자), `agreedTerms`가 필요합니다. `agreedTerms`에는 `["SERVICE","PRIVACY","LOCATION","AGE14"]`가 모두 들어 있어야 합니다. 선택 항목은 `gender`, `birthYear`, `region`, `level`, `heightCm`, `weightKg`입니다. 메일 설정이 켜진 서버는 `/verify-code`로 인증한(30분 안) 이메일만 가입시키고, 아니면 400 "이메일 인증을 먼저 해 주세요."입니다. |
 | POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. 같은 곳(IP)에서 같은 이메일로 10분 안에 10번 틀리거나, 같은 곳에서 이메일을 바꿔 가며 50번, 접속한 곳과 상관없이 한 이메일로 100번 틀리면 10분 동안 429 "로그인을 여러 번 틀렸어요. 10분 뒤에 다시 시도해 주세요."입니다(서버 메모리, 서버를 다시 켜면 풀림). |
+| POST | `/refresh` | 로그인 연장입니다(이것만 로그인 필요). 지금 토큰을 붙여 보내면 14일짜리 새 토큰을 `/login`과 같은 모양으로 돌려줍니다. 앱이 켤 때 · 다시 열 때마다 불러서, 14일 동안 앱을 안 열어야 로그인이 풀립니다. 이때를 마지막으로 앱을 연 때로 적어 두고, 14일이 지난 사람에게는 푸시를 보내지 않습니다. 토큰이 없거나 끝났거나 탈퇴한 회원이면 401입니다. |
 | GET | `/check-email?email=` | `{ available: true/false }`를 돌려줍니다. |
 | GET | `/check-nickname?nickname=` | 위와 같습니다. |
 | POST | `/send-code` | 이메일 인증 코드 메일을 보냅니다. 본문은 `{ email, purpose: SIGNUP \| RESET }`입니다. 보냈으면 204입니다. 가입용(`SIGNUP`)인데 이미 가입한 이메일이면 409, 비밀번호 찾기용(`RESET`)인데 가입 안 한 이메일이면 404입니다(메일 안 보냄). 다시 받기는 1분 간격 · 하루 10번까지(넘으면 400 + 안내), 메일 보내기가 실패하면 503입니다. 메일 설정(`spring.mail.username`, 서버는 `.env`의 `MAIL_USERNAME`)이 없으면 메일은 보내지 않고 204만 줍니다. |

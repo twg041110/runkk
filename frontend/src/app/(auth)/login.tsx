@@ -5,11 +5,11 @@ import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomSheet } from '@/components/common/bottom-sheet';
-import { CheckIcon, EyeIcon } from '@/components/common/icons';
+import { EyeIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { api, errorMessage, setToken, type TokenResponse } from '@/lib/api';
-import { clearStoredToken, saveStoredToken } from '@/lib/token-store';
+import { saveStoredToken } from '@/lib/token-store';
 import { EMAIL_PATTERN } from '@/utils/auth-rules';
 
 export default function LoginScreen() {
@@ -23,8 +23,6 @@ export default function LoginScreen() {
   const [passwordError, setPasswordError] = useState('');
   const [busy, setBusy] = useState(false); // 서버에 보내는 중
   const [guestSheet, setGuestSheet] = useState(false); // "계정 없이 시작할까요?" 안내 시트
-  // 로그인 유지 체크 (처음엔 꺼져 있어요). 체크하고 로그인하면 앱을 다시 켜도 로그인된 채로 홈이 열려요
-  const [keepSignedIn, setKeepSignedIn] = useState(false);
 
   const handleLogin = async () => {
     if (busy) return;
@@ -47,9 +45,8 @@ export default function LoginScreen() {
     try {
       const res = await api<TokenResponse>('POST', '/api/auth/login', { email: trimmed, password });
       setToken(res.accessToken); // 이후 요청에 이 토큰이 붙어요
-      // 로그인 유지: 체크했으면 토큰을 폰에 저장, 안 했으면 예전에 저장한 것까지 지워요
-      if (keepSignedIn) await saveStoredToken(res.accessToken);
-      else await clearStoredToken();
+      // 로그인은 항상 유지돼요: 토큰을 폰에 저장해서 앱을 다시 켜도 홈이 열려요 (14일 동안 앱을 안 열면 풀려요, _layout.tsx)
+      await saveStoredToken(res.accessToken);
       signIn();
     } catch (e) {
       // 서버 안내(예: "이메일 또는 비밀번호가 맞지 않아요.")를 비밀번호 칸 밑에 보여 줘요
@@ -126,20 +123,8 @@ export default function LoginScreen() {
             {passwordError !== '' && <Text style={styles.error}>{passwordError}</Text>}
           </View>
 
-          {/* 왼쪽: 로그인 유지 체크 / 오른쪽: 비밀번호 찾기 */}
+          {/* 오른쪽: 비밀번호 찾기 (로그인 유지 체크는 없앴어요. 로그인은 항상 유지돼요) */}
           <View style={styles.optionsRow}>
-            <Pressable
-              style={styles.keepRow}
-              onPress={() => setKeepSignedIn(!keepSignedIn)}
-              hitSlop={8}
-              accessibilityRole="checkbox"
-              aria-checked={keepSignedIn}
-              accessibilityLabel="로그인 유지">
-              <View style={[styles.checkBox, keepSignedIn && styles.checkBoxOn]}>
-                {keepSignedIn && <CheckIcon color={Palette.background} size={15} />}
-              </View>
-              <Text style={styles.keepLabel}>로그인 유지</Text>
-            </Pressable>
             <Pressable onPress={() => router.push('/password-reset')} accessibilityRole="button">
               <Text style={styles.linkText}>비밀번호를 잊으셨나요?</Text>
             </Pressable>
@@ -257,32 +242,7 @@ const styles = StyleSheet.create({
   optionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  keepRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  // 체크 상자: 회원가입 약관 체크와 같은 모양 (Figma 22 · 모서리 7)
-  checkBox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: Palette.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Palette.surface,
-  },
-  checkBoxOn: {
-    borderColor: Palette.ink,
-    backgroundColor: Palette.ink,
-  },
-  keepLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: Palette.ink,
+    justifyContent: 'flex-end',
   },
   linkText: {
     fontSize: 14,

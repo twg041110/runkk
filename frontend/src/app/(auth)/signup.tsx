@@ -25,6 +25,7 @@ import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useEmailCode } from '@/hooks/use-email-code';
 import { api, ApiError, errorMessage, setToken, type AvailableResponse, type TokenResponse } from '@/lib/api';
+import { saveStoredToken } from '@/lib/token-store';
 import { EMAIL_PATTERN, passwordRules } from '@/utils/auth-rules';
 
 const GOAL_CHIPS = [5, 10, 15, 20, 30]; // 자주 고르는 주간 목표 (km)
@@ -163,6 +164,7 @@ export default function SignupScreen() {
         weightKg: weight ? Number(weight) : null,
       });
       setToken(res.accessToken); // 가입하면 바로 로그인된 상태예요
+      await saveStoredToken(res.accessToken); // 로그인 유지 (로그인 화면과 같아요)
       try {
         await api('PATCH', '/api/members/me', { weeklyGoalKm: goalKm });
       } catch {

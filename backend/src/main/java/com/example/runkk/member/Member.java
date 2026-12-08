@@ -94,6 +94,7 @@ public class Member {
 
     private LocalDateTime withdrawnAt;
 
+    /** 마지막으로 로그인하거나 앱을 연 때(로그인 연장). 14일이 지나면 로그인이 풀린 것으로 보고 푸시를 보내지 않는다 */
     private LocalDateTime lastLoginAt;
 
     /** 푸시 알림을 받을 폰 주소 (Expo 푸시 토큰). 로그인한 폰이 알려 주고, 로그아웃하면 지운다 */
