@@ -140,8 +140,9 @@ export function getGoalResult(goal: RunGoal, run: Run) {
  * 목표는 "코스 길이만큼 달리기"(+ 목표 시간)라서 목표 러닝 결과를 바탕으로 글자만 코스에 맞게 바꿔요.
  * - 완주: "여의도 한바퀴 완주!" (목표 시간이 있으면 목표 달성 · 미달성 배지와 "12초 늦었어요")
  * - 다 못 달림: "코스 미완주" 배지, "3.20km 달렸어요", 오른쪽에 "코스 4.8km · 67% 완주"
+ *   (완주 %는 달린 거리가 아니라 코스를 따라 달린 거리 courseDoneM으로 계산해요)
  */
-export function getCourseResult(courseName: string, goal: RunGoal, run: Run) {
+export function getCourseResult(courseName: string, goal: RunGoal, run: Run, courseDoneM: number) {
   const base = getGoalResult(goal, run);
   const finished = run.goalReachedSec !== null;
   if (!finished) {
@@ -149,7 +150,7 @@ export function getCourseResult(courseName: string, goal: RunGoal, run: Run) {
       ...base,
       badge: '코스 미완주',
       asideSmall: `코스 ${formatGoalKm(goal.distanceM ?? 0)}`,
-      asideMain: `${percent(progressRatio(goal, run), false)}% 완주`,
+      asideMain: `${percent(progressRatio(goal, { ...run, distanceM: courseDoneM }), false)}% 완주`,
     };
   }
   return {

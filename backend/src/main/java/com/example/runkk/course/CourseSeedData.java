@@ -65,7 +65,7 @@ public class CourseSeedData {
 
         int added = 0;
         for (SeedCourse s : list) {
-            if (courses.existsByName(s.name())) {
+            if (courses.existsByNameAndCreatorIsNull(s.name())) {
                 continue;
             }
             Course c = new Course();

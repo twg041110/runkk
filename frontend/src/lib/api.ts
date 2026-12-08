@@ -4,7 +4,8 @@
  * 쓰는 법: const res = await api<TokenResponse>('POST', '/api/auth/login', { email, password });
  * - 로그인하면 setToken(토큰)으로 넣어 두고, 그 뒤 요청마다 "Authorization: Bearer 토큰"을 붙여요.
  * - 실패하면 ApiError를 던져요. message는 화면에 그대로 보여 줘도 되는 한국어 문장이에요.
- * - 토큰은 앱을 켜 둔 동안만 기억해요 (앱을 다시 켜면 다시 로그인).
+ * - 로그인 유지를 체크하면 토큰을 폰에도 저장해 둬요 (lib/token-store.ts). 앱을 켤 때 _layout.tsx가 꺼내서 setToken해요.
+ * - 서버가 "로그인이 풀렸다"(401)고 하면 setUnauthorizedHandler로 넣어 둔 일(로그아웃)을 해요.
  */
 import { API_URL } from '@/constants/api';
 
@@ -12,6 +13,18 @@ let token: string | null = null;
 
 export function setToken(value: string | null) {
   token = value;
+}
+
+/** 계정으로 로그인했는지 ("계정 없이 시작하기"로 들어왔으면 토큰이 없어서 false) */
+export function hasToken() {
+  return token !== null;
+}
+
+// 로그인이 풀렸을 때(토큰 만료 등으로 서버가 401) 할 일. _layout.tsx가 "로그아웃"을 넣어 둬요
+let onUnauthorized: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler;
 }
 
 export class ApiError extends Error {
@@ -40,6 +53,8 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   // 내용 없는 응답(204)도 있어서, 읽을 수 없으면 null
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    // 토큰을 붙여 보냈는데 401이면 로그인이 풀린 거예요 → 로그인 화면으로 (로그인 화면의 "비밀번호 틀림" 401은 토큰이 없어서 해당 안 돼요)
+    if (res.status === 401 && token) onUnauthorized?.();
     // 서버 오류 모양: { message, fields?: { 칸 이름: 안내 } }. 칸별 안내가 있으면 그게 더 정확해요
     const fieldMessage = data?.fields ? Object.values(data.fields)[0] : null;
     throw new ApiError(String(fieldMessage ?? data?.message ?? '잠시 후 다시 시도해 주세요.'), res.status);
@@ -59,3 +74,11 @@ export type TokenResponse = { accessToken: string; tokenType: string; expiresIn:
 
 /** 이메일 · 닉네임 중복 확인 응답 */
 export type AvailableResponse = { available: boolean };
+
+/** 이번 주 러닝 요약 (GET /api/runs/weekly, backend RunDto.WeeklySummary 중 쓰는 값만). days는 월요일부터 7개 */
+export type WeeklySummary = {
+  totalKm: number;
+  runCount: number;
+  weeklyGoalKm: number | null; // 회원가입 때 정한 주간 목표 (안 정했으면 null)
+  days: { date: string; distanceKm: number }[];
+};

@@ -46,6 +46,8 @@ cd backend
 | POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. |
 | GET | `/check-email?email=` | `{ available: true/false }`를 돌려줍니다. |
 | GET | `/check-nickname?nickname=` | 위와 같습니다. |
+| POST | `/verify-code` | 이메일 인증 코드 확인입니다. 본문은 `{ email, code }`입니다. 맞으면 204, 틀리면 400 "인증 코드가 맞지 않아요."입니다. 아직 메일을 보내지 않아서, 설정 `runkk.auth.verify-code`(서버는 `.env`의 `AUTH_VERIFY_CODE`, 내 PC `local`은 `000000`)에 적은 코드 하나만 통과합니다. 설정이 비어 있으면 항상 400입니다. |
+| POST | `/password-reset` | 비밀번호 찾기입니다. 본문은 `{ email, code, newPassword }`입니다. 가입하지 않은(또는 탈퇴한) 이메일이면 404 "가입되지 않은 이메일이에요.", 코드가 틀리면 400, 새 비밀번호는 회원가입과 같은 규칙(영문+숫자 8자 이상)입니다. 성공하면 204입니다. |
 
 ## 회원 `/api/members`
 
@@ -74,19 +76,22 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| GET | `/?region=&difficulty=BEGINNER\|INTERMEDIATE\|ADVANCED&maxKm=&keyword=` 🔓 | 코스 목록입니다. 별점 평균, 후기 수, 이번 주 러너 수, 저장 여부가 함께 옵니다. |
-| GET | `/{courseId}` 🔓 | 코스 상세입니다. 특징 목록, 초보 팁, 경로(`routeData`)가 들어 있습니다. |
+| GET | `/?region=&difficulty=BEGINNER\|INTERMEDIATE\|ADVANCED&maxKm=&keyword=` 🔓 | 코스 목록입니다. 별점 평균, 후기 수, 이번 주 러너 수, 저장 여부, 경로(`routeData`: `[[위도, 경도], ...]` JSON 글자), 추천 달(`recommendedMonth`: 예 `"4,5,9,10"`)이 함께 옵니다. |
+| GET | `/{courseId}` 🔓 | 코스 상세입니다. 특징 목록, 초보 팁, 경로(`routeData`)가 들어 있습니다. `reviewed`는 내가 이 코스에 후기를 썼는지입니다(로그인 안 했으면 false). |
+| POST | `/` | 회원이 코스를 등록합니다. 본문은 `{ name, startPlace, distanceKm(0.5~100), difficulty, loop?, beginnerTip?, region?, features?: [{type, name}], route?: [[위도, 경도], ...] }`입니다. `route`(점 2~1000개)를 보내면 지도 경로(`routeData`)와 출발 좌표로 저장합니다(앱은 내가 뛴 기록에서 고른 길을 보냄). 같은 이름이 있으면 409 "같은 이름의 코스가 이미 있어요."입니다. 목록 · 상세의 `mine`은 내가 등록한 코스인지입니다. |
+| DELETE | `/{courseId}` | 내가 등록한 코스를 지웁니다(남의 코스 · 운영자 코스는 403). 후기 · 저장 · 특징은 같이 지워지고, 러닝 기록 · 약속은 남고 코스 연결만 끊깁니다. |
 | POST / DELETE | `/{courseId}/save` | 코스를 저장하거나 저장을 취소합니다. |
 | GET | `/saved` | 내가 저장한 코스입니다. |
-| GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. |
-| POST | `/{courseId}/reviews` | 후기를 씁니다. 본문은 `{ rating: 1~5, content }`입니다. |
+| GET | `/ai-picks` | AI 맞춤 추천입니다(로그인 필요). 내 최근 4주 기록(횟수 · 평균 거리 · 페이스 · 주간 목표)과 코스 목록을 Google Gemini에 보내 `{ source, picks: [{ course, reason }] }`로 코스 3개와 이유 한 줄을 줍니다(`course`는 목록과 같은 모양). 모델은 `runkk.ai.models` 순서대로 시도하고(바쁘면 다음 모델), 모두 실패하거나 키(`GEMINI_API_KEY`)가 없으면 거리 · 지역 · 별점으로 고른 기본 추천을 `source: "BASIC"`으로 줍니다. 같은 날 기록이 그대로면 저장해 둔 결과를 다시 주고, Gemini는 한 사람당 하루 `runkk.ai.daily-limit`번(5번)까지만 부릅니다. 닉네임 · 이메일은 보내지 않습니다. |
+| GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. 각 후기에 좋았던 점(`goodPoints`)이 들어 있습니다. |
+| POST | `/{courseId}/reviews` | 후기를 씁니다. 본문은 `{ rating: 1~5, content?, goodPoints? }`입니다. `goodPoints`는 좋았던 점 목록이고 `LIGHTS`(가로등이 많아요), `FLAT`(평지라 편해요), `RESTROOM`(화장실이 가까워요), `SCENERY`(경치가 좋아요), `QUIET`(사람이 적어요), `WATER`(급수대가 있어요) 중에서 고릅니다. **한 사람은 한 코스에 후기를 한 번만** 쓸 수 있고, 두 번째는 409 "이미 이 코스에 후기를 남겼어요."입니다(지우면 다시 쓸 수 있음). |
 | DELETE | `/reviews/{reviewId}` | 내가 쓴 후기를 지웁니다. |
 
 ## 러닝 기록 `/api/runs`
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. |
+| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`, `completionRate`(0~100)입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. 단, 코스 러닝(`COURSE`, 시간 목표만 있는 경우 제외)에 `completionRate`를 보내면 달성률은 그 값을 씁니다. 앱이 "코스를 따라 달린 만큼"으로 계산한 값이라, 모퉁이를 안쪽으로 돌아 달린 거리가 조금 짧아도 끝까지 왔으면 100, 지름길로 건너뛰면 그만큼 빠집니다. 100이면 목표 달성입니다. |
 | GET | `/` | 내 기록 목록입니다. 최신 기록이 먼저 옵니다. |
 | GET | `/weekly` | 이번 주 요약입니다. 요일별 거리와 주간 목표 달성률(%)이 들어 있습니다. |
 | GET / DELETE | `/{recordId}` | 기록 상세(경로 포함)를 보거나 기록을 지웁니다. |
@@ -132,7 +137,7 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| GET | `/?board=&keyword=&sort=latest\|popular` 🔓 | 글 목록입니다. `popular`는 좋아요가 많은 순서입니다. 내가 차단한 사람의 글은 빠집니다. |
+| GET | `/?board=&keyword=&sort=latest\|popular&period=today\|week\|all` 🔓 | 글 목록입니다. `popular`는 좋아요가 많은 순서입니다. `period`는 쓴 시각으로 거릅니다(`today` 오늘, `week` 이번 주 월요일부터, 없거나 `all`이면 전체. HOT 게시글에 씀). 내가 차단한 사람의 글은 빠집니다. |
 | GET | `/{postId}` 🔓 | 글 상세입니다. 부를 때마다 조회수가 1 오릅니다. |
 | GET | `/me` | 내가 쓴 글입니다. |
 | POST | `/` | 글을 씁니다. 본문은 `{ boardType, title, content, runLocation?, recordId?, imageUrls? }`입니다. |

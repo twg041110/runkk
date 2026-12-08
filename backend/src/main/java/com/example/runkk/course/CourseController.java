@@ -48,6 +48,21 @@ public class CourseController {
         return service.savedCourses(CurrentUser.id(jwt), page, Math.min(size, 50));
     }
 
+    /** 회원이 코스를 등록한다 */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public CourseService.Detail create(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CourseService.CreateRequest req) {
+        return service.create(CurrentUser.id(jwt), req);
+    }
+
+    /** 내가 등록한 코스를 지운다 */
+    @DeleteMapping("/{courseId}")
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable Long courseId) {
+        service.delete(CurrentUser.id(jwt), courseId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{courseId}")
     public CourseService.Detail detail(@AuthenticationPrincipal Jwt jwt, @PathVariable Long courseId) {
         return service.detail(CurrentUser.idOrNull(jwt), courseId);

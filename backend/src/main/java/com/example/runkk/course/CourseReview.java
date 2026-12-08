@@ -45,7 +45,21 @@ public class CourseReview {
     @Column(length = 1000)
     private String content;
 
+    /** 좋았던 점 (여러 개). GoodPoint 이름을 쉼표로 이어 저장한다 (예: "LIGHTS,SCENERY"). 없으면 null */
+    @Column(length = 200)
+    private String goodPoints;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;
+
+    /** 후기의 "어떤 점이 좋았나요?" 고르기 (앱 화면 글자는 앱이 붙인다) */
+    public enum GoodPoint {
+        LIGHTS, // 가로등이 많아요
+        FLAT, // 평지라 편해요
+        RESTROOM, // 화장실이 가까워요
+        SCENERY, // 경치가 좋아요
+        QUIET, // 사람이 적어요
+        WATER // 급수대가 있어요
+    }
 }

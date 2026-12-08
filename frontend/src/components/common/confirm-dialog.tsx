@@ -15,9 +15,12 @@ type Props = {
   confirmLabel: string; // 오른쪽 검정 버튼 글자 (예: "로그아웃")
   onConfirm: () => void;
   onCancel: () => void;
+  hideCancel?: boolean; // 알려 주기만 하는 팝업이면 취소 버튼 없이 확인 버튼 하나만
+  cancelLabel?: string; // 왼쪽 회색 버튼 글자 (기본 "취소")
+  danger?: boolean; // 되돌릴 수 없는 일(삭제 등)이면 확인 버튼을 빨간색으로
 };
 
-export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel, hideCancel, cancelLabel = '취소', danger }: Props) {
   return (
     // transparent: 뒤 화면이 비쳐 보이게, animationType="fade": 서서히 나타나게
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
@@ -28,10 +31,12 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
           <View style={styles.buttons}>
-            <Pressable style={[styles.button, styles.cancel]} onPress={onCancel} accessibilityRole="button">
-              <Text style={styles.cancelLabel}>취소</Text>
-            </Pressable>
-            <Pressable style={[styles.button, styles.confirm]} onPress={onConfirm} accessibilityRole="button">
+            {!hideCancel && (
+              <Pressable style={[styles.button, styles.cancel]} onPress={onCancel} accessibilityRole="button">
+                <Text style={styles.cancelLabel}>{cancelLabel}</Text>
+              </Pressable>
+            )}
+            <Pressable style={[styles.button, styles.confirm, danger && styles.danger]} onPress={onConfirm} accessibilityRole="button">
               <Text style={styles.confirmLabel}>{confirmLabel}</Text>
             </Pressable>
           </View>
@@ -83,6 +88,9 @@ const styles = StyleSheet.create({
   },
   confirm: {
     backgroundColor: Palette.ink,
+  },
+  danger: {
+    backgroundColor: Palette.alert,
   },
   cancelLabel: {
     fontSize: 15,

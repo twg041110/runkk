@@ -34,13 +34,23 @@ public final class CourseRepositories {
         Page<Course> search(@Param("region") String region, @Param("difficulty") Member.Level difficulty,
                 @Param("maxKm") BigDecimal maxKm, @Param("keyword") String keyword, Pageable pageable);
 
-        /** 같은 이름의 코스가 이미 있는지 (courses.json을 두 번 넣지 않으려고) */
+        /** 같은 이름의 코스가 이미 있는지 (회원이 코스를 등록할 때 이름이 겹치지 않게) */
         boolean existsByName(String name);
+
+        /**
+         * 운영자 코스(등록한 회원이 없는 코스) 중에 같은 이름이 있는지 (courses.json을 두 번 넣지 않으려고).
+         * 회원이 등록한 코스는 세지 않는다. 회원이 같은 이름을 먼저 써도 운영자 코스가 빠지지 않게.
+         */
+        boolean existsByNameAndCreatorIsNull(String name);
     }
 
     public interface CourseFeatureRepository extends JpaRepository<CourseFeature, Long> {
 
         List<CourseFeature> findByCourseCourseIdIn(Collection<Long> courseIds);
+
+        @Modifying
+        @Query("delete from CourseFeature f where f.course.courseId = :courseId")
+        void deleteByCourse(@Param("courseId") Long courseId);
     }
 
     public interface CourseReviewRepository extends JpaRepository<CourseReview, Long> {
@@ -49,9 +59,16 @@ public final class CourseRepositories {
                 countQuery = "select count(r) from CourseReview r where r.course.courseId = :courseId")
         Page<CourseReview> findByCourse(@Param("courseId") Long courseId, Pageable pageable);
 
+        /** 이 사람이 이 코스에 후기를 썼는지 (코스마다 한 번만 쓸 수 있어서) */
+        boolean existsByCourseCourseIdAndMemberMemberId(Long courseId, Long memberId);
+
         /** [코스번호, 평균별점, 후기수] */
         @Query("select r.course.courseId, avg(r.rating), count(r) from CourseReview r where r.course.courseId in :ids group by r.course.courseId")
         List<Object[]> stats(@Param("ids") Collection<Long> courseIds);
+
+        @Modifying
+        @Query("delete from CourseReview r where r.course.courseId = :courseId")
+        void deleteByCourse(@Param("courseId") Long courseId);
     }
 
     public interface SavedCourseRepository extends JpaRepository<SavedCourse, Long> {
@@ -68,5 +85,9 @@ public final class CourseRepositories {
         @Modifying
         @Query("delete from SavedCourse s where s.member.memberId = :memberId and s.course.courseId = :courseId")
         int deleteMine(@Param("memberId") Long memberId, @Param("courseId") Long courseId);
+
+        @Modifying
+        @Query("delete from SavedCourse s where s.course.courseId = :courseId")
+        void deleteByCourse(@Param("courseId") Long courseId);
     }
 }

@@ -2,10 +2,9 @@
  * 코스 정하기 — 코스 목록 (Figma: 러닝 시작 - 코스 정하기)
  *
  * - 거리 칩(전체 · 5km 이하 · 5~10km · 10km 이상)으로 코스를 걸러요.
- * - 카드: 작은 경로 그림, 이름(+ 추천), 거리 · 예상 시간, 지형 · 내 위치에서 출발점까지 거리
+ * - 카드: 작은 경로 그림, 이름(+ 추천), 거리 · 예상 시간, 난이도 · 내 위치에서 출발점까지 거리
  * - 카드를 누르면 코스 상세(/run/course-detail)로 가요.
- *
- * TODO(API): 코스는 지금 constants/courses.ts의 예시 3개예요. GET /api/courses 로 바꿔요.
+ * - 코스는 서버에서 받아요 (GET /api/courses, lib/courses.ts). 받는 중 · 못 받았을 때는 가운데에 안내가 떠요.
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -13,11 +12,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from '@/components/common/icons';
+import { LoadState } from '@/components/common/load-state';
 import { RouteThumb } from '@/components/run/route-thumb';
 import { useRunClose } from '@/components/run/run-close';
-import { COURSES, type Course } from '@/constants/courses';
 import { Palette } from '@/constants/theme';
+import { useCourses } from '@/hooks/use-courses';
 import { formatFromMe, useMyPosition } from '@/hooks/use-my-position';
+import type { Course } from '@/lib/courses';
 
 const FILTERS = [
   { label: '전체', test: () => true },
@@ -32,7 +33,8 @@ export default function CourseListScreen() {
   const { closeToButton } = useRunClose();
   const [filter, setFilter] = useState(0);
   const me = useMyPosition();
-  const shown = COURSES.filter((c) => FILTERS[filter].test(c.distanceM / 1000));
+  const courses = useCourses();
+  const shown = (courses.data ?? []).filter((c) => FILTERS[filter].test(c.distanceM / 1000));
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
@@ -63,10 +65,16 @@ export default function CourseListScreen() {
           ))}
         </ScrollView>
 
-        {shown.map((c) => (
-          <CourseCard key={c.id} course={c} fromMe={formatFromMe(me, c.route[0])} />
-        ))}
-        {shown.length === 0 && <Text style={styles.empty}>이 거리의 코스는 아직 없어요</Text>}
+        {courses.data ? (
+          <>
+            {shown.map((c) => (
+              <CourseCard key={c.id} course={c} fromMe={formatFromMe(me, c.route[0])} />
+            ))}
+            {shown.length === 0 && <Text style={styles.empty}>이 거리의 코스는 아직 없어요</Text>}
+          </>
+        ) : (
+          <LoadState error={courses.error} onRetry={courses.retry} />
+        )}
       </ScrollView>
     </View>
   );
@@ -76,7 +84,7 @@ function CourseCard({ course, fromMe }: { course: Course; fromMe: string | null 
   return (
     <Pressable
       style={styles.card}
-      onPress={() => router.push({ pathname: '/run/course-detail', params: { id: course.id } })}
+      onPress={() => router.push({ pathname: '/run/course-detail', params: { id: String(course.id) } })}
       accessibilityRole="button"
       accessibilityLabel={course.name}>
       <RouteThumb route={course.route} />
@@ -90,7 +98,7 @@ function CourseCard({ course, fromMe }: { course: Course; fromMe: string | null 
         <Text style={styles.meta}>
           {(course.distanceM / 1000).toFixed(1)}km · 약 {course.minutes}분
         </Text>
-        <Text style={styles.metaSub}>{[course.terrain, fromMe].filter(Boolean).join(' · ')}</Text>
+        <Text style={styles.metaSub}>{[course.level, fromMe].filter(Boolean).join(' · ')}</Text>
       </View>
       <ChevronRightIcon color={Palette.hint} size={20} />
     </Pressable>

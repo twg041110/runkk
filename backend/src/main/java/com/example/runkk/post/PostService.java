@@ -1,5 +1,9 @@
 package com.example.runkk.post;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -62,14 +66,23 @@ public class PostService {
     // ===== 글 =====
 
     /** sort = latest(최신순, 기본) 또는 popular(좋아요순). 내가 차단한 사람의 글은 빼고 보여 준다 */
-    public PageResponse<PostDto.Summary> list(Long me, Post.BoardType board, String keyword, String sort, int page,
-            int size) {
+    /**
+     * 글 목록. period: today(오늘 0시부터) · week(이번 주 월요일 0시부터) · 그 밖(전체).
+     * HOT 게시글의 "오늘 · 이번 주 · 전체"에 쓴다
+     */
+    public PageResponse<PostDto.Summary> list(Long me, Post.BoardType board, String keyword, String sort,
+            String period, int page, int size) {
         String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
         Pageable pageable = PageRequest.of(page, size);
         List<Long> hidden = hiddenAuthors(me);
+        LocalDateTime since = switch (period == null ? "" : period.toLowerCase()) {
+            case "today" -> LocalDate.now().atStartOfDay();
+            case "week" -> LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
+            default -> null;
+        };
         Page<Post> result = "popular".equalsIgnoreCase(sort)
-                ? posts.popular(board, kw, hidden, pageable)
-                : posts.latest(board, kw, hidden, pageable);
+                ? posts.popular(board, kw, hidden, since, pageable)
+                : posts.latest(board, kw, hidden, since, pageable);
         return toSummaries(me, result);
     }
 

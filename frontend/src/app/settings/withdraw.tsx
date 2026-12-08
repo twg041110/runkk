@@ -4,25 +4,31 @@
  *
  * "안내 내용을 모두 확인했어요"에 체크해야 빨간 "탈퇴하기" 버튼을 누를 수 있어요.
  * 탈퇴 이유는 선택이고, "기타"를 고르면 직접 쓰는 칸(최대 100자)이 나와요.
+ *
+ * 서버 연결
+ * - 러닝 기록 개수: 내 기록 목록(GET /api/runs)의 전체 개수
+ * - 탈퇴하기: DELETE /api/members/me (고른 이유도 같이) → 폰에 저장한 로그인 토큰을 지우고 완료 화면으로
+ * - 안내 문구는 서버가 실제로 하는 일에 맞췄어요 (backend MemberService.withdraw:
+ *   계정을 "탈퇴" 상태로 바꾸고 이메일 · 닉네임 · 프로필을 지워요. 기록 · 글은 남지만 볼 수 없거나 "탈퇴한 회원"으로 보여요)
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CheckIcon } from '@/components/common/icons';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Palette } from '@/constants/theme';
+import { api, errorMessage } from '@/lib/api';
+import { clearStoredToken } from '@/lib/token-store';
 
-// TODO: 러닝 기록 개수는 서버에서 받은 실제 값으로 바꿔요. (Figma 예시: 37개)
-const RUN_COUNT = 37;
-
-const NOTICES = [
-  `러닝 기록 ${RUN_COUNT}개와 통계가 모두 삭제돼요`,
-  '가입한 크루에서 자동으로 탈퇴돼요',
-  '친구 목록과 저장한 코스가 사라져요',
-  '작성한 글과 댓글은 삭제되지 않아요',
-  '같은 이메일로 30일 동안 다시 가입할 수 없어요',
+/** 탈퇴 안내. runCount: 내 러닝 기록 수 (아직 못 받았으면 null) */
+const notices = (runCount: number | null) => [
+  `${runCount === null ? '러닝 기록' : `러닝 기록 ${runCount}개`}와 통계를 더 이상 볼 수 없어요`,
+  '이메일 · 닉네임 · 프로필이 지워지고, 이 계정으로 다시 로그인할 수 없어요',
+  '가입한 크루와 친구 목록에는 "탈퇴한 회원"으로 남아요',
+  '작성한 글과 댓글은 남고, 작성자는 "탈퇴한 회원"으로 보여요',
+  '같은 이메일로 바로 다시 가입할 수 있지만, 예전 기록은 이어지지 않아요',
 ];
 
 const REASONS = ['자주 안 써요', '기록이 정확하지 않아요', '다른 앱을 써요', '기타'];
@@ -33,9 +39,33 @@ export default function WithdrawScreen() {
   const [reason, setReason] = useState<string | null>(null); // 고른 이유 (안 골라도 됨)
   const [etc, setEtc] = useState(''); // 기타를 골랐을 때 직접 쓴 내용
   const [agreed, setAgreed] = useState(false); // 안내 확인 체크
+  const [runCount, setRunCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false); // 서버에 보내는 중
+  const [error, setError] = useState('');
 
-  const handleWithdraw = () => {
-    // TODO: 서버가 생기면 DELETE /api/me 로 탈퇴를 요청하고 (이유도 같이 보내요), 성공하면 완료 화면으로 가요.
+  // 내 러닝 기록 수: 목록을 1개만 달라고 하고 전체 개수(totalElements)만 써요
+  useEffect(() => {
+    api<{ totalElements: number }>('GET', '/api/runs?size=1')
+      .then((page) => setRunCount(page.totalElements))
+      .catch(() => {}); // 못 받으면 개수 없이 안내해요
+  }, []);
+
+  const handleWithdraw = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      // 이유: 고른 칩 (기타면 직접 쓴 내용). 안 골랐으면 보내지 않아요
+      const why = reason === '기타' ? etc.trim() || '기타' : reason;
+      await api('DELETE', '/api/members/me', why ? { reason: why } : {});
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+      return;
+    }
+    // 앱을 껐다 켜도 탈퇴한 계정으로 자동 로그인되지 않게 폰에 저장한 토큰을 지워요
+    // (지금 쓰는 토큰은 완료 화면의 "확인"(signOut)에서 지워요)
+    await clearStoredToken();
     // router.replace: 지금 화면을 완료 화면으로 "바꿔치기"해서, 완료 화면에서 뒤로가기로 여기 못 돌아오게 해요.
     router.replace('/settings/withdraw-done');
   };
@@ -50,7 +80,7 @@ export default function WithdrawScreen() {
         </View>
 
         <View style={styles.noticeCard}>
-          {NOTICES.map((notice) => (
+          {notices(runCount).map((notice) => (
             <View key={notice} style={styles.noticeRow}>
               <View style={styles.dot} />
               <Text style={styles.noticeText}>{notice}</Text>
@@ -109,13 +139,15 @@ export default function WithdrawScreen() {
       </ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 12 }]}>
+        {error !== '' && <Text style={styles.error}>{error}</Text>}
         <Pressable
           style={[styles.withdrawButton, !agreed && styles.disabled]}
           onPress={handleWithdraw}
           disabled={!agreed}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !agreed }}>
-          <Text style={styles.withdrawLabel}>탈퇴하기</Text>
+          accessibilityLabel="탈퇴하기"
+          accessibilityState={{ disabled: !agreed, busy }}>
+          {busy ? <ActivityIndicator color={Palette.surface} /> : <Text style={styles.withdrawLabel}>탈퇴하기</Text>}
         </Pressable>
         <Pressable style={styles.cancel} onPress={() => router.back()} accessibilityRole="button">
           <Text style={styles.cancelLabel}>취소</Text>
@@ -246,6 +278,12 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingTop: 12,
     paddingHorizontal: 20,
+  },
+  error: {
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
+    color: Palette.alert,
   },
   withdrawButton: {
     height: 56,

@@ -33,6 +33,17 @@ export function LocationOffIcon(props: IconProps) {
   );
 }
 
+// 현재 위치 (과녁 모양)
+export function LocateIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Circle cx={12} cy={12} r={6.5} />
+      <Circle cx={12} cy={12} r={2} />
+      <Path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+    </LineIcon>
+  );
+}
+
 // 깃발 (크루 탭)
 export function FlagIcon(props: IconProps) {
   return (
@@ -43,12 +54,73 @@ export function FlagIcon(props: IconProps) {
   );
 }
 
+/** 달리는 사람 (내 러닝 기록 빈 화면) */
+export function RunnerIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Circle cx={14.5} cy={4.5} r={1.8} />
+      <Path d="M9 21l2.5-5 2.5 2v3M7 11.5l3-3h4l2.5 3 2.5 1M11.5 16L13 8.5" />
+    </LineIcon>
+  );
+}
+
 // 해 (홈 화면 날씨)
 export function SunIcon(props: IconProps) {
   return (
     <LineIcon {...props}>
       <Circle cx={12} cy={12} r={4} />
       <Path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </LineIcon>
+  );
+}
+
+// ── 날씨 (홈 이번 주 러닝 카드, 해 아이콘과 같은 선 굵기) ──
+
+// 달 (밤에 맑을 때)
+export function MoonIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M19.5 14.5A7.5 7.5 0 1 1 9.5 4.5a6 6 0 0 0 10 10Z" />
+    </LineIcon>
+  );
+}
+
+// 구름
+export function CloudIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 11.5a3.5 3.5 0 0 0 0 7Z" />
+    </LineIcon>
+  );
+}
+
+// 구름 조금 (해 + 구름)
+export function PartlyCloudyIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M8.2 9.6A3.5 3.5 0 0 1 14 7.6" />
+      <Path d="M9 2.5v1.5M3.5 8H5M4.8 3.8l1 1M13.2 3.8l-1 1" />
+      <Path d="M8.5 20h8.5a3.5 3.5 0 0 0 .5-6.96A4.8 4.8 0 0 0 8.5 14a3 3 0 0 0 0 6Z" />
+    </LineIcon>
+  );
+}
+
+// 비 (구름 + 빗줄기)
+export function RainIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M7 15h10a3.8 3.8 0 0 0 .6-7.55A5.2 5.2 0 0 0 7 8.2a3.4 3.4 0 0 0 0 6.8Z" />
+      <Path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5" />
+    </LineIcon>
+  );
+}
+
+// 눈 (눈송이)
+export function SnowIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+      <Path d="M10 4.5l2 1.5 2-1.5M10 19.5l2-1.5 2 1.5" />
     </LineIcon>
   );
 }
@@ -172,6 +244,34 @@ export function ShareIcon(props: IconProps) {
   );
 }
 
+/** 이미지 저장 (아래 화살표 + 받침) */
+export function DownloadIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M12 4v11M8 11l4 4 4-4" />
+      <Path d="M5 19h14" />
+    </LineIcon>
+  );
+}
+
+/** 북마크 (코스 저장). filled면 노랗게 채워요 (저장됨) */
+export function BookmarkIcon({ color, size = 22, filled }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M7 4h10v16l-5-3.6L7 20V4Z" fill={filled ? '#EEFF4A' : 'none'} stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** 번개 (알림: 같이 달리기 초대) */
+export function BoltIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />
+    </LineIcon>
+  );
+}
+
 export function TrophyIcon(props: IconProps) {
   return (
     <LineIcon {...props}>
@@ -207,6 +307,15 @@ export function PlusIcon(props: IconProps) {
   return (
     <LineIcon {...props}>
       <Path d="M12 5v14M5 12h14" />
+    </LineIcon>
+  );
+}
+
+// 빼기 (−)
+export function MinusIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M5 12h14" />
     </LineIcon>
   );
 }
@@ -283,5 +392,20 @@ export function ImageIcon(props: IconProps) {
       <Circle cx={9} cy={9.5} r={1.5} />
       <Path d="M20 15l-4.5-4.5L6 20" />
     </LineIcon>
+  );
+}
+
+// 별 (코스 평가). filled면 fill 색으로 채워요 (고른 별: 노랑 채움 + 진한 테두리, 안 고른 별: 연회색)
+export function StarIcon({ color, size = 22, fill = 'none' }: IconProps & { fill?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8L12 3.2Z"
+        fill={fill}
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
+    </Svg>
   );
 }

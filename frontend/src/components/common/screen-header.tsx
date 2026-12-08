@@ -3,15 +3,17 @@
  * 설정·러닝·커뮤니티 하위 화면에서 같이 써요.
  *
  * 사용 예: <ScreenHeader title="설정" />
+ * right: 오른쪽에 둘 버튼 (예: 러닝 기록 상세의 공유 버튼). 없으면 빈 칸
  */
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 
-export function ScreenHeader({ title }: { title: string }) {
+export function ScreenHeader({ title, right }: { title: string; right?: ReactNode }) {
   // 아이폰 노치·상태바 영역만큼 위에 여백을 줘서 글자가 가려지지 않게 해요.
   const insets = useSafeAreaInsets();
 
@@ -29,8 +31,8 @@ export function ScreenHeader({ title }: { title: string }) {
       <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
-      {/* 제목이 정확히 가운데 오도록 오른쪽에도 같은 너비의 빈 칸을 둬요 */}
-      <View style={styles.side} />
+      {/* 제목이 정확히 가운데 오도록 오른쪽에도 같은 너비의 칸을 둬요 */}
+      <View style={[styles.side, styles.right]}>{right}</View>
     </View>
   );
 }
@@ -48,6 +50,11 @@ const styles = StyleSheet.create({
     height: 44,
     paddingLeft: 12,
     justifyContent: 'center',
+  },
+  right: {
+    paddingLeft: 0,
+    paddingRight: 12,
+    alignItems: 'flex-end',
   },
   title: {
     flex: 1,

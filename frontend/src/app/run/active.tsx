@@ -3,9 +3,10 @@
  *
  * 아래 버튼
  * - 달리는 중:  [잠금]  [일시정지(노랑)]  [종료]
- *     · 종료는 1.5초 동안 길게 눌러야 끝나요. 누르는 동안 버튼 둘레에 링이 차올라요.
- *     · 잠금을 누르면 화면이 어두워지고 다른 버튼이 안 눌려요. 잠금 버튼을 길게 누르면 풀려요.
- * - 일시정지:   [다시 시작(노랑)]  [종료]   ← 여기서는 종료를 한 번만 눌러도 끝나요.
+ *     · 종료는 2초 동안 길게 눌러야 끝나요. 누르는 동안 버튼 둘레에 링이 차올라요.
+ *     · 잠금을 누르면 화면이 어두워지고, 일시정지 · 종료 버튼이 사라지고 아무것도 안 눌려요.
+ *       아래의 "밀어서 잠금 해제"(아이폰 전화 받기처럼)를 오른쪽에서 왼쪽 끝까지 밀면 풀려요 (slide-to-unlock.tsx).
+ * - 일시정지:   [다시 시작(노랑)]  [종료]   ← 여기서도 종료는 2초 동안 길게 눌러야 끝나요 (실수로 끝나지 않게).
  *
  * 위쪽 안내
  * - GPS 약함: 위치 정확도가 나쁘거나 10초 넘게 위치가 안 오면 어두운 안내가 떠요.
@@ -21,26 +22,45 @@
  * - 코스에서 50m 넘게 벗어나면 아래쪽에 "코스에서 120m 벗어났어요" 안내가 떠요.
  *
  * 안드로이드 뒤로 가기 버튼은 막아 뒀어요 (실수로 러닝이 끊기지 않게).
+ *
+ * 화면을 끄면 (전원 버튼 · 홈 버튼으로 나가면)
+ * - Expo Go에서는 앱이 화면 밖에 있는 동안 GPS가 멈춰요. 시간은 계속 흐르고, 돌아오면 마지막 위치와 지금 위치를
+ *   직선으로 이어서 거리를 더해요. 그래서 달리는 중에 나갔다가 5초 넘게 지나 돌아오면 그 사실을 아래에 알려 줘요.
+ * - 처음 러닝할 때 한 번 "잠금 버튼을 써 주세요" 안내를 띄워요 (폰에 한 번 띄웠다고 적어 둬요).
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import { LockIcon, PauseIcon, PlayIcon, StopIcon } from '@/components/common/icons';
 import { Toast } from '@/components/common/toast';
 import { GoalProgress } from '@/components/run/goal-progress';
+import { KeepScreenOn } from '@/components/run/keep-screen-on';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
+import { SlideToUnlock } from '@/components/run/slide-to-unlock';
 import { Palette } from '@/constants/theme';
 import { useRunSession } from '@/hooks/use-run-session';
+import { useSettings } from '@/hooks/use-settings';
 import { distanceToRoute } from '@/utils/geo';
 import { formatDuration, formatGoalLabel } from '@/utils/run-format';
 import { isGoalReached } from '@/utils/run-goal';
 
-const HOLD_TO_STOP_MS = 1500; // 종료 버튼을 이만큼 눌러야 끝나요
+// 달리는 중 버튼 줄의 너비: 잠금(64) + 간격(28) + 일시정지(92) + 간격(28) + 종료(64).
+// 밀어서 잠금 해제 막대를 잠금 버튼 왼쪽 끝 ~ 종료 버튼 오른쪽 끝까지만 그려요
+const CONTROLS_WIDTH = 64 + 28 + 92 + 28 + 64;
+const HOLD_TO_STOP_MS = 2000; // 종료 버튼을 이만큼 눌러야 끝나요 (달리는 중 · 일시정지 둘 다)
 const OFF_COURSE_M = 50; // 코스에서 이보다 멀어지면 "코스에서 벗어났어요" 안내
+const AWAY_NOTICE_SEC = 5; // 화면 밖에 이보다 오래 있다 돌아오면 "직선으로 계산해요" 안내
+const LOCK_HINT_KEY = 'run.lockHintShown'; // "잠금 버튼을 써 주세요"를 이 폰에서 띄웠는지 (폰에 저장)
+
+/** 초 → "40초", "3분" */
+function awayLabel(sec: number) {
+  return sec < 60 ? `${sec}초` : `${Math.round(sec / 60)}분`;
+}
 const STATUS_LABEL = {
   running: '러닝 중',
   paused: '일시정지',
@@ -49,7 +69,8 @@ const STATUS_LABEL = {
 
 export default function RunActiveScreen() {
   const insets = useSafeAreaInsets();
-  const { status, elapsedSec, distanceM, points, gpsWeak, goal, goalReachedSec, course, pause, resume, finish } = useRunSession();
+  const { status, elapsedSec, distanceM, points, gpsWeak, goal, goalReachedSec, course, courseDoneM, pause, resume, finish } = useRunSession();
+  const { settings } = useSettings();
   const [locked, setLocked] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -58,6 +79,38 @@ export default function RunActiveScreen() {
   // (렌더링 중에 상태를 맞추는 React 권장 방식: 값이 다를 때만 바꿔서 무한 반복되지 않아요)
   const [shown, setShown] = useState(status);
   if (status !== 'finished' && status !== shown) setShown(status);
+
+  // 화면 밖으로 나갔다 돌아오면: 달리는 중이었으면 그동안은 직선으로 계산된다고 알려 줘요
+  const statusRef = useRef(status); // 아래 이벤트 안에서 지금 상태를 읽으려고 적어 둬요
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  useEffect(() => {
+    let leftAt: number | null = null; // 달리는 중에 화면 밖으로 나간 시각
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        // 직접 일시정지한 동안은 거리를 더하지 않으니까, 달리는 중(자동 일시정지 포함)일 때만 기억해요
+        const s = statusRef.current;
+        leftAt = s === 'running' || s === 'autoPaused' ? Date.now() : null;
+      } else if (state === 'active' && leftAt !== null) {
+        const sec = Math.round((Date.now() - leftAt) / 1000);
+        leftAt = null;
+        if (sec >= AWAY_NOTICE_SEC) setNotice(`화면이 꺼진 ${awayLabel(sec)} 동안은 거리를 직선으로 계산해요`);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  // 처음 러닝할 때 한 번만: 전원 버튼 대신 잠금 버튼을 쓰라고 알려 줘요
+  useEffect(() => {
+    AsyncStorage.getItem(LOCK_HINT_KEY)
+      .then((shownBefore) => {
+        if (shownBefore) return;
+        setNotice('화면을 끄면 거리가 부정확해요. 잠금 버튼을 써 주세요');
+        return AsyncStorage.setItem(LOCK_HINT_KEY, 'true');
+      })
+      .catch(() => {}); // 폰 저장소를 못 쓰면 안내 없이 넘어가요
+  }, []);
 
   // 안드로이드 뒤로 가기 막기 (true를 돌려주면 "내가 처리했어요"라는 뜻이라 화면이 안 닫혀요)
   useEffect(() => {
@@ -85,6 +138,8 @@ export default function RunActiveScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
+      {/* 설정이 켜져 있으면 러닝 중(일시정지 · 잠금 포함)에는 화면이 저절로 꺼지지 않아요 */}
+      {settings.keepScreenOn && <KeepScreenOn />}
       <View style={styles.header}>
         <View style={styles.statusRow}>
           <View style={[styles.statusDot, shown !== 'running' && styles.statusDotPaused]} />
@@ -101,7 +156,7 @@ export default function RunActiveScreen() {
 
       <View style={styles.body}>
         <View>
-          <RunMap points={points} live course={course ? { route: course.route, doneM: distanceM } : undefined} />
+          <RunMap points={points} live course={course ? { route: course.route, doneM: courseDoneM } : undefined} />
           {/* 지도 위에 겹쳐 뜨는 안내. 자동 일시정지가 GPS 약함보다 먼저 보여요 */}
           {shown === 'autoPaused' ? (
             <Banner title="멈춰서 기록도 잠시 멈췄어요" description="다시 달리면 자동으로 이어서 기록해요" />
@@ -114,11 +169,11 @@ export default function RunActiveScreen() {
           distanceM={distanceM}
           elapsedSec={elapsedSec}
           primary={goal && !goal.distanceM && goal.timeSec ? 'time' : 'distance'}
-          remainingM={course ? Math.max(course.distanceM - distanceM, 0) : undefined}>
+          remainingM={course ? Math.max(course.distanceM - courseDoneM, 0) : undefined}>
           {goal && (
             <GoalProgress
               goal={goal}
-              distanceM={distanceM}
+              distanceM={course ? courseDoneM : distanceM} // 코스 러닝은 코스를 따라 달린 만큼
               elapsedSec={elapsedSec}
               goalReachedSec={goalReachedSec}
               caption={course ? `코스 ${(course.distanceM / 1000).toFixed(1)}km` : undefined}
@@ -144,23 +199,19 @@ export default function RunActiveScreen() {
           <LabeledButton label="다시 시작" onPress={resume} primary>
             <PlayIcon color={Palette.ink} size={34} />
           </LabeledButton>
-          <LabeledButton label="종료" onPress={end}>
-            <StopIcon color={Palette.ink} size={30} />
-          </LabeledButton>
+          <HoldToStopButton big onDone={end} onTap={() => setNotice('종료하려면 길게 눌러 주세요')} />
         </View>
       ) : (
-        // 잠겼을 때는 아래 버튼들을 화면 낭독기에서도 숨겨요 (덮개 위 잠금 버튼만 보이게)
+        // 잠겼을 때는 아래 버튼들을 안 보이게 하고 화면 낭독기에서도 숨겨요 (자리는 그대로 둬서 위 내용이 움직이지 않게)
         <View
-          style={styles.controls}
+          style={[styles.controls, locked && styles.hidden]}
           accessibilityElementsHidden={locked}
           importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}>
           <LockButton
-            locked={locked}
             onLock={() => {
               setLocked(true);
-              setNotice('잠금 버튼을 길게 누르면 풀려요');
+              setNotice('왼쪽으로 밀면 잠금이 풀려요');
             }}
-            onUnlock={() => setLocked(false)}
           />
           <Pressable style={[styles.bigButton, styles.primary]} onPress={pause} accessibilityRole="button" accessibilityLabel="일시정지">
             <PauseIcon color={Palette.ink} size={40} />
@@ -169,15 +220,13 @@ export default function RunActiveScreen() {
         </View>
       )}
 
-      {/* 잠금: 화면 전체를 덮어서 아무것도 안 눌리게 하고, 잠금 버튼만 위로 다시 그려요.
-          아래 버튼 줄과 똑같은 모양이 되도록 일시정지 · 종료 자리에 같은 크기의 빈 칸을 둬요
-          (빈 칸이 없으면 줄 높이가 달라져서 잠금 버튼이 아래로 밀려요) */}
+      {/* 잠금: 화면 전체를 어둡게 덮어서 아무것도 안 눌리게 하고, 버튼 줄 자리에 "밀어서 잠금 해제"를 띄워요 */}
       {locked && (
-        <Pressable style={styles.lockOverlay} onPress={() => setNotice('잠금 버튼을 길게 누르면 풀려요')}>
-          <View style={[styles.controls, styles.lockOnly, { bottom: insets.bottom + 24 }]}>
-            <LockButton locked onLock={() => {}} onUnlock={() => setLocked(false)} />
-            <View style={styles.bigButton} />
-            <View style={styles.holdWrap} />
+        <Pressable style={styles.lockOverlay} onPress={() => setNotice('왼쪽으로 밀면 잠금이 풀려요')}>
+          <View style={[styles.lockOnly, { bottom: insets.bottom + 24 }]}>
+            <View style={styles.unlockBar}>
+              <SlideToUnlock onUnlock={() => setLocked(false)} />
+            </View>
           </View>
         </Pressable>
       )}
@@ -198,16 +247,10 @@ function Banner({ title, description }: { title: string; description: string }) 
   );
 }
 
-/** 잠금 버튼: 잠그기는 한 번 누르기, 풀기는 길게 누르기 */
-function LockButton({ locked, onLock, onUnlock }: { locked: boolean; onLock: () => void; onUnlock: () => void }) {
+/** 잠금 버튼: 한 번 누르면 잠겨요 (풀기는 SlideToUnlock) */
+function LockButton({ onLock }: { onLock: () => void }) {
   return (
-    <Pressable
-      style={[styles.smallButton, locked && styles.primary]}
-      onPress={locked ? undefined : onLock}
-      onLongPress={locked ? onUnlock : undefined}
-      delayLongPress={800}
-      accessibilityRole="button"
-      accessibilityLabel={locked ? '잠금 풀기 (길게 누르기)' : '화면 잠금'}>
+    <Pressable style={styles.smallButton} onPress={onLock} accessibilityRole="button" accessibilityLabel="화면 잠금">
       <LockIcon color={Palette.ink} size={24} />
     </Pressable>
   );
@@ -217,8 +260,9 @@ function LockButton({ locked, onLock, onUnlock }: { locked: boolean; onLock: () 
  * 길게 눌러 종료하는 버튼
  * 누르기 시작하면 0.03초마다 진행률(0~1)을 올려서 둘레 링을 채우고, 1이 되면 onDone을 불러요.
  * 중간에 손을 떼면 진행률을 0으로 되돌려요.
+ * big: 일시정지 화면의 큰 버튼(92) + 아래 "종료" 글자. 없으면 달리는 중의 작은 버튼(64)
  */
-function HoldToStopButton({ onDone, onTap }: { onDone: () => void; onTap: () => void }) {
+function HoldToStopButton({ big, onDone, onTap }: { big?: boolean; onDone: () => void; onTap: () => void }) {
   const [progress, setProgress] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -248,15 +292,15 @@ function HoldToStopButton({ onDone, onTap }: { onDone: () => void; onTap: () => 
   // 화면을 떠날 때 타이머 정리
   useEffect(() => stopTimer, []);
 
-  const size = 64;
+  const size = big ? 92 : 64;
   const ring = 4;
   const r = (size + ring * 2 + 4) / 2 - ring / 2; // 버튼 바깥쪽에 링을 그려요
   const box = size + ring * 2 + 4;
   const length = 2 * Math.PI * r;
   const holding = progress > 0;
 
-  return (
-    <View style={styles.holdWrap}>
+  const button = (
+    <View style={[styles.holdWrap, big && styles.holdWrapBig]}>
       {holding && (
         <Svg width={box} height={box} style={styles.ring} pointerEvents="none">
           <Circle cx={box / 2} cy={box / 2} r={r} stroke={Palette.border} strokeWidth={ring} fill="none" />
@@ -275,14 +319,22 @@ function HoldToStopButton({ onDone, onTap }: { onDone: () => void; onTap: () => 
         </Svg>
       )}
       <Pressable
-        style={[styles.smallButton, holding && styles.holding]}
+        style={[big ? [styles.bigButton, styles.white] : styles.smallButton, holding && styles.holding]}
         onPressIn={onPressIn}
         onPressOut={onPressOut}
         onPress={onTap} // 끝까지 누르기 전에 손을 떼면 "길게 눌러 주세요" 안내
         accessibilityRole="button"
         accessibilityLabel="종료 (길게 누르기)">
-        <StopIcon color={holding ? Palette.surface : Palette.ink} size={26} />
+        <StopIcon color={holding ? Palette.surface : Palette.ink} size={big ? 30 : 26} />
       </Pressable>
+    </View>
+  );
+  if (!big) return button;
+  // 일시정지 화면: 다시 시작 버튼처럼 아래에 "종료" 글자를 붙여요
+  return (
+    <View style={styles.labeled}>
+      {button}
+      <Text style={styles.labeledText}>종료</Text>
     </View>
   );
 }
@@ -438,6 +490,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  holdWrapBig: {
+    width: 92,
+    height: 92,
+  },
   ring: {
     position: 'absolute',
   },
@@ -454,9 +510,19 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
+  // 버튼 줄(높이 92)과 같은 자리 · 높이에 밀어서 잠금 해제 막대를 가운데로
   lockOnly: {
     position: 'absolute',
     left: 0,
     right: 0,
+    height: 92,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unlockBar: {
+    width: CONTROLS_WIDTH,
+  },
+  hidden: {
+    opacity: 0,
   },
 });

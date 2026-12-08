@@ -12,3 +12,6 @@ spring:
 
 runkk:
   seed: true
+  auth:
+    # 내 PC 에서 쓰는 이메일 인증 코드 (서버 값과 다르게 둔다)
+    verify-code: ${AUTH_VERIFY_CODE:000000}

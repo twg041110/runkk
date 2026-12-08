@@ -1,37 +1,46 @@
 /**
- * 코스 추천 (탭)
+ * 코스 추천 (탭) — 서버와 연결돼 있어요 (lib/course-tab.ts)
  *
- * 처음에는 코스가 하나도 없는 빈 화면이에요. "코스 등록"으로 직접 입력한 코스만 보여요.
- * (러닝 시작 > 코스 정하기에 있는 예시 코스 3개(constants/courses.ts)는 여기서 쓰지 않아요)
- *
+ * 서버에 있는 코스를 보여 줘요. 러닝 시작 > 코스 정하기와 같은 코스예요.
  * - 난이도(전체 / 초급 / 중급 / 상급)와 "저장한 코스만"으로 목록을 걸러요
- * - 맨 위 "추천 코스": 걸러진 코스 중 후기 별점이 가장 높은 코스. 후기가 하나도 없으면 가장 최근에 등록한 코스예요
- * - 코스를 누르면 상세 시트가 열려서 저장, 후기 쓰기(별점 1~5 + 내용), 후기 · 코스 지우기를 할 수 있어요
+ * - 맨 위 "추천 코스": 걸러진 코스 중 후기 별점이 가장 높은 코스. 별점이 같으면 후기가 많은 코스, 이번 주에 많이 달린 코스 순서예요
+ * - 코스를 누르면 상세 시트가 열려서 지도에 코스 길(경로가 있는 코스만)을 노란 선으로 보여 주고, 저장, 후기 쓰기(별점 1~5 + 내용), 내 후기 지우기를 할 수 있어요
+ * - 후기는 한 코스에 한 번만 쓸 수 있어요 (서버 규칙). 지우면 다시 쓸 수 있어요
  *
- * 데이터는 hooks/use-local-data.tsx에 있어요.
+ * - 오른쪽 위 "코스 등록": 이름 · 출발하는 곳 · 거리 · 난이도 · 길 모양 · 코스 형태를 적어 서버에 올려요.
+ *   맨 위 "내가 뛴 코스에서 고르기"(components/course/my-run-picker.tsx)에서 러닝 기록을 고르면
+ *   거리 · 출발하는 곳 · 코스 형태가 채워지고, 달린 길이 코스의 지도 경로로 같이 저장돼요
+ *   내가 등록한 코스는 상세 시트 맨 아래 "코스 지우기"로 지울 수 있어요
+ *   (경로 없이 등록한 코스는 러닝 시작 > 코스 정하기에는 안 보여요)
+ *
+ * 코스 목록 · 후기 보기는 계정 없이도 돼요. 저장 · 후기 쓰기 · 코스 등록은 로그인이 필요해요.
  */
-import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useLoginGate } from '@/components/common/login-sheet';
+import { AiPicks } from '@/components/course/ai-picks';
+import { MyRunPicker, type MyRun } from '@/components/course/my-run-picker';
+import { RunMap } from '@/components/run/run-map';
 import { Toast } from '@/components/common/toast';
-import {
-  Choice,
-  EmptyState,
-  Field,
-  FormSheet,
-  PrimaryButton,
-  SectionHeader,
-  SmallButton,
-  TabHeader,
-} from '@/components/form/form-parts';
+import { Choice, EmptyState, Field, FormSheet, PrimaryButton, SectionHeader, SmallButton, TabHeader } from '@/components/form/form-parts';
 import { Palette } from '@/constants/theme';
+import { useServerData } from '@/hooks/use-server-data';
+import { errorMessage } from '@/lib/api';
 import {
-  averageRating,
+  addCourse,
+  addCourseReview,
   DIFFICULTY_LABEL,
-  useLocalData,
+  fetchCourseExtra,
+  fetchCourseItems,
+  removeCourse,
+  removeCourseReview,
+  setCourseSaved,
+  type CourseExtra,
   type CourseItem,
   type Difficulty,
-} from '@/hooks/use-local-data';
+} from '@/lib/course-tab';
+import { distanceBetween } from '@/utils/geo';
 import { formatAgo } from '@/utils/when';
 
 type Filter = 'ALL' | Difficulty;
@@ -45,42 +54,50 @@ const FILTER_OPTIONS: { value: Filter; label: string }[] = [
 
 const DIFFICULTY_OPTIONS = FILTER_OPTIONS.filter((o): o is { value: Difficulty; label: string } => o.value !== 'ALL');
 const TERRAIN_OPTIONS = ['평지', '언덕', '계단', '트랙', '산길'].map((t) => ({ value: t, label: t }));
-const SHAPE_OPTIONS: { value: CourseItem['shape']; label: string }[] = [
-  { value: '순환', label: '순환 (한 바퀴)' },
-  { value: '왕복', label: '왕복 (갔다 오기)' },
+const SHAPE_OPTIONS: { value: 'LOOP' | 'ROUND'; label: string }[] = [
+  { value: 'LOOP', label: '순환' },
+  { value: 'ROUND', label: '왕복' },
 ];
 
-// 1km에 6분으로 달렸을 때 걸리는 시간 (러닝 시작 > 코스 정하기와 같은 기준)
+// 달리기 시작한 곳과 끝난 곳이 이만큼(m) 안이면 한 바퀴 도는 순환 코스로 봐요
+const LOOP_GAP_M = 150;
+
+// 서버에 예상 시간이 없는 코스는 1km에 6분으로 계산해요 (러닝 시작 > 코스 정하기와 같은 기준)
 const EASY_PACE_MIN_PER_KM = 6;
 
 export default function CourseScreen() {
-  const { courses } = useLocalData();
+  const gate = useLoginGate();
+  const { data, loading, error, reload } = useServerData(fetchCourseItems);
   const [filter, setFilter] = useState<Filter>('ALL');
   const [savedOnly, setSavedOnly] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null); // 상세 시트를 연 코스
+  const [openId, setOpenId] = useState<number | null>(null); // 상세 시트를 연 코스
+  const [addOpen, setAddOpen] = useState(false); // 코스 등록 시트
   const [toast, setToast] = useState('');
 
+  const courses = data ?? [];
   const shown = courses.filter((c) => (filter === 'ALL' || c.difficulty === filter) && (!savedOnly || c.saved));
   const pick = recommend(shown);
-  const rest = shown.filter((c) => c.id !== pick?.id).sort((a, b) => b.createdAt - a.createdAt);
-  const opened = courses.find((c) => c.id === openId) ?? null; // 후기를 쓰면 바로 바뀐 값으로 보이게 id로 찾아요
+  const rest = shown.filter((c) => c.courseId !== pick?.courseId);
+  const opened = courses.find((c) => c.courseId === openId) ?? null; // 저장 · 후기 뒤에 바뀐 값으로 보이게 번호로 찾아요
 
   return (
     <View style={styles.screen}>
-      <TabHeader title="코스 추천" actionLabel={courses.length > 0 ? '코스 등록' : undefined} onAction={() => setAddOpen(true)} />
+      {/* 코스 등록은 로그인해야 돼요 */}
+      <TabHeader title="코스 추천" actionLabel="코스 등록" onAction={() => gate.check() && setAddOpen(true)} />
 
       <FlatList
-        data={courses.length > 0 ? rest : []}
-        keyExtractor={(c) => c.id}
+        data={rest}
+        keyExtractor={(c) => String(c.courseId)}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           courses.length > 0 ? (
             <View style={styles.headerBlock}>
+              <AiPicks onOpen={setOpenId} />
               <Choice options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
               <Pressable
                 style={styles.savedToggle}
-                onPress={() => setSavedOnly((v) => !v)}
+                // 저장한 코스는 로그인해야 있어요
+                onPress={() => (savedOnly || gate.check()) && setSavedOnly((v) => !v)}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: savedOnly }}>
                 <View style={[styles.checkbox, savedOnly && styles.checkboxOn]} />
@@ -88,66 +105,85 @@ export default function CourseScreen() {
               </Pressable>
 
               {pick ? (
-                <RecommendCard course={pick} onPress={() => setOpenId(pick.id)} />
+                <RecommendCard course={pick} onPress={() => setOpenId(pick.courseId)} />
               ) : (
-                <Text style={styles.muted}>조건에 맞는 코스가 없어요. 다른 난이도를 골라 보세요.</Text>
+                <Text style={styles.muted}>
+                  {savedOnly ? '저장한 코스가 없어요. 코스를 눌러 저장해 보세요.' : '조건에 맞는 코스가 없어요. 다른 난이도를 골라 보세요.'}
+                </Text>
               )}
               {rest.length > 0 ? <SectionHeader title={`다른 코스 ${rest.length}개`} /> : null}
             </View>
+          ) : loading ? (
+            <ActivityIndicator style={styles.loading} color={Palette.muted} />
+          ) : error ? (
+            <EmptyState title="코스를 불러오지 못했어요" text={error} actionLabel="다시 시도" onAction={reload} />
           ) : (
             <EmptyState
               title="아직 등록된 코스가 없어요"
-              text={'자주 달리는 길을 코스로 등록해 보세요.\n별점이 쌓이면 평이 좋은 코스부터 추천해요.'}
-              actionLabel="첫 코스 등록하기"
-              onAction={() => setAddOpen(true)}
+              text="자주 달리는 길을 첫 코스로 등록해 보세요."
+              actionLabel="코스 등록"
+              onAction={() => gate.check() && setAddOpen(true)}
             />
           )
         }
-        renderItem={({ item }) => <CourseRow course={item} onPress={() => setOpenId(item.id)} />}
+        renderItem={({ item }) => <CourseRow course={item} onPress={() => setOpenId(item.courseId)} />}
       />
 
-      <AddCourseSheet visible={addOpen} onClose={() => setAddOpen(false)} onAdded={(name) => setToast(`"${name}" 코스를 등록했어요`)} />
       <CourseDetailSheet
         course={opened}
         onClose={() => setOpenId(null)}
         onToast={setToast}
+        onChanged={reload}
+        needLogin={gate.check}
+      />
+      <AddCourseSheet
+        visible={addOpen}
+        onClose={() => setAddOpen(false)}
+        onAdded={(name) => {
+          setToast(`"${name}" 코스를 등록했어요`);
+          reload();
+        }}
       />
 
       <Toast message={toast} onHide={() => setToast('')} />
+      {gate.sheet}
     </View>
   );
 }
 
-/** 추천 코스 고르기: 별점 평균 → 후기 수 → 최근 등록 순으로 비교해요 */
+/** 추천 코스 고르기: 별점 평균 → 후기 수 → 이번 주 달린 사람 수 순으로 비교해요 */
 function recommend(list: CourseItem[]) {
   if (list.length === 0) return null;
   return [...list].sort((a, b) => {
-    const ra = averageRating(a) ?? 0;
-    const rb = averageRating(b) ?? 0;
-    if (rb !== ra) return rb - ra;
-    if (b.reviews.length !== a.reviews.length) return b.reviews.length - a.reviews.length;
-    return b.createdAt - a.createdAt;
+    if (b.avgRating !== a.avgRating) return b.avgRating - a.avgRating;
+    if (b.reviewCount !== a.reviewCount) return b.reviewCount - a.reviewCount;
+    return b.weeklyRunners - a.weeklyRunners;
   })[0];
 }
 
-function minutesOf(km: number) {
-  return Math.round(km * EASY_PACE_MIN_PER_KM);
+function minutesOf(c: { distanceKm: number; expectedMinutes?: number | null }) {
+  return c.expectedMinutes ?? Math.round(c.distanceKm * EASY_PACE_MIN_PER_KM);
 }
 
 function courseMeta(c: CourseItem) {
-  return `${c.region} · ${DIFFICULTY_LABEL[c.difficulty]} · ${c.terrain} · ${c.shape}`;
+  // 출발하는 곳 · 난이도 · 코스 특징 두 개까지 · 순환 여부
+  const features = c.features.slice(0, 2).map((f) => f.name);
+  return [c.startPlace || c.region, DIFFICULTY_LABEL[c.difficulty], ...features, c.loop ? '순환' : null].filter(Boolean).join(' · ');
 }
 
 function ratingLabel(c: CourseItem) {
-  const avg = averageRating(c);
-  return avg === null ? '후기 없음' : `★ ${avg.toFixed(1)} (${c.reviews.length})`;
+  return c.reviewCount === 0 ? '후기 없음' : `★ ${c.avgRating.toFixed(1)} (${c.reviewCount})`;
 }
 
 // ───────────────────────── 추천 코스 (검정 칸) ─────────────────────────
 
 function RecommendCard({ course, onPress }: { course: CourseItem; onPress: () => void }) {
-  const avg = averageRating(course);
-  const reason = avg === null ? '아직 후기가 없어서 가장 최근에 등록한 코스를 보여 줘요' : `후기 ${course.reviews.length}개, 평균 별점 ${avg.toFixed(1)}점`;
+  const reason =
+    course.reviewCount > 0
+      ? `후기 ${course.reviewCount}개, 평균 별점 ${course.avgRating.toFixed(1)}점`
+      : course.weeklyRunners > 0
+        ? `이번 주에 ${course.weeklyRunners}명이 달렸어요`
+        : '아직 후기가 없어요. 달리고 첫 후기를 남겨 보세요';
   return (
     <Pressable style={({ pressed }) => [styles.recommend, pressed && styles.pressed]} onPress={onPress} accessibilityRole="button">
       <Text style={styles.recommendLabel}>추천 코스</Text>
@@ -155,7 +191,7 @@ function RecommendCard({ course, onPress }: { course: CourseItem; onPress: () =>
       <View style={styles.recommendNumbers}>
         <Text style={styles.recommendKm}>{course.distanceKm}</Text>
         <Text style={styles.recommendUnit}>km</Text>
-        <Text style={styles.recommendTime}>약 {minutesOf(course.distanceKm)}분</Text>
+        <Text style={styles.recommendTime}>약 {minutesOf(course)}분</Text>
       </View>
       <Text style={styles.recommendMeta}>{courseMeta(course)}</Text>
       <Text style={styles.recommendReason}>{reason}</Text>
@@ -204,43 +240,72 @@ function AddCourseSheet({ visible, onClose, onAdded }: { visible: boolean; onClo
 }
 
 function AddCourseForm({ onDone }: { onDone: (name: string) => void }) {
-  const { addCourse } = useLocalData();
   const [name, setName] = useState('');
-  const [region, setRegion] = useState('');
+  const [startPlace, setStartPlace] = useState('');
   const [km, setKm] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty>('BEGINNER');
   const [terrain, setTerrain] = useState('평지');
-  const [shape, setShape] = useState<CourseItem['shape']>('순환');
+  const [shape, setShape] = useState<'LOOP' | 'ROUND'>('LOOP');
   const [tip, setTip] = useState('');
   const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false); // 서버에 올리는 중 (두 번 눌러 두 개 등록되지 않게)
+  const [serverError, setServerError] = useState(''); // 서버가 거절한 이유 (예: 같은 이름의 코스가 이미 있어요)
+  const [picked, setPicked] = useState<MyRun | null>(null); // 고른 내 러닝 기록 (없으면 직접 적어요)
+
+  /** 내가 뛴 코스를 고르면 거리 · 출발하는 곳 · 코스 형태를 그 기록으로 채워요. 채운 뒤에 고쳐 써도 돼요 */
+  const pickRun = (run: MyRun | null) => {
+    setPicked(run);
+    if (!run) return;
+    setKm(String(Math.round(run.distanceKm * 10) / 10));
+    if (run.place) setStartPlace(run.place.slice(0, 30));
+    const gap = distanceBetween(run.route[0], run.route[run.route.length - 1]);
+    setShape(gap <= LOOP_GAP_M ? 'LOOP' : 'ROUND');
+  };
 
   // "5,5"처럼 쉼표로 써도 소수점으로 읽어요
   const distanceKm = Number(km.replace(',', '.'));
   const errors = {
     name: name.trim().length < 2 ? '코스 이름을 2자 이상 입력해 주세요' : '',
-    region: region.trim().length === 0 ? '출발하는 곳을 입력해 주세요' : '',
+    startPlace: startPlace.trim().length === 0 ? '출발하는 곳을 입력해 주세요' : '',
     km: !km.trim() || !Number.isFinite(distanceKm) || distanceKm < 0.5 || distanceKm > 100 ? '거리는 0.5 ~ 100km 사이 숫자로 입력해 주세요' : '',
   };
 
-  const submit = () => {
+  const submit = async () => {
     setTried(true);
-    if (Object.values(errors).some(Boolean)) return;
-    addCourse({
-      name: name.trim(),
-      region: region.trim(),
-      distanceKm: Math.round(distanceKm * 10) / 10, // 소수 첫째 자리까지
-      difficulty,
-      terrain,
-      shape,
-      tip: tip.trim(),
-    });
-    onDone(name.trim());
+    if (sending || Object.values(errors).some(Boolean)) return;
+    setSending(true);
+    setServerError('');
+    try {
+      await addCourse({
+        name: name.trim(),
+        startPlace: startPlace.trim(),
+        distanceKm: Math.round(distanceKm * 10) / 10, // 소수 첫째 자리까지
+        difficulty,
+        terrain,
+        loop: shape === 'LOOP',
+        tip: tip.trim(),
+        route: picked?.route,
+        region: picked?.place,
+      });
+      onDone(name.trim());
+    } catch (e) {
+      setServerError(errorMessage(e));
+      setSending(false);
+    }
   };
 
   return (
     <>
+      <MyRunPicker selectedId={picked?.id ?? null} onSelect={pickRun} />
       <Field label="코스 이름" value={name} onChangeText={setName} placeholder="예: 석촌호수 한 바퀴" maxLength={30} error={tried ? errors.name : ''} />
-      <Field label="출발하는 곳" value={region} onChangeText={setRegion} placeholder="예: 석촌호수 서호 입구" maxLength={30} error={tried ? errors.region : ''} />
+      <Field
+        label="출발하는 곳"
+        value={startPlace}
+        onChangeText={setStartPlace}
+        placeholder="예: 석촌호수 서호 입구"
+        maxLength={30}
+        error={tried ? errors.startPlace : ''}
+      />
       <Field
         label="거리 (km)"
         value={km}
@@ -249,7 +314,7 @@ function AddCourseForm({ onDone }: { onDone: (name: string) => void }) {
         keyboardType="decimal-pad"
         maxLength={5}
         error={tried ? errors.km : ''}
-        hint={distanceKm > 0 && !errors.km ? `1km 6분으로 달리면 약 ${minutesOf(distanceKm)}분 걸려요` : undefined}
+        hint={distanceKm > 0 && !errors.km ? `1km 6분으로 달리면 약 ${minutesOf({ distanceKm })}분 걸려요` : undefined}
       />
       <Choice label="난이도" options={DIFFICULTY_OPTIONS} value={difficulty} onChange={setDifficulty} />
       <Choice label="길 모양" options={TERRAIN_OPTIONS} value={terrain} onChange={setTerrain} />
@@ -263,26 +328,65 @@ function AddCourseForm({ onDone }: { onDone: (name: string) => void }) {
         placeholder="예: 화장실은 출발점 옆에 있어요. 저녁엔 자전거가 많아요"
         maxLength={150}
       />
-      <PrimaryButton label="등록" onPress={submit} />
+      {serverError ? <Text style={styles.errorText}>{serverError}</Text> : null}
+      <PrimaryButton label={sending ? '등록하는 중' : '등록'} disabled={sending} onPress={submit} />
     </>
   );
 }
 
 // ───────────────────────── 코스 상세 시트 ─────────────────────────
 
-function CourseDetailSheet({ course, onClose, onToast }: { course: CourseItem | null; onClose: () => void; onToast: (msg: string) => void }) {
+type DetailProps = {
+  course: CourseItem;
+  onToast: (msg: string) => void;
+  onChanged: () => void; // 저장 · 후기가 바뀌면 목록(별점 · 저장됨)을 다시 받아요
+  needLogin: () => boolean; // 로그인했으면 true, 아니면 로그인 안내를 띄우고 false
+  onClose: () => void; // 코스를 지우면 시트를 닫아요
+};
+
+function CourseDetailSheet({ course, onClose, ...rest }: Omit<DetailProps, 'course'> & { course: CourseItem | null; onClose: () => void }) {
   return (
     <FormSheet visible={course !== null} onClose={onClose} title={course?.name ?? ''} subtitle={course ? courseMeta(course) : undefined}>
-      {course ? <CourseDetail key={course.id} course={course} onClose={onClose} onToast={onToast} /> : null}
+      {course ? <CourseDetail key={course.courseId} course={course} onClose={onClose} {...rest} /> : null}
     </FormSheet>
   );
 }
 
-function CourseDetail({ course, onClose, onToast }: { course: CourseItem; onClose: () => void; onToast: (msg: string) => void }) {
-  const { toggleSaved, addReview, removeReview, removeCourse } = useLocalData();
+function CourseDetail({ course, onToast, onChanged, needLogin, onClose }: DetailProps) {
+  const [extra, setExtra] = useState<CourseExtra | null>(null); // 설명 · 팁 · 후기 (시트를 열 때 받아요)
+  const [loadError, setLoadError] = useState('');
   const [rating, setRating] = useState(0); // 0이면 아직 안 고름
   const [content, setContent] = useState('');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false); // "코스 지우기"를 한 번 눌렀는지
+
+  const loadExtra = () =>
+    fetchCourseExtra(course.courseId)
+      .then((value) => {
+        setExtra(value);
+        setLoadError('');
+      })
+      .catch((e) => setLoadError(errorMessage(e)));
+
+  useEffect(() => {
+    loadExtra();
+    // 시트를 열 때 한 번만 받아요 (코스가 바뀌면 key가 바뀌어서 이 부품이 새로 만들어져요)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** 서버에 바꾸고 → 안내 → 이 시트와 목록을 다시 받아요 */
+  const run = async (action: () => Promise<unknown>, done: string) => {
+    if (!needLogin()) return false;
+    try {
+      await action();
+      onToast(done);
+      onChanged();
+      await loadExtra();
+      return true;
+    } catch (e) {
+      onToast(errorMessage(e));
+      return false;
+    }
+  };
 
   return (
     <>
@@ -292,103 +396,150 @@ function CourseDetail({ course, onClose, onToast }: { course: CourseItem; onClos
           <Text style={styles.detailLabel}>거리</Text>
         </View>
         <View>
-          <Text style={styles.detailValue}>약 {minutesOf(course.distanceKm)}분</Text>
-          <Text style={styles.detailLabel}>1km 6분 기준</Text>
+          <Text style={styles.detailValue}>약 {minutesOf(course)}분</Text>
+          <Text style={styles.detailLabel}>예상 시간</Text>
         </View>
         <View>
-          <Text style={styles.detailValue}>{averageRating(course)?.toFixed(1) ?? '-'}</Text>
-          <Text style={styles.detailLabel}>별점 ({course.reviews.length})</Text>
+          <Text style={styles.detailValue}>{course.reviewCount > 0 ? course.avgRating.toFixed(1) : '-'}</Text>
+          <Text style={styles.detailLabel}>별점 ({course.reviewCount})</Text>
         </View>
       </View>
 
-      {course.tip ? (
+      {/* 어디를 달리는 코스인지: 러닝 결과 화면처럼 길을 노란 선으로 그려요 (흰 점: 출발, 검은 점: 끝). 보기만 해요 */}
+      {extra && extra.route.length >= 2 ? (
+        // 지도가 손가락을 가져가면 시트를 위아래로 밀 수 없어서 막아 둬요
+        <View pointerEvents="none">
+          <RunMap points={extra.route.map((p) => ({ ...p, at: 0 }))} live={false} />
+        </View>
+      ) : null}
+
+      {extra?.description ? <Text style={styles.tipText}>{extra.description}</Text> : null}
+      {extra?.beginnerTip ? (
         <View style={styles.tip}>
           <Text style={styles.tipLabel}>처음 달리는 사람에게</Text>
-          <Text style={styles.tipText}>{course.tip}</Text>
+          <Text style={styles.tipText}>{extra.beginnerTip}</Text>
         </View>
       ) : null}
 
       <PrimaryButton
         label={course.saved ? '저장 취소' : '코스 저장'}
-        onPress={() => {
-          toggleSaved(course.id);
-          onToast(course.saved ? '저장을 취소했어요' : '코스를 저장했어요');
-        }}
+        onPress={() => run(() => setCourseSaved(course.courseId, !course.saved), course.saved ? '저장을 취소했어요' : '코스를 저장했어요')}
       />
 
-      {/* 후기 쓰기 */}
-      <View style={styles.reviewForm}>
-        <Text style={styles.reviewTitle}>후기 쓰기</Text>
-        <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel="별점">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <Pressable
-              key={n}
-              onPress={() => setRating(n)}
-              hitSlop={4}
-              accessibilityRole="radio"
-              accessibilityLabel={`${n}점`}
-              accessibilityState={{ selected: rating === n }}>
-              <Text style={[styles.star, n <= rating && styles.starOn]}>★</Text>
-            </Pressable>
-          ))}
-          <Text style={styles.starHint}>{rating === 0 ? '별을 눌러 점수를 골라요' : `${rating}점`}</Text>
-        </View>
-        <Field label="내용" multiline value={content} onChangeText={setContent} placeholder="길 상태, 사람 많은 시간, 좋았던 점을 적어 주세요" maxLength={200} />
-        <PrimaryButton
-          label="후기 올리기"
-          disabled={rating === 0 || content.trim().length === 0}
-          onPress={() => {
-            addReview(course.id, rating, content.trim());
-            setRating(0);
-            setContent('');
-            onToast('후기를 올렸어요');
-          }}
-        />
-      </View>
-
-      {/* 후기 목록 */}
-      <Text style={styles.reviewTitle}>후기 {course.reviews.length}개</Text>
-      {course.reviews.length === 0 ? (
-        <Text style={styles.muted}>첫 후기를 남겨 주세요. 별점이 쌓이면 추천 순서가 바뀌어요.</Text>
+      {extra === null ? (
+        loadError ? (
+          <Text style={styles.muted}>후기를 불러오지 못했어요. {loadError}</Text>
+        ) : (
+          <ActivityIndicator color={Palette.muted} />
+        )
       ) : (
-        course.reviews.map((r) => (
-          <View key={r.id} style={styles.review}>
-            <View style={styles.reviewHead}>
-              <Text style={styles.reviewStars}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</Text>
-              <Text style={styles.reviewDate}>{formatAgo(r.createdAt)}</Text>
-            </View>
-            <Text style={styles.reviewText}>{r.content}</Text>
-            <Pressable onPress={() => removeReview(course.id, r.id)} hitSlop={8} style={styles.reviewDelete} accessibilityRole="button" accessibilityLabel="후기 지우기">
-              <Text style={styles.deleteText}>지우기</Text>
-            </Pressable>
+        <>
+          {/* 후기 쓰기: 한 코스에 한 번만 */}
+          <View style={styles.reviewForm}>
+            <Text style={styles.reviewTitle}>후기 쓰기</Text>
+            {extra.reviewed ? (
+              <Text style={styles.muted}>이미 이 코스에 후기를 남겼어요. 아래에서 내 후기를 지우면 다시 쓸 수 있어요.</Text>
+            ) : (
+              <>
+                <View style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel="별점">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Pressable
+                      key={n}
+                      onPress={() => setRating(n)}
+                      hitSlop={4}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${n}점`}
+                      accessibilityState={{ selected: rating === n }}>
+                      <Text style={[styles.star, n <= rating && styles.starOn]}>★</Text>
+                    </Pressable>
+                  ))}
+                  <Text style={styles.starHint}>{rating === 0 ? '별을 눌러 점수를 골라요' : `${rating}점`}</Text>
+                </View>
+                <Field
+                  label="내용"
+                  optional
+                  multiline
+                  value={content}
+                  onChangeText={setContent}
+                  placeholder="길 상태, 사람 많은 시간, 좋았던 점을 적어 주세요"
+                  maxLength={200}
+                />
+                <PrimaryButton
+                  label="후기 올리기"
+                  disabled={rating === 0}
+                  onPress={async () => {
+                    if (await run(() => addCourseReview(course.courseId, rating, content.trim()), '후기를 올렸어요')) {
+                      setRating(0);
+                      setContent('');
+                    }
+                  }}
+                />
+              </>
+            )}
           </View>
-        ))
+
+          {/* 후기 목록 */}
+          <Text style={styles.reviewTitle}>후기 {extra.reviews.length}개</Text>
+          {extra.reviews.length === 0 ? (
+            <Text style={styles.muted}>첫 후기를 남겨 주세요. 별점이 쌓이면 추천 순서가 바뀌어요.</Text>
+          ) : (
+            extra.reviews.map((r) => (
+              <View key={r.reviewId} style={styles.review}>
+                <View style={styles.reviewHead}>
+                  <Text style={styles.reviewStars}>
+                    {'★'.repeat(r.rating)}
+                    {'☆'.repeat(5 - r.rating)}  {r.member?.nickname ?? ''}
+                  </Text>
+                  <Text style={styles.reviewDate}>{formatAgo(r.createdAt)}</Text>
+                </View>
+                {r.content ? <Text style={styles.reviewText}>{r.content}</Text> : null}
+                {r.mine ? (
+                  <Pressable
+                    onPress={() => run(() => removeCourseReview(r.reviewId), '후기를 지웠어요')}
+                    hitSlop={8}
+                    style={styles.reviewDelete}
+                    accessibilityRole="button"
+                    accessibilityLabel="내 후기 지우기">
+                    <Text style={styles.deleteText}>지우기</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ))
+          )}
+        </>
       )}
 
-      {/* 코스 지우기: 한 번 더 확인해요 */}
-      <View style={styles.dangerArea}>
-        {confirmDelete ? (
-          <>
-            <Text style={styles.muted}>코스를 지우면 후기도 모두 사라져요.</Text>
-            <View style={styles.dangerButtons}>
-              <SmallButton label="그대로 두기" onPress={() => setConfirmDelete(false)} />
-              <SmallButton
-                label="코스 지우기"
-                tone="danger"
-                onPress={() => {
-                  removeCourse(course.id);
-                  onToast('코스를 지웠어요');
-                  onClose();
-                }}
-              />
-            </View>
-          </>
-        ) : (
-          <Pressable onPress={() => setConfirmDelete(true)} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.dangerText}>코스 지우기</Text>
-          </Pressable>
-        )}
-      </View>
+      {/* 내가 등록한 코스만: 실수로 누르지 않게 한 번 더 확인해요 */}
+      {course.mine ? (
+        <View style={styles.dangerArea}>
+          {confirmDelete ? (
+            <>
+              <Text style={styles.muted}>코스를 지우면 다른 사람이 남긴 후기와 저장도 함께 사라지고 되돌릴 수 없어요.</Text>
+              <View style={styles.dangerButtons}>
+                <SmallButton label="그대로 두기" onPress={() => setConfirmDelete(false)} />
+                <SmallButton
+                  label="지우기"
+                  tone="danger"
+                  onPress={async () => {
+                    try {
+                      await removeCourse(course.courseId);
+                      onToast(`"${course.name}" 코스를 지웠어요`);
+                      onClose();
+                      onChanged();
+                    } catch (e) {
+                      onToast(errorMessage(e));
+                    }
+                  }}
+                />
+              </View>
+            </>
+          ) : (
+            <Pressable onPress={() => setConfirmDelete(true)} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.dangerText}>코스 지우기</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
     </>
   );
 }
@@ -405,6 +556,9 @@ const styles = StyleSheet.create({
   },
   headerBlock: {
     gap: 12,
+  },
+  loading: {
+    marginTop: 60,
   },
   muted: {
     fontSize: 14,
@@ -617,8 +771,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: Palette.hint,
   },
+  errorText: {
+    fontSize: 13,
+    color: Palette.alert,
+  },
   dangerArea: {
     gap: 10,
+    marginTop: 8,
     paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: Palette.border,

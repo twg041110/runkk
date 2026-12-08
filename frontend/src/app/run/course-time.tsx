@@ -2,6 +2,7 @@
  * 코스 목표 시간 정하기 (Figma: 러닝 시작 - 코스 정하기 - 여의도 한바퀴 - 목표 시간 정하기)
  *
  * - 시간 · 분 · 초 휠로 목표 시간을 골라요. 처음 값은 코스 예상 시간이에요.
+ * - 코스는 주소의 코스 번호(id)로 서버에서 받아요 (GET /api/courses/{id}). 받는 동안은 가운데에 빙글빙글
  * - 목표 페이스 = 목표 시간 ÷ 코스 거리 (자동 계산)
  * - 이 목표로 시작하기: 위치를 확인하고 카운트다운으로 가요. 목표 = 코스 길이 + 목표 시간
  *   (러닝 중에는 목표 러닝처럼 "목표보다 6초 앞서는 중"을 보여 줘요)
@@ -13,9 +14,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon, CloseIcon, PlayIcon } from '@/components/common/icons';
 import { WheelPicker } from '@/components/common/wheel-picker';
+import { LoadState } from '@/components/common/load-state';
 import { useRunClose } from '@/components/run/run-close';
-import { findCourse } from '@/constants/courses';
 import { Palette } from '@/constants/theme';
+import { useCourse } from '@/hooks/use-courses';
 import { useLocationCheck } from '@/hooks/use-location-check';
 import { useRunSession } from '@/hooks/use-run-session';
 import { formatKoreanDuration, formatPaceSec } from '@/utils/run-format';
@@ -29,9 +31,13 @@ export default function CourseTimeScreen() {
   // X: 원이 홈의 러닝 시작 버튼으로 줄어들며 닫혀요 (어느 러닝 화면의 X든 같은 모션)
   const { closeToButton } = useRunClose();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const course = findCourse(id);
+  const loaded = useCourse(id);
+  const course = loaded.data ?? null;
   const { setGoal, setCourse } = useRunSession();
-  const [timeSec, setTimeSec] = useState((course?.minutes ?? 30) * 60);
+  // 휠을 돌리기 전(null)에는 코스 예상 시간을 목표로 보여 줘요 (코스는 서버에서 늦게 도착해서요)
+  const [picked, setPicked] = useState<number | null>(null);
+  const timeSec = picked ?? (course?.minutes ?? 30) * 60;
+  const setTimeSec = (change: (t: number) => number) => setPicked((t) => change(t ?? timeSec));
 
   const { check, dialogs } = useLocationCheck(() => {
     if (!course) return;
@@ -40,7 +46,26 @@ export default function CourseTimeScreen() {
     router.push('/run/countdown');
   });
 
-  if (!course) return null; // 잘못된 주소로 들어온 경우
+  const topBar = (
+    <View style={styles.topBar}>
+      <Pressable style={styles.iconButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="뒤로 가기">
+        <ChevronLeftIcon color={Palette.ink} size={24} />
+      </Pressable>
+      <Pressable style={styles.iconButton} onPress={closeToButton} accessibilityRole="button" accessibilityLabel="닫기">
+        <CloseIcon color={Palette.ink} size={22} />
+      </Pressable>
+    </View>
+  );
+
+  // 받는 중 · 못 받음 (없는 코스 번호면 "코스를 찾을 수 없어요")
+  if (!course) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
+        {topBar}
+        <LoadState error={loaded.loading ? '' : loaded.error || '코스를 찾을 수 없어요.'} onRetry={loaded.retry} />
+      </View>
+    );
+  }
 
   const h = Math.floor(timeSec / 3600);
   const m = Math.floor((timeSec % 3600) / 60);
@@ -51,14 +76,7 @@ export default function CourseTimeScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.topBar}>
-        <Pressable style={styles.iconButton} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="뒤로 가기">
-          <ChevronLeftIcon color={Palette.ink} size={24} />
-        </Pressable>
-        <Pressable style={styles.iconButton} onPress={closeToButton} accessibilityRole="button" accessibilityLabel="닫기">
-          <CloseIcon color={Palette.ink} size={22} />
-        </Pressable>
-      </View>
+      {topBar}
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}>
         <View style={styles.titleBox}>

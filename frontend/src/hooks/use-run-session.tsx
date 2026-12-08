@@ -17,14 +17,23 @@
  * 6. 코스 러닝: 코스 화면에서 setCourse로 코스를 넣고, 목표 거리 = 코스 길이로 setGoal 해요.
  *    (목표 시간을 정했으면 목표 시간도 같이) 바로 러닝 · 목표 러닝은 코스가 없어요(null).
  *
- * TODO(API): 끝나면 POST /api/runs 로 기록(routePoints 포함)을 서버에 저장해요. (로그인 연결 후)
- * TODO: 화면 꺼짐 방지 · 음성 안내 설정은 아직 반영하지 않았어요.
+ * 서버 저장(POST /api/runs)은 결과 화면(run/result.tsx)의 완료 버튼이 해요.
+ * 코스 진행(courseDoneM): 달린 거리가 아니라 "코스를 따라 몇 m를 달렸는지"예요. 진행 막대 · 지도 노란 선 · 완주 판단에 써요.
+ *   - 위치가 올 때마다 코스 위 어디쯤인지 찾아요(utils/geo.ts의 locateOnRoute). 코스에서 50m 넘게 벗어나 있으면 세지 않아요.
+ *   - 앞으로 간 만큼 더하는데, 이번에 실제로 움직인 거리 + 15m보다 많이는 못 더해요.
+ *     그래서 지름길로 가로질러 코스 뒤쪽으로 건너뛰면 건너뛴 부분은 안 쳐 줘요.
+ *   - 모퉁이를 안쪽으로 짧게 돌아도 코스 위치는 그대로 앞으로 가서, 끝까지 오면 다 채워져요.
+ *     (예전엔 달린 거리로 판단해서 모퉁이를 가로지른 만큼 짧게 쌓여, 끝까지 와도 99%에서 멈췄어요)
+ *   - 코스를 끝까지 30m 남기고 다 채우면 완주예요 (GPS 오차 여유). 완주하면 코스 길이로 꽉 채워요.
+ *   - 왕복 코스는 출발점 = 끝점이라, "지금 있을 수 있는 곳"(지금 진행 위치 근처 ~ 그동안 시속 43km로 갈 수 있는 곳)만 봐요.
+ * TODO: 음성 안내 설정은 아직 반영하지 않았어요. (화면 켜짐 유지는 카운트다운 · 러닝 중 화면이 해요)
  */
 import * as Location from 'expo-location';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { Course } from '@/constants/courses';
+import type { Course } from '@/lib/courses';
 import { useSettings } from '@/hooks/use-settings';
+import { distanceBetween, locateOnRoute } from '@/utils/geo';
 
 export type RunPoint = { lat: number; lng: number; at: number };
 
@@ -39,18 +48,9 @@ const MAX_SPEED_MPS = 12; // 이보다 빠르면 GPS가 튄 것
 const MIN_STEP_M = 2; // 이보다 짧게 움직이면 제자리에서 흔들린 것으로 보고 더하지 않아요
 const AUTO_PAUSE_AFTER_MS = 10_000;
 const NO_FIX_WEAK_AFTER_MS = 10_000; // 10초 동안 위치가 안 오면 GPS 약함
-
-/**
- * 이번 주 러닝 (러닝 시작 화면 카드, 목표 달성 팝업에 써요)
- * TODO(API): GET /api/runs/weekly 로 바꿔요. 지금은 Figma 예시 값이에요.
- */
-export const FAKE_WEEK = {
-  doneKm: 8.4,
-  goalKm: 15,
-  runCount: 4,
-  // 월~일 중 달린 날 (Figma 예시: 월, 수)
-  ranDays: [true, false, true, false, false, false, false],
-};
+const OFF_ROUTE_M = 50; // 코스에서 이보다 멀면 코스 진행을 세지 않아요
+const COURSE_SLACK_M = 15; // 한 번에 코스 진행으로 더할 수 있는 양 = 실제로 움직인 거리 + 이만큼
+const COURSE_FINISH_LEFT_M = 30; // 코스가 이만큼 남았으면 완주
 
 type RunSession = {
   status: RunStatus;
@@ -60,7 +60,8 @@ type RunSession = {
   points: RunPoint[];
   gpsWeak: boolean;
   goal: RunGoal | null; // 바로 러닝이면 null
-  goalReachedSec: number | null; // 목표 거리를 처음 넘은 순간까지 달린 시간(초). 아직 못 넘었으면 null
+  goalReachedSec: number | null; // 목표 거리를 처음 넘은 순간까지 달린 시간(초). 아직 못 넘었으면 null (코스 러닝은 완주한 순간)
+  courseDoneM: number; // 코스를 따라 달린 거리(m). 코스 러닝이 아니면 0
   setGoal: (goal: RunGoal | null) => void;
   course: Course | null; // 코스 러닝이 아니면 null
   setCourse: (course: Course | null) => void;
@@ -73,17 +74,6 @@ type RunSession = {
 
 const RunSessionContext = createContext<RunSession | null>(null);
 
-/** 두 위치 사이의 거리(m). 지구를 반지름 6371km 공으로 보고 계산해요 */
-function distanceBetween(a: RunPoint, b: RunPoint) {
-  const R = 6_371_000;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
 export function RunSessionProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
 
@@ -94,6 +84,7 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
   const [gpsWeak, setGpsWeak] = useState(false);
   const [goal, setGoalState] = useState<RunGoal | null>(null);
   const [goalReachedSec, setGoalReachedSec] = useState<number | null>(null);
+  const [courseDoneM, setCourseDoneM] = useState(0);
   const [course, setCourse] = useState<Course | null>(null); // reset()으로 지우지 않아요 (목표와 같은 이유)
   const [now, setNow] = useState(() => Date.now()); // 1초마다 바뀌어서 화면의 시간을 새로 그려요
   // 화면에 시간을 그릴 때 쓰는 값 (아래 ref와 같은 값을 화면용으로 한 번 더 들고 있어요)
@@ -112,7 +103,15 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
   const lastFixAtRef = useRef(0);
   const distanceRef = useRef(0); // 지금까지 거리 (GPS 콜백에서 목표 거리를 넘었는지 확인할 때 써요)
   const goalRef = useRef<RunGoal | null>(null);
+  // 코스 경로를 위치 이벤트 안에서 읽으려고 적어 둬요
+  const courseRef = useRef(course);
+  useEffect(() => {
+    courseRef.current = course;
+  }, [course]);
   const goalReachedRef = useRef(false);
+  const coursePosRef = useRef(0); // 지금 코스 위 어디쯤인지 (출발점에서 코스를 따라 몇 m, 앞으로만 가요)
+  const courseDoneRef = useRef(0); // 코스를 따라 달렸다고 쳐 준 거리 (건너뛴 부분은 빠져요)
+  const coursePosAtRef = useRef(0); // 코스 위치가 마지막으로 앞으로 간 시각
 
   const changeStatus = (next: RunStatus) => {
     statusRef.current = next;
@@ -170,9 +169,26 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
     setDistanceM(distanceRef.current);
     setPoints((list) => [...list, point]);
 
-    // 목표 거리를 처음 넘은 순간: 그때까지 달린 시간을 기억해요
+    // 코스 러닝: 코스를 따라 얼마나 왔는지 (위 설명 참고)
+    const runCourse = courseRef.current;
+    let courseFinished = false;
+    if (runCourse) {
+      const secSinceMove = (at - coursePosAtRef.current) / 1000;
+      const spot = locateOnRoute(point, runCourse.route, coursePosRef.current - 30, coursePosRef.current + 30 + MAX_SPEED_MPS * secSinceMove);
+      if (spot && spot.offM <= OFF_ROUTE_M && spot.alongM > coursePosRef.current) {
+        courseDoneRef.current += Math.min(spot.alongM - coursePosRef.current, step + COURSE_SLACK_M);
+        coursePosRef.current = spot.alongM;
+        coursePosAtRef.current = at;
+        courseFinished = courseDoneRef.current >= runCourse.distanceM - COURSE_FINISH_LEFT_M;
+        if (courseFinished) courseDoneRef.current = runCourse.distanceM; // 완주하면 꽉 채워요
+        setCourseDoneM(Math.min(courseDoneRef.current, runCourse.distanceM));
+      }
+    }
+
+    // 목표 거리를 처음 넘은 순간(코스 러닝은 완주한 순간): 그때까지 달린 시간을 기억해요
     const goalM = goalRef.current?.distanceM;
-    if (goalM && !goalReachedRef.current && distanceRef.current >= goalM) {
+    const goalDone = runCourse ? courseFinished : !!goalM && distanceRef.current >= goalM;
+    if (goalDone && !goalReachedRef.current) {
       goalReachedRef.current = true;
       const runningMs = segmentStartRef.current === null ? 0 : at - segmentStartRef.current;
       setGoalReachedSec((savedMsRef.current + runningMs) / 1000);
@@ -219,6 +235,10 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
     distanceRef.current = 0;
     goalReachedRef.current = false;
     setGoalReachedSec(null);
+    coursePosRef.current = 0;
+    courseDoneRef.current = 0;
+    coursePosAtRef.current = Date.now();
+    setCourseDoneM(0);
     setStartedAt(null);
     setDistanceM(0);
     setPoints([]);
@@ -259,6 +279,7 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
   const resume = () => {
     // 멈춰 있던 동안 움직인 거리는 더하지 않도록 출발점을 새로 잡아요
     lastPointRef.current = null;
+    coursePosAtRef.current = Date.now(); // 멈춰 있던 동안 코스를 건너뛸 수 있게 되지 않도록
     startClock();
     setNow(Date.now());
     changeStatus('running');
@@ -286,6 +307,7 @@ export function RunSessionProvider({ children }: { children: ReactNode }) {
         gpsWeak,
         goal,
         goalReachedSec,
+        courseDoneM,
         setGoal,
         course,
         setCourse,
