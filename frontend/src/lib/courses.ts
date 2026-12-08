@@ -126,6 +126,16 @@ export async function fetchCourseReviews(courseId: number, size = 2) {
   return (await api<{ content: CourseReview[] }>('GET', `/api/courses/${courseId}/reviews?size=${size}`)).content;
 }
 
+/** 코스 후기 전부 (코스 후기 화면). 서버가 한 번에 50개까지 주니까 끝날 때까지 이어 받아요 (최신순) */
+export async function fetchAllCourseReviews(courseId: number) {
+  const all: CourseReview[] = [];
+  for (let page = 0; ; page++) {
+    const res = await api<{ content: CourseReview[]; hasNext: boolean }>('GET', `/api/courses/${courseId}/reviews?page=${page}&size=50`);
+    all.push(...res.content);
+    if (!res.hasNext) return all;
+  }
+}
+
 // ───────── 코스 후기 (POST /api/courses/{id}/reviews) ─────────
 
 /** 별점 아래 설명 (1 ~ 5점) */
