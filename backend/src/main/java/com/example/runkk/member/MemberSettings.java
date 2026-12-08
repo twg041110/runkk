@@ -60,6 +60,9 @@ public class MemberSettings {
     private boolean autoPause = true;
     private boolean keepScreenOn = true;
 
+    /** 달리는 중 친구에게 내 위치 보이기. 위치는 민감한 정보라 기본은 꺼짐 */
+    private boolean shareRunLocation = false;
+
     public MemberSettings(Member member) {
         this.member = member;
     }

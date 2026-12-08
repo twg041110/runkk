@@ -20,6 +20,7 @@ import {
   SunIcon,
 } from '@/components/common/icons';
 import { useLoginGate } from '@/components/common/login-sheet';
+import { FriendMarkers } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
 import { api, hasToken, type WeeklySummary } from '@/lib/api';
 import { bestWeekOf, type BestWeek } from '@/lib/best-week';
@@ -381,6 +382,8 @@ export default function HomeScreen() {
                     </View>
                   </Marker>
                 )}
+                {/* 달리는 중이고 위치 공개를 켠 친구 (components/home/friend-markers.tsx) */}
+                <FriendMarkers />
               </MapView>
 
               <View style={styles.locationChip}>

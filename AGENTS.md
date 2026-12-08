@@ -207,6 +207,7 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
   - `(tabs)`: 홈, 커뮤니티, 코스, 친구, 크루 (탭 바는 `components/common/app-tabs.tsx`)
     - 친구 · 크루 · 코스 추천 탭은 서버와 연결돼 있습니다. 서버 요청은 `lib/friends.ts` · `lib/crews.ts` · `lib/course-tab.ts`, 탭에 들어올 때마다 다시 받는 부품은 `hooks/use-server-data.ts`. 친구 · 크루는 계정 없이 들어오면 "로그인이 필요해요"만 보이고, 코스 추천은 읽기만 됩니다
     - 친구: 친구 코드 · 닉네임으로 요청, 받은 · 보낸 요청, 함께 달리기 약속(/api/run-invites), 친구 끊기
+    - 달리는 중 친구 위치: 설정 "달리는 중 친구에게 내 위치 보이기"(기본 꺼짐)를 켜면 러닝 중 화면이 10초마다 내 위치를 서버에 올리고(`components/run/share-live-location.tsx`, PUT /api/live-location), 러닝이 끝나면 지웁니다. 홈 지도에는 달리는 중인 친구가 프로필 마커로 보입니다(`components/home/friend-markers.tsx`, 10초마다 GET /api/live-location/friends). 서버는 마지막 위치 하나만 가지고, 2분 동안 소식이 없으면 안 보여 줍니다. Expo Go에서는 화면을 끄면 위치가 안 올라갑니다
     - 크루: 가입 전(목록 · 가입 신청 · 만들기) / 승인 대기 / 가입 후(모임 · 참석 · 공지, 크루장은 신청 승인 · 수정 · 해체)
     - 코스 추천: 서버 코스 목록, 저장, 후기, 코스 등록(POST /api/courses) · 내가 등록한 코스 지우기. 회원이 등록한 코스는 지도 경로가 없어서 러닝 시작 > 코스 정하기에는 안 보입니다
     - 코스 추천 탭 맨 위 "AI · 나에게 맞는 코스" 카드(`components/course/ai-picks.tsx`, `lib/ai-picks.ts`, 진환 담당. 팀원 탭 파일에는 카드를 넣는 줄만 있음): 서버 GET /api/courses/ai-picks가 최근 4주 기록과 코스 목록을 **Google Gemini**에 보내 코스 3개 + 이유 한 줄을 받음(`course/CourseAiService.java` · `GeminiClient.java`). 누르면 그 코스 상세 시트. 로그인한 사람만(계정 없이는 안내 + 로그인 시트). 고르는 데 5~20초 걸려서 그동안 "AI가 코스를 고르고 있어요"

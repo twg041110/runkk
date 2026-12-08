@@ -43,6 +43,7 @@ type Settings = {
   voiceGuide: boolean; // 음성 안내
   autoPause: boolean; // 자동 일시정지
   keepScreenOn: boolean; // 러닝 중 화면 켜짐 유지
+  shareRunLocation: boolean; // 달리는 중 친구에게 내 위치 보이기 (처음엔 꺼짐)
   notice: string; // 다른 화면으로 돌아갔을 때 잠깐 보여줄 안내 문구 (예: "비밀번호를 바꿨어요")
 };
 
@@ -68,6 +69,7 @@ const INITIAL: Settings = {
   voiceGuide: true,
   autoPause: false,
   keepScreenOn: true,
+  shareRunLocation: false, // 위치는 민감한 정보라 직접 켜야 해요
   notice: '',
 };
 
@@ -91,6 +93,7 @@ type ServerSettings = {
   voiceGuide: boolean;
   autoPause: boolean;
   keepScreenOn: boolean;
+  shareRunLocation?: boolean; // 예전 서버에는 없는 값이라 없을 수도 있어요
 } & Record<string, unknown>;
 
 // 앱 알림 이름 → 서버 이름 (friendRequest → notifyFriendRequest)
@@ -113,6 +116,7 @@ function fromServer(s: ServerSettings): Partial<Settings> {
     voiceGuide: s.voiceGuide,
     autoPause: s.autoPause,
     keepScreenOn: s.keepScreenOn,
+    shareRunLocation: Boolean(s.shareRunLocation),
   };
 }
 
@@ -131,6 +135,7 @@ function toServer(changes: Partial<Settings>) {
   if (changes.voiceGuide !== undefined) body.voiceGuide = changes.voiceGuide;
   if (changes.autoPause !== undefined) body.autoPause = changes.autoPause;
   if (changes.keepScreenOn !== undefined) body.keepScreenOn = changes.keepScreenOn;
+  if (changes.shareRunLocation !== undefined) body.shareRunLocation = changes.shareRunLocation;
   return body;
 }
 

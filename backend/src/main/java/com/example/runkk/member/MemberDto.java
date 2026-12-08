@@ -79,14 +79,14 @@ public final class MemberDto {
             boolean notifyCrewSchedule, boolean notifyCrewNotice, boolean notifyCrewMember, boolean notifyComment,
             boolean notifyLike, boolean notifyHotPost, boolean notifyBestRecord, boolean notifyWeeklyGoal,
             LocalTime quietStart, LocalTime quietEnd, MemberSettings.DistanceUnit distanceUnit, boolean voiceGuide,
-            boolean autoPause, boolean keepScreenOn) {
+            boolean autoPause, boolean keepScreenOn, boolean shareRunLocation) {
 
         public static Settings of(MemberSettings s) {
             return new Settings(s.isPushEnabled(), s.isNotifyFriendRequest(), s.isNotifyRunInvite(),
                     s.isNotifyCrewSchedule(), s.isNotifyCrewNotice(), s.isNotifyCrewMember(), s.isNotifyComment(),
                     s.isNotifyLike(), s.isNotifyHotPost(), s.isNotifyBestRecord(), s.isNotifyWeeklyGoal(),
                     s.getQuietStart(), s.getQuietEnd(), s.getDistanceUnit(), s.isVoiceGuide(), s.isAutoPause(),
-                    s.isKeepScreenOn());
+                    s.isKeepScreenOn(), s.isShareRunLocation());
         }
     }
 
@@ -95,6 +95,6 @@ public final class MemberDto {
             Boolean notifyCrewSchedule, Boolean notifyCrewNotice, Boolean notifyCrewMember, Boolean notifyComment,
             Boolean notifyLike, Boolean notifyHotPost, Boolean notifyBestRecord, Boolean notifyWeeklyGoal,
             LocalTime quietStart, LocalTime quietEnd, Boolean quietTimeOff, MemberSettings.DistanceUnit distanceUnit,
-            Boolean voiceGuide, Boolean autoPause, Boolean keepScreenOn) {
+            Boolean voiceGuide, Boolean autoPause, Boolean keepScreenOn, Boolean shareRunLocation) {
     }
 }
