@@ -6,7 +6,7 @@
  * - 지도(코스 경로), 난이도 · 별점(후기 수), 이름, 지역 · 출발하는 곳, 거리 · 예상 시간 · 고도
  * - 고도: 서버에 값이 없으면 앱이 Open-Meteo로 "올라가는 높이 합"을 계산해요 (lib/elevation.ts, 못 받으면 "-")
  * - 코스 특징 + 초보 팁, 이 코스를 달린 친구(준비 중), 코스 후기(글이 있는 최근 후기 2개)
- * - 아래: [친구와 함께] → 아직 준비 중 안내, [이 코스로 달리기] → 러닝 코스 상세(그냥 완주하기 · 목표 시간 정하기)
+ * - 아래: [친구와 함께] → 친구 초대 시트(components/course/friend-invite-sheet.tsx), [이 코스로 달리기] → 러닝 코스 상세(그냥 완주하기 · 목표 시간 정하기)
  *   러닝 상태는 러닝 화면 묶음(run/) 안에서만 쓸 수 있어서, 거기 코스 상세로 이어 가요
  * - "이 코스를 달린 친구"는 친구 기능(팀원 담당)이 서버와 아직 이어지지 않아서 칸만 두고 준비 중 안내를 띄워요
  * 서버: GET /api/courses/{id}, GET /api/courses/{id}/reviews, POST · DELETE /api/courses/{id}/save
@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon, FriendsIcon, PlayIcon, StarIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { Toast } from '@/components/common/toast';
+import { FriendInviteSheet } from '@/components/course/friend-invite-sheet';
 import { RunMap } from '@/components/run/run-map';
 import { avatarColor } from '@/constants/community';
 import { Palette } from '@/constants/theme';
@@ -38,6 +39,7 @@ export default function SavedCourseDetailScreen() {
   const [reviews, setReviews] = useState<CourseReview[]>([]);
   const [notice, setNotice] = useState('');
   const [gain, setGain] = useState<number | null>(null); // 앱이 계산한 고도 (서버 값이 없을 때)
+  const [inviteOpen, setInviteOpen] = useState(false); // 친구와 함께 시트
 
   // 고도: 서버에 없으면 경로로 계산해요 (못 받으면 "-" 그대로)
   useEffect(() => {
@@ -191,7 +193,7 @@ export default function SavedCourseDetailScreen() {
       </ScrollView>
 
       <View style={[styles.cta, { paddingBottom: insets.bottom + 16 }]}>
-        <Pressable style={[styles.ctaButton, styles.ctaDark]} onPress={() => setNotice(NOT_READY)} accessibilityRole="button">
+        <Pressable style={[styles.ctaButton, styles.ctaDark]} onPress={() => setInviteOpen(true)} accessibilityRole="button">
           <FriendsIcon color="#FFFFFF" size={20} />
           <Text style={styles.ctaDarkLabel}>친구와 함께</Text>
         </Pressable>
@@ -204,6 +206,11 @@ export default function SavedCourseDetailScreen() {
         </Pressable>
       </View>
       <Toast message={notice} onHide={() => setNotice('')} bottom={insets.bottom + 100} />
+      <FriendInviteSheet
+        visible={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        course={{ id: course.id, name: course.name, distanceKm: (course.distanceM / 1000).toFixed(1), startPlace: course.place }}
+      />
     </View>
   );
 }
