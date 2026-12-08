@@ -66,12 +66,13 @@ public class RunService {
     // ===== 러닝 기록 =====
 
     /** 이보다 빠른 평균 페이스(1km에 걸린 초)는 사람이 달린 기록으로 보지 않아요 */
-    private static final int MIN_SEC_PER_KM = 120;
+    private static final int MIN_SEC_PER_KM = 30;
 
     @Transactional
     public RunDto.Detail save(Long me, RunDto.SaveRequest req) {
         Member member = memberService.getActive(me);
-        // 말이 안 되는 기록은 받지 않아요: 1km를 2분보다 빨리(시속 30km 넘게) 달린 기록. 세계 기록도 1km에 2분 10초쯤이에요.
+        // 말이 안 되는 기록은 받지 않아요: 1km를 30초보다 빨리(시속 120km 넘게) 달린 기록.
+        // 차 · 자전거로 잰 기록까지 막지는 않고, GPS가 크게 튀었거나 숫자를 지어낸 기록만 걸러요 (2026-12-08 결정)
         // 아주 짧은 거리(400m 미만)는 GPS가 튀어서 빠르게 나올 수 있어 넘어가요
         double km = req.distanceKm().doubleValue();
         if (km >= 0.4 && req.durationSec() / km < MIN_SEC_PER_KM) {

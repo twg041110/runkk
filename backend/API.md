@@ -56,7 +56,7 @@ cd backend
 |---|---|---|
 | GET | `/me` | 내 정보입니다. 친구 코드(`friendCode`)도 들어 있습니다. |
 | PATCH | `/me` | 프로필을 수정합니다. 보낸 칸만 바뀝니다. 프로필 사진 `profileImageUrl`은 `/api/uploads`로 올린 주소(`/uploads/…`)나 빈 글자(기본 이미지, null로 저장)만 받습니다(다른 주소는 400). 사진을 바꾸거나 지우거나 탈퇴하면 옛 사진 파일도 지웁니다(글이나 다른 회원이 같은 주소를 쓰면 남김). |
-| DELETE | `/me` | 회원 탈퇴입니다. 본문은 `{ reason }`이고 생략할 수 있습니다. 이메일 · 닉네임 · 프로필을 지우고, 친구 관계를 지우고, 앞으로 있을 같이 달리기 약속을 취소하고, 가입한 크루에서 뺍니다. 크루장이었으면 가장 먼저 가입한 멤버가 크루장이 되고(알림 감), 혼자였으면 크루를 없앱니다. 러닝 기록 · 글 · 댓글 · 후기는 지우지 않습니다. |
+| DELETE | `/me` | 회원 탈퇴입니다. 본문은 `{ reason }`이고 생략할 수 있습니다. 이메일 · 닉네임 · 프로필을 지우고, 친구 관계를 지우고, 앞으로 있을 같이 달리기 약속을 취소하고, 가입한 크루에서 뺍니다. 크루장이었으면 가장 먼저 가입한 멤버가 크루장이 되고(알림 감), 혼자였으면 크루를 없앱니다. 러닝 기록 · 달린 경로 · 저장한 코스도 지웁니다(기록을 붙여 둔 글은 남기고 기록만 뗍니다). 글 · 댓글 · 후기는 지우지 않습니다. |
 | PATCH | `/me/password` | 비밀번호 변경입니다. 본문은 `{ currentPassword, newPassword }`입니다. 현재 비밀번호가 틀리면 400 "현재 비밀번호가 맞지 않아요."가 오고, 새 비밀번호는 회원가입과 같은 규칙(영문+숫자 8자 이상)입니다. 성공하면 204(내용 없음)입니다. |
 | GET / PATCH | `/me/settings` | 알림, 방해 금지 시간, 거리 단위, 음성 안내 설정입니다. 방해 금지를 끄려면 `quietTimeOff: true`를 보냅니다. |
 | PUT / DELETE | `/me/push-token` | 이 폰의 푸시 알림 주소(Expo 푸시 토큰)를 저장 · 지웁니다. PUT 본문은 `{ token }`이고, 앱이 로그인할 때 PUT, 로그아웃할 때 DELETE합니다(둘 다 204). 같은 토큰이 다른 계정에 있으면 그 계정에서는 지웁니다. 알림이 만들어지면 서버가 이 토큰으로 푸시를 보내고, 방해 금지 시간에는 푸시 없이 알림 목록에만 쌓습니다. `pushEnabled`가 false면 알림을 아예 만들지 않습니다. |
@@ -106,7 +106,7 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 400m 이상인데 1km를 2분보다 빠르게 달린 기록은 400 "달린 거리와 시간이 맞지 않아서 저장할 수 없어요."입니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`, `completionRate`(0~100)입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. 단, 코스 러닝(`COURSE`, 시간 목표만 있는 경우 제외)에 `completionRate`를 보내면 달성률은 그 값을 씁니다. 앱이 "코스를 따라 달린 만큼"으로 계산한 값이라, 모퉁이를 안쪽으로 돌아 달린 거리가 조금 짧아도 끝까지 왔으면 100, 지름길로 건너뛰면 그만큼 빠집니다. 100이면 목표 달성입니다. |
+| POST | `/` | 달리기가 끝나면 기록을 저장합니다. 400m 이상인데 1km를 30초보다 빠르게 달린 기록은 400 "달린 거리와 시간이 맞지 않아서 저장할 수 없어요."입니다. 필수 값은 `distanceKm`, `durationSec`, `startedAt`입니다. 선택 값은 `runType`(FREE/GOAL/COURSE/TOGETHER/CREW), `goalType`(NONE/DISTANCE/TIME/DISTANCE_TIME), `goalValue`(거리 목표는 km, 시간 목표는 분), `courseId`, `inviteId`, `meetupId`, `routePoints: [{lat,lng,recordedAt}]`, `completionRate`(0~100)입니다. 페이스, 칼로리, 달성률은 서버가 계산합니다. 단, 코스 러닝(`COURSE`, 시간 목표만 있는 경우 제외)에 `completionRate`를 보내면 달성률은 그 값을 씁니다. 앱이 "코스를 따라 달린 만큼"으로 계산한 값이라, 모퉁이를 안쪽으로 돌아 달린 거리가 조금 짧아도 끝까지 왔으면 100, 지름길로 건너뛰면 그만큼 빠집니다. 100이면 목표 달성입니다. |
 | GET | `/` | 내 기록 목록입니다. 최신 기록이 먼저 옵니다. |
 | GET | `/weekly` | 이번 주 요약입니다. 요일별 거리와 주간 목표 달성률(%)이 들어 있습니다. |
 | GET / DELETE | `/{recordId}` | 기록 상세(경로 포함)를 보거나 기록을 지웁니다. |
@@ -183,4 +183,4 @@ cd backend
 | PATCH | `/api/notifications/{id}/read`, `/api/notifications/read-all` | 알림을 읽음으로 표시합니다. |
 | GET | `/api/blocks` | 내가 차단한 사람 목록입니다. |
 | POST / DELETE | `/api/blocks/{memberId}` | 차단하거나 차단을 풉니다. 차단하면 친구 관계도 끊어집니다. |
-| POST | `/api/reports` | 신고합니다. 본문은 `{ targetType: MEMBER\|POST\|COMMENT\|COURSE_REVIEW, targetId, reason }`입니다. |
+| POST | `/api/reports` | 신고합니다. 본문은 `{ targetType: MEMBER\|POST\|COMMENT\|COURSE_REVIEW, targetId, reason }`입니다. | 글 · 댓글 · 코스 후기는 서로 다른 사람 4명에게 신고되면 자동으로 가려집니다(목록에서 빠지고, 글은 쓴 사람 말고는 404). |

@@ -36,6 +36,8 @@ import com.example.runkk.run.RunDto;
 import com.example.runkk.run.RunRecord;
 import com.example.runkk.run.RunRepositories.RunRecordRepository;
 import com.example.runkk.safety.BlockRepository;
+import com.example.runkk.safety.Report;
+import com.example.runkk.safety.ReportedContent;
 
 @Service
 @Transactional(readOnly = true)
@@ -52,6 +54,7 @@ public class PostService {
     private final PostImageRepository images;
     private final RunRecordRepository records;
     private final BlockRepository blocks;
+    private final ReportedContent reported;
     private final MemberService memberService;
     private final NotificationService notifications;
     private final PhotoStore photos;
@@ -61,7 +64,8 @@ public class PostService {
     public PostService(PostRepository posts, CommentRepository comments, PostLikeRepository likes,
             PostImageRepository images, RunRecordRepository records, BlockRepository blocks,
             MemberService memberService, NotificationService notifications, PhotoStore photos,
-            CrewMemberRepository crewMembers, CrewRepository crews) {
+            CrewMemberRepository crewMembers, CrewRepository crews, ReportedContent reported) {
+        this.reported = reported;
         this.posts = posts;
         this.comments = comments;
         this.likes = likes;
@@ -87,14 +91,15 @@ public class PostService {
         String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
         Pageable pageable = PageRequest.of(page, size);
         List<Long> hidden = hiddenAuthors(me);
+        List<Long> hiddenPosts = reported.hiddenIds(Report.TargetType.POST); // 신고가 4명 넘게 쌓인 글은 목록에서 빼요
         LocalDateTime since = switch (period == null ? "" : period.toLowerCase()) {
             case "today" -> LocalDate.now().atStartOfDay();
             case "week" -> LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
             default -> null;
         };
         Page<Post> result = "popular".equalsIgnoreCase(sort)
-                ? posts.popular(board, kw, hidden, since, pageable)
-                : posts.latest(board, kw, hidden, since, pageable);
+                ? posts.popular(board, kw, hidden, hiddenPosts, since, pageable)
+                : posts.latest(board, kw, hidden, hiddenPosts, since, pageable);
         return toSummaries(me, result);
     }
 
@@ -106,6 +111,11 @@ public class PostService {
     @Transactional
     public PostDto.Detail detail(Long me, Long postId) {
         Post p = get(postId);
+        // 신고가 많이 쌓여 가려진 글은 쓴 사람만 열 수 있어요
+        boolean mine = me != null && p.getMember() != null && me.equals(p.getMember().getMemberId());
+        if (!mine && reported.isHidden(Report.TargetType.POST, postId)) {
+            throw ApiException.notFound("신고가 여러 번 들어와서 가려진 글이에요.");
+        }
         posts.increaseView(postId);
         p.setViewCount(p.getViewCount() + 1);
         return toDetail(me, p);
@@ -182,7 +192,10 @@ public class PostService {
     public List<PostDto.CommentItem> comments(Long me, Long postId) {
         get(postId);
         Set<Long> hidden = new HashSet<>(hiddenAuthors(me));
+        Set<Long> hiddenComments = new HashSet<>(reported.hiddenIds(Report.TargetType.COMMENT)); // 신고가 쌓인 댓글
         return comments.findByPost(postId).stream()
+                .filter(c -> !hiddenComments.contains(c.getCommentId())
+                        && (c.getParent() == null || !hiddenComments.contains(c.getParent().getCommentId())))
                 .filter(c -> c.getMember() == null || !hidden.contains(c.getMember().getMemberId()))
                 .map(c -> toComment(c, me)).toList();
     }

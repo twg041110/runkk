@@ -22,6 +22,11 @@ public final class RunRepositories {
 
         Page<RunRecord> findByMemberMemberIdOrderByStartedAtDesc(Long memberId, Pageable pageable);
 
+        /** 회원 탈퇴: 그 회원의 러닝 기록을 모두 지워요 (경로 점 · 글 첨부를 먼저 정리한 뒤에 불러요) */
+        @Modifying
+        @Query("delete from RunRecord r where r.member.memberId = :memberId")
+        void deleteByMember(@Param("memberId") Long memberId);
+
         List<RunRecord> findByMemberMemberIdAndStartedAtGreaterThanEqualOrderByStartedAtAsc(Long memberId,
                 LocalDateTime from);
 
@@ -74,6 +79,11 @@ public final class RunRepositories {
         @Modifying
         @Query("delete from RoutePoint p where p.record.recordId = :recordId")
         void deleteByRecord(@Param("recordId") Long recordId);
+
+        /** 회원 탈퇴: 그 회원이 달린 경로(위치)를 모두 지워요 */
+        @Modifying
+        @Query("delete from RoutePoint p where p.record.recordId in (select r.recordId from RunRecord r where r.member.memberId = :memberId)")
+        void deleteByMember(@Param("memberId") Long memberId);
     }
 
     public interface RunInviteRepository extends JpaRepository<RunInvite, Long> {
