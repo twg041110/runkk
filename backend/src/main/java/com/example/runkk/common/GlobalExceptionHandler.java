@@ -14,6 +14,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /** 모든 오류를 { status, message, fields, timestamp } 한 가지 모양으로 돌려준다 */
 @RestControllerAdvice
@@ -42,10 +44,18 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST, "입력값을 다시 확인해 주세요.", fields));
     }
 
-    @ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
+    @ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+            MissingServletRequestPartException.class })
     public ResponseEntity<ErrorResponse> handleBadInput(Exception e) {
         return ResponseEntity.badRequest()
                 .body(ErrorResponse.of(HttpStatus.BAD_REQUEST, "요청 형식이 올바르지 않아요.", null));
+    }
+
+    // 사진이 너무 클 때 (application.yaml의 max-file-size)
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTooLarge(MaxUploadSizeExceededException e) {
+        return ResponseEntity.badRequest()
+                .body(ErrorResponse.of(HttpStatus.BAD_REQUEST, "사진은 한 장에 10MB까지 올릴 수 있어요.", null));
     }
 
     // 같은 데이터가 동시에 두 번 들어올 때(중복 좋아요 등) DB 고유 제약에 걸린 경우

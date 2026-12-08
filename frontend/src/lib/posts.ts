@@ -26,6 +26,7 @@ type ServerSummary = {
   likeCount: number;
   commentCount: number;
   liked: boolean;
+  thumbnailUrl: string | null; // 첫 사진 ("/uploads/…", 없으면 null)
   createdAt: string; // "2026-12-03T09:10:00" (한국 시각, 폰도 한국 시각이라고 보고 계산해요)
 };
 
@@ -41,6 +42,7 @@ export type RunSummary = {
 
 type ServerDetail = ServerSummary & {
   content: string;
+  imageUrls: string[];
   record: RunSummary | null;
   mine: boolean;
 };
@@ -67,11 +69,13 @@ export type Post = {
   ago: string; // "10분 전"
   likes: number;
   comments: number;
+  thumbnail: string | null; // 목록 오른쪽 작은 사진 (첫 사진, lib/photos.ts의 photoUrl로 보여 줘요)
 };
 
 /** 글 상세 */
 export type PostDetail = Post & {
   content: string;
+  photos: string[]; // 사진 주소들 ("/uploads/…", 올린 순서)
   liked: boolean;
   mine: boolean; // 내가 쓴 글이면 ··· 메뉴에 수정 · 삭제
   record: RunSummary | null;
@@ -99,6 +103,7 @@ function toPost(s: ServerSummary): Post {
     ago: timeAgo(s.createdAt),
     likes: s.likeCount,
     comments: s.commentCount,
+    thumbnail: s.thumbnailUrl ?? null,
   };
 }
 
@@ -124,7 +129,7 @@ export async function fetchPostPage(path: string, page: number, size: number): P
 
 export async function fetchPost(id: number): Promise<PostDetail> {
   const d = await api<ServerDetail>('GET', `/api/posts/${id}`);
-  return { ...toPost(d), content: d.content, liked: d.liked, mine: d.mine, record: d.record };
+  return { ...toPost(d), content: d.content, photos: d.imageUrls ?? [], liked: d.liked, mine: d.mine, record: d.record };
 }
 
 export async function fetchComments(postId: number): Promise<Comment[]> {
@@ -155,7 +160,15 @@ export function toggleLike(postId: number, liked: boolean) {
 
 /** 글쓰기 · 수정에 보내는 값 */
 // runLocation(달린 곳)은 아직 입력칸이 없어요. 수정할 때 원래 값이 지워지지 않게 그대로 다시 보내요
-export type PostInput = { boardType: BoardKey; title: string; content: string; runLocation: string | null; recordId: number | null };
+// imageUrls: 서버에 올린 사진 주소들 (순서대로). 수정할 때 뺀 사진은 서버가 파일도 지워요
+export type PostInput = {
+  boardType: BoardKey;
+  title: string;
+  content: string;
+  runLocation: string | null;
+  recordId: number | null;
+  imageUrls: string[];
+};
 
 /** 글쓰기(id 없음) 또는 수정(id 있음). 저장된 글 번호를 돌려줘요 */
 export async function savePost(input: PostInput, id?: number) {

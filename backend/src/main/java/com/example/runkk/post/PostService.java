@@ -51,10 +51,11 @@ public class PostService {
     private final BlockRepository blocks;
     private final MemberService memberService;
     private final NotificationService notifications;
+    private final PhotoStore photos;
 
     public PostService(PostRepository posts, CommentRepository comments, PostLikeRepository likes,
             PostImageRepository images, RunRecordRepository records, BlockRepository blocks,
-            MemberService memberService, NotificationService notifications) {
+            MemberService memberService, NotificationService notifications, PhotoStore photos) {
         this.posts = posts;
         this.comments = comments;
         this.likes = likes;
@@ -63,6 +64,7 @@ public class PostService {
         this.blocks = blocks;
         this.memberService = memberService;
         this.notifications = notifications;
+        this.photos = photos;
     }
 
     // ===== 글 =====
@@ -117,8 +119,10 @@ public class PostService {
         Post p = mine(me, postId);
         apply(me, p, req);
         if (req.imageUrls() != null) {
+            List<String> before = imageUrlsOf(postId);
             images.deleteByPost(postId);
             saveImages(p, req.imageUrls());
+            deleteUnusedPhotos(before); // 수정에서 뺀 사진은 파일도 지워요
         }
         return toDetail(me, p);
     }
@@ -127,7 +131,9 @@ public class PostService {
     public void delete(Long me, Long postId) {
         mine(me, postId);
         likes.deleteByPost(postId);
+        List<String> photoUrls = imageUrlsOf(postId);
         images.deleteByPost(postId);
+        deleteUnusedPhotos(photoUrls);
         comments.deleteRepliesOfPost(postId);
         comments.deleteByPost(postId);
         posts.deleteById(postId);
@@ -254,6 +260,19 @@ public class PostService {
             p.setRecord(r);
         } else {
             p.setRecord(null);
+        }
+    }
+
+    private List<String> imageUrlsOf(Long postId) {
+        return images.findUrlsByPost(postId);
+    }
+
+    /** 이제 아무 글도 쓰지 않는 사진 파일을 지워요 (다른 글이 같은 주소를 쓰고 있으면 남겨요) */
+    private void deleteUnusedPhotos(List<String> urls) {
+        for (String url : urls) {
+            if (!images.existsByImageUrl(url)) {
+                photos.delete(url);
+            }
         }
     }
 
