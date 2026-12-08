@@ -9,7 +9,7 @@
  */
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 
@@ -19,19 +19,41 @@ import { fetchFriendLocations, type FriendLocation } from '@/lib/live-location';
 
 const REFRESH_EVERY_MS = 10_000;
 
+/*
+ * 마지막으로 받은 친구 위치를 지도 밖 부품(friend-edge-markers.tsx)도 같이 쓸 수 있게 여기 한 곳에 둬요.
+ * 서버에는 <FriendMarkers />만 물어보고, 다른 부품은 useFriendLocations()로 같은 값을 읽기만 해요.
+ */
+let latest: FriendLocation[] = [];
+const listeners = new Set<() => void>();
+function publish(list: FriendLocation[]) {
+  latest = list;
+  listeners.forEach((fn) => fn());
+}
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+/** 지금 지도에 그려진 친구들 (값이 바뀌면 화면을 다시 그려요) */
+export function useFriendLocations() {
+  return useSyncExternalStore(subscribe, () => latest);
+}
+
 export function FriendMarkers() {
-  const [friends, setFriends] = useState<FriendLocation[]>([]);
+  const friends = useFriendLocations();
 
   useFocusEffect(
     useCallback(() => {
       if (!hasToken()) {
-        setFriends([]);
+        publish([]);
         return;
       }
       let alive = true; // 화면을 떠난 뒤에 도착한 결과는 버려요
       const load = () =>
         fetchFriendLocations()
-          .then((list) => alive && setFriends(list))
+          .then((list) => alive && publish(list))
           .catch(() => {});
       load();
       const timer = setInterval(load, REFRESH_EVERY_MS);
