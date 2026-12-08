@@ -26,7 +26,7 @@
  *     (예전엔 달린 거리로 판단해서 모퉁이를 가로지른 만큼 짧게 쌓여, 끝까지 와도 99%에서 멈췄어요)
  *   - 코스를 끝까지 30m 남기고 다 채우면 완주예요 (GPS 오차 여유). 완주하면 코스 길이로 꽉 채워요.
  *   - 왕복 코스는 출발점 = 끝점이라, "지금 있을 수 있는 곳"(지금 진행 위치 근처 ~ 그동안 시속 43km로 갈 수 있는 곳)만 봐요.
- * TODO: 음성 안내 설정은 아직 반영하지 않았어요. (화면 켜짐 유지는 카운트다운 · 러닝 중 화면이 해요)
+ * 음성 안내 · 화면 켜짐 유지는 러닝 중 화면이 해요 (components/run/voice-guide.tsx, keep-screen-on.tsx)
  */
 import * as Location from 'expo-location';
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
