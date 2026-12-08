@@ -42,12 +42,13 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| POST | `/signup` | `email`, `password`(영문+숫자 8자 이상), `nickname`(2~12자), `agreedTerms`가 필요합니다. `agreedTerms`에는 `["SERVICE","PRIVACY","LOCATION","AGE14"]`가 모두 들어 있어야 합니다. 선택 항목은 `gender`, `birthYear`, `region`, `level`, `heightCm`, `weightKg`입니다. |
+| POST | `/signup` | `email`, `password`(영문+숫자 8자 이상), `nickname`(2~12자), `agreedTerms`가 필요합니다. `agreedTerms`에는 `["SERVICE","PRIVACY","LOCATION","AGE14"]`가 모두 들어 있어야 합니다. 선택 항목은 `gender`, `birthYear`, `region`, `level`, `heightCm`, `weightKg`입니다. 메일 설정이 켜진 서버는 `/verify-code`로 인증한(30분 안) 이메일만 가입시키고, 아니면 400 "이메일 인증을 먼저 해 주세요."입니다. |
 | POST | `/login` | `email`, `password`를 보냅니다. 응답은 `{ accessToken, tokenType, expiresIn, member }`입니다. |
 | GET | `/check-email?email=` | `{ available: true/false }`를 돌려줍니다. |
 | GET | `/check-nickname?nickname=` | 위와 같습니다. |
-| POST | `/verify-code` | 이메일 인증 코드 확인입니다. 본문은 `{ email, code }`입니다. 맞으면 204, 틀리면 400 "인증 코드가 맞지 않아요."입니다. 아직 메일을 보내지 않아서, 설정 `runkk.auth.verify-code`(서버는 `.env`의 `AUTH_VERIFY_CODE`, 내 PC `local`은 `000000`)에 적은 코드 하나만 통과합니다. 설정이 비어 있으면 항상 400입니다. |
-| POST | `/password-reset` | 비밀번호 찾기입니다. 본문은 `{ email, code, newPassword }`입니다. 가입하지 않은(또는 탈퇴한) 이메일이면 404 "가입되지 않은 이메일이에요.", 코드가 틀리면 400, 새 비밀번호는 회원가입과 같은 규칙(영문+숫자 8자 이상)입니다. 성공하면 204입니다. |
+| POST | `/send-code` | 이메일 인증 코드 메일을 보냅니다. 본문은 `{ email, purpose: SIGNUP \| RESET }`입니다. 보냈으면 204입니다. 가입용(`SIGNUP`)인데 이미 가입한 이메일이면 409, 비밀번호 찾기용(`RESET`)인데 가입 안 한 이메일이면 404입니다(메일 안 보냄). 다시 받기는 1분 간격 · 하루 10번까지(넘으면 400 + 안내), 메일 보내기가 실패하면 503입니다. 메일 설정(`spring.mail.username`, 서버는 `.env`의 `MAIL_USERNAME`)이 없으면 메일은 보내지 않고 204만 줍니다. |
+| POST | `/verify-code` | 이메일 인증 코드 확인입니다. 본문은 `{ email, code }`입니다. 맞으면 204이고, 그 이메일은 30분 동안 인증됨으로 기억합니다. 틀리면 400 "인증 코드가 맞지 않아요.", 5분이 지나면 400 "인증 코드가 만료됐어요. 다시 받아 주세요.", 5번 틀리면 400 "틀린 횟수가 많아요. …"입니다. 메일 설정이 없으면 설정 `runkk.auth.verify-code`(서버는 `.env`의 `AUTH_VERIFY_CODE`, 내 PC `local`은 `000000`) 하나만 통과합니다. |
+| POST | `/password-reset` | 비밀번호 찾기입니다. 본문은 `{ email, code, newPassword }`입니다. 가입하지 않은(또는 탈퇴한) 이메일이면 404 "가입되지 않은 이메일이에요.", 코드가 틀리거나 인증하지 않았으면 400, 새 비밀번호는 회원가입과 같은 규칙(영문+숫자 8자 이상)입니다. 성공하면 204입니다. |
 
 ## 회원 `/api/members`
 

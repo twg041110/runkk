@@ -9,7 +9,7 @@
  *
  * 서버 연결: 가입된 이메일인지 확인(GET /api/auth/check-email), 인증 코드 확인(POST /api/auth/verify-code),
  *   새 비밀번호로 바꾸기(POST /api/auth/password-reset)
- * 이메일 인증: 아직 메일을 보내지 않아요. 팀이 정한 인증 코드 하나만 서버가 통과시켜요 (hooks/use-email-code.ts).
+ * 이메일 인증: 서버가 가입한 이메일로 6자리 코드 메일을 보내요 (POST /api/auth/send-code, hooks/use-email-code.ts).
  */
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -22,7 +22,7 @@ import { CheckIcon, ChevronLeftIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useEmailCode } from '@/hooks/use-email-code';
 import { useSettings } from '@/hooks/use-settings';
-import { api, errorMessage, hasToken, type AvailableResponse } from '@/lib/api';
+import { api, ApiError, errorMessage, hasToken } from '@/lib/api';
 import { EMAIL_PATTERN, passwordRules } from '@/utils/auth-rules';
 
 export default function PasswordResetScreen() {
@@ -64,7 +64,7 @@ export default function PasswordResetScreen() {
     }, [goBack]),
   );
 
-  // 재설정 코드 보내기 · 코드 다시 받기: 가입된 이메일인지 서버에 물어본 뒤 코드 칸을 열어요
+  // 재설정 코드 보내기 · 코드 다시 받기: 서버에 코드 메일을 보내 달라고 해요 (가입 안 한 이메일이면 서버가 404)
   const sendCode = async () => {
     if (sending) return;
     const trimmed = email.trim();
@@ -72,21 +72,18 @@ export default function PasswordResetScreen() {
     if (!EMAIL_PATTERN.test(trimmed)) return setEmailError('이메일 형식을 확인해 주세요.');
     setSending(true);
     try {
-      // check-email은 "새로 가입할 수 있는 이메일인지"를 알려 줘요. 가입할 수 있으면 = 아직 가입 안 한 이메일
-      const res = await api<AvailableResponse>('GET', `/api/auth/check-email?email=${encodeURIComponent(trimmed)}`);
-      if (res.available) {
+      await code.send('RESET');
+      setStep('reset');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) {
         setNotMember(true);
         setEmailError('가입되지 않은 이메일이에요.');
-        return;
+      } else {
+        setEmailError(errorMessage(e)); // 1분 뒤에 다시 받기 · 메일 보내기 실패 등
       }
-    } catch (e) {
-      setEmailError(errorMessage(e));
-      return;
     } finally {
       setSending(false);
     }
-    code.start();
-    setStep('reset');
   };
 
   const canChange = code.verified && passwordOk && passwordCheck === password;

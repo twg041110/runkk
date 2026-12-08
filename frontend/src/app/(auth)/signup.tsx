@@ -2,15 +2,16 @@
  * 회원가입 (Figma: 로그인 - 회원가입 1 ~ 4, 가입 완료)
  *
  * 한 화면 안에서 단계(step)만 바꿔 가며 보여 줘요. 뒤로가기(< 또는 안드로이드 뒤로)는 이전 단계로 가요.
- *   1 이메일: 이메일 → 인증 요청(이미 가입된 이메일인지 확인) → 6자리 인증 코드(5분, 5번까지) → 약관 동의
+ *   1 이메일: 이메일 → 인증 요청(코드 메일, 이미 가입된 이메일이면 안내) → 6자리 인증 코드(5분, 5번까지) → 약관 동의
  *   2 비밀번호: 8자 이상 · 영문 포함 · 숫자 포함 + 비밀번호 확인
  *   3 프로필: 닉네임(필수), 키 · 몸무게(선택)
  *   4 주간 목표: 일주일에 달릴 거리 (- / + 버튼, 자주 고르는 목표)
  *   가입 완료: "가입을 환영해요!" → 시작하기 → 홈
  *
- * 서버 연결: 이메일 중복 확인(인증 요청 때), 인증 코드 확인(6자리를 다 넣으면), 닉네임 중복 확인(입력할 때),
- *   가입(가입 완료 때) + 주간 목표 저장
- * 이메일 인증: 아직 메일을 보내지 않아요. 팀이 정한 인증 코드 하나만 서버가 통과시켜요 (hooks/use-email-code.ts).
+ * 서버 연결: 인증 코드 메일 보내기(인증 요청 때, 이미 가입된 이메일이면 409), 인증 코드 확인(6자리를 다 넣으면),
+ *   닉네임 중복 확인(입력할 때), 가입(가입 완료 때) + 주간 목표 저장
+ * 이메일 인증: 서버가 6자리 코드 메일을 보내요 (POST /api/auth/send-code, hooks/use-email-code.ts).
+ *   서버는 코드를 맞힌 이메일만 가입시켜요 (메일 설정이 없는 내 PC 서버는 000000 하나만 통과, 확인 안 함)
  */
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -23,7 +24,7 @@ import { CheckIcon, ChevronLeftIcon } from '@/components/common/icons';
 import { Palette } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
 import { useEmailCode } from '@/hooks/use-email-code';
-import { api, errorMessage, setToken, type AvailableResponse, type TokenResponse } from '@/lib/api';
+import { api, ApiError, errorMessage, setToken, type AvailableResponse, type TokenResponse } from '@/lib/api';
 import { EMAIL_PATTERN, passwordRules } from '@/utils/auth-rules';
 
 const GOAL_CHIPS = [5, 10, 15, 20, 30]; // 자주 고르는 주간 목표 (km)
@@ -112,28 +113,25 @@ export default function SignupScreen() {
     }, [goBack]),
   );
 
-  // 인증 요청 · 재전송: 이메일 모양을 보고, 이미 가입된 이메일인지 서버에 물어본 뒤 인증 코드 칸을 열어요
+  // 인증 요청 · 재전송: 이메일 모양을 보고, 서버에 인증 코드 메일을 보내 달라고 해요 (이미 가입된 이메일이면 서버가 409)
   const requestCode = async () => {
     if (checkingEmail) return;
     const trimmed = email.trim();
     if (!trimmed) return setEmailError('이메일을 입력해 주세요.');
     if (!EMAIL_PATTERN.test(trimmed)) return setEmailError('이메일 형식을 확인해 주세요.');
-    // 이미 가입된 이메일인지 서버에 물어봐요
     setCheckingEmail(true);
     try {
-      const res = await api<AvailableResponse>('GET', `/api/auth/check-email?email=${encodeURIComponent(trimmed)}`);
-      if (!res.available) {
+      await code.send('SIGNUP');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
         setEmailTaken(true);
         setEmailError('이미 가입된 이메일이에요.');
-        return;
+      } else {
+        setEmailError(errorMessage(e)); // 1분 뒤에 다시 받기 · 메일 보내기 실패 등
       }
-    } catch (e) {
-      setEmailError(errorMessage(e));
-      return;
     } finally {
       setCheckingEmail(false);
     }
-    code.start();
   };
 
   const toggleAll = () => {
