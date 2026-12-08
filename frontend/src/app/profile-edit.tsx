@@ -4,7 +4,7 @@
  *
  * - 사진 (Figma: 프로필 수정 - 사진 변경): 동그라미를 누르면 "프로필 사진" 시트
  *   앨범에서 선택 · 사진 찍기(정사각형으로 잘라요) · 기본 이미지로 변경(사진 없이 닉네임 첫 글자 동그라미)
- *   고른 사진은 "저장"을 누를 때 서버에 올려요(POST /api/uploads). 옛 사진 파일은 서버가 지워요
+ *   고른 사진은 "저장"을 누를 때 400px로 줄여서 서버에 올려요(POST /api/uploads). 옛 사진 파일은 서버가 지워요
  * - 닉네임: 2~12자. 지금 닉네임과 다르면 0.4초 뒤 서버에 쓸 수 있는지 물어봐요 (회원가입과 같은 방식)
  * - 한 줄 소개: 30자까지
  * - 활동 지역: 누르면 활동 지역 화면(profile-region.tsx). 고르고 돌아오면 칸에 들어가요
@@ -23,7 +23,7 @@ import { ScreenHeader } from '@/components/common/screen-header';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage, type AvailableResponse } from '@/lib/api';
 import { fetchMe, setProfileNotice, takePickedRegion, updateMe, type Me } from '@/lib/me';
-import { photoUrl, pickProfilePhoto, uploadPhoto } from '@/lib/photos';
+import { PROFILE_SIDE, photoUrl, pickProfilePhoto, uploadPhoto } from '@/lib/photos';
 
 const NICK_MAX = 12;
 const BIO_MAX = 30;
@@ -134,7 +134,7 @@ export default function ProfileEditScreen() {
     setSaveError('');
     try {
       // 사진: 새로 골랐으면 올린 주소, 기본 이미지로 바꿨으면 빈 글자, 그대로면 보내지 않아요
-      const profileImageUrl = newPhoto ? await uploadPhoto(newPhoto) : photo === me?.profileImageUrl ? undefined : '';
+      const profileImageUrl = newPhoto ? await uploadPhoto(newPhoto, PROFILE_SIDE) : photo === me?.profileImageUrl ? undefined : '';
       // 비운 칸: 소개 · 지역은 빈 글자로 지우고, 키 · 몸무게는 보내지 않아요(서버는 안 보낸 칸을 그대로 둬요)
       await updateMe({
         ...(profileImageUrl !== undefined && { profileImageUrl }),

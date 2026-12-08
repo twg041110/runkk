@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 
 export const MAX_PHOTOS = 10; // 글 하나에 붙일 수 있는 사진 수 (서버도 10장까지)
 const LONG_SIDE = 1080; // 줄인 사진의 긴 쪽 길이
+export const PROFILE_SIDE = 400; // 프로필 사진은 동그라미가 작아서(가장 큰 곳도 88) 더 작게 줄여요
 
 /** 사진 고르기 창을 열어요. 고른 사진의 폰 안 주소들 (취소하면 빈 목록) */
 export async function pickPhotos(limit: number): Promise<{ uri: string; width: number; height: number }[]> {
@@ -66,12 +67,12 @@ export function serverPhotoUrl(photo: string | null) {
   return photo && isUploaded(photo) ? `${API_URL}${photo}` : null;
 }
 
-/** 폰 안 사진을 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요 */
-export async function uploadPhoto(photo: { uri: string; width: number; height: number }): Promise<string> {
+/** 폰 안 사진을 긴 쪽 longSide(기본 1080px)로 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요 */
+export async function uploadPhoto(photo: { uri: string; width: number; height: number }, longSide = LONG_SIDE): Promise<string> {
   const context = ImageManipulator.manipulate(photo.uri);
   // 긴 쪽만 정해 주면 다른 쪽은 비율대로 맞춰져요. 크기를 모르거나(0) 이미 작으면 그대로 둬요
-  if (Math.max(photo.width, photo.height) > LONG_SIDE) {
-    context.resize(photo.width >= photo.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
+  if (Math.max(photo.width, photo.height) > longSide) {
+    context.resize(photo.width >= photo.height ? { width: longSide } : { height: longSide });
   }
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
