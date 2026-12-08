@@ -36,6 +36,15 @@ public final class RunRepositories {
                 """)
         List<Object[]> sumByMembers(@Param("ids") Collection<Long> memberIds, @Param("from") LocalDateTime from);
 
+        /** 이 사람들이 이 코스로 달린 기록 (최근 것부터) — 이 코스를 달린 친구 */
+        @Query("""
+                select r from RunRecord r join fetch r.member
+                where r.course.courseId = :courseId and r.member.memberId in :ids
+                order by r.startedAt desc
+                """)
+        List<RunRecord> findByCourseAndMembers(@Param("courseId") Long courseId,
+                @Param("ids") Collection<Long> memberIds);
+
         /** [코스번호, 이번 주 달린 사람 수] */
         @Query("""
                 select r.course.courseId, count(distinct r.member.memberId) from RunRecord r

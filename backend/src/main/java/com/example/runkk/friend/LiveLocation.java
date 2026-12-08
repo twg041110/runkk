@@ -30,6 +30,11 @@ public class LiveLocation {
     @Column(nullable = false)
     private Double lng;
 
+    /** 이번 달리기에서 지금까지 달린 거리(m)와 시간(초). 친구가 마커를 누르면 보여 준다. 예전 앱은 안 보내서 비어 있을 수 있다 */
+    private Integer distanceM;
+
+    private Integer elapsedSec;
+
     /** 마지막으로 위치를 받은 시각. 오래된 위치는 친구에게 보여 주지 않는다 */
     @Column(nullable = false)
     private LocalDateTime updatedAt;

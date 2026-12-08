@@ -23,6 +23,7 @@ import { useRef, type RefObject } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 
+import { FriendMarkers } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
 import type { RunPoint } from '@/hooks/use-run-session';
 import { routeLength, splitRoute, type LatLng } from '@/utils/geo';
@@ -37,11 +38,12 @@ type Props = {
   live: boolean;
   course?: { route: LatLng[]; doneM: number };
   snapshot?: RefObject<(() => Promise<string>) | null>; // 지도 사진 찍기 함수를 받을 곳 (결과 화면 공유 카드용)
+  showFriends?: boolean; // 달리는 중인 친구 마커도 같이 그릴지 (러닝 중 화면에서 켜요)
 };
 
 const toCoord = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
 
-export function RunMap({ points, live, course, snapshot }: Props) {
+export function RunMap({ points, live, course, snapshot, showFriends }: Props) {
   const mapRef = useRef<MapView>(null);
   const coords = points.map(toCoord);
   const first = coords[0];
@@ -126,6 +128,8 @@ export function RunMap({ points, live, course, snapshot }: Props) {
             <View style={styles.endDot} />
           </Marker>
         )}
+        {/* 달리는 중이고 위치 공개를 켠 친구 (components/home/friend-markers.tsx) */}
+        {showFriends && <FriendMarkers />}
       </MapView>
 
       {live && !course && points.length === 0 && (

@@ -1,7 +1,8 @@
 /**
  * 글 상세 (Figma: 글 상세)
  *
- * - 글쓴이 · 달린 곳 · 시간, 제목, 본문, (있으면) 러닝 기록 칩, 좋아요 · 댓글 수
+ * - 글쓴이 · 달린 곳 · 시간, 제목, 본문, (있으면) 사진 · 러닝 기록 칩, 좋아요 · 댓글 수
+ * - 사진은 옆으로 밀어서 한 장씩 봐요. 오른쪽 위에 "1/3" (PhotoPager)
  * - 하트를 누르면 좋아요 / 취소
  * - 크루 모집 글이면 본문 아래 "크루 가입하러 가기" (크루 탭으로)
  * - 댓글 목록: 답글은 원래 댓글 아래에 들여 써요. 댓글의 "답글"을 누르면 그 댓글에 답글을 달고, 내 댓글은 "삭제"할 수 있어요
@@ -13,6 +14,7 @@
  *   댓글 GET · POST /api/posts/{id}/comments, 댓글 삭제 DELETE /api/posts/comments/{id},
  *   글 삭제 DELETE /api/posts/{id}, 신고 POST /api/reports, 차단 POST /api/blocks/{회원 번호}
  */
+import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -28,6 +30,7 @@ import { Avatar, TopBar } from '@/components/community/parts';
 import { findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage, hasToken } from '@/lib/api';
+import { photoUrl } from '@/lib/photos';
 import { addComment, fetchComments, fetchPost, toggleLike, type Comment, type PostDetail } from '@/lib/posts';
 
 // 신고 이유 (하나를 누르면 바로 신고해요)
@@ -215,6 +218,7 @@ export default function PostScreen() {
           </View>
           <Text style={styles.title}>{post.title}</Text>
           <Text style={styles.body}>{post.content}</Text>
+          {post.photos.length > 0 && <PhotoPager photos={post.photos} />}
           {post.record && (
             <View style={styles.runChips}>
               <Text style={[styles.runChip, styles.runChipDark]}>{post.record.distanceKm} km</Text>
@@ -368,6 +372,39 @@ function MenuRow({ label, danger, onPress }: { label: string; danger?: boolean; 
   );
 }
 
+/** 글 사진: 옆으로 밀어서 한 장씩 (가로 4 : 세로 3). 오른쪽 위에 지금 몇 번째인지 */
+function PhotoPager({ photos }: { photos: string[] }) {
+  const [width, setWidth] = useState(0); // 카드 안쪽 너비 (그려진 뒤에 재요)
+  const [index, setIndex] = useState(0);
+  return (
+    <View style={styles.pager} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {width > 0 && (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScroll={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+          scrollEventThrottle={32}>
+          {photos.map((p, i) => (
+            <Image
+              key={`${p}-${i}`}
+              source={{ uri: photoUrl(p) }}
+              style={{ width, height: (width * 3) / 4 }}
+              contentFit="cover"
+              accessibilityLabel={`사진 ${i + 1}`}
+            />
+          ))}
+        </ScrollView>
+      )}
+      {photos.length > 1 && (
+        <Text style={styles.pagerCount}>
+          {Math.min(index, photos.length - 1) + 1}/{photos.length}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -413,6 +450,24 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 23,
     color: Palette.ink,
+  },
+  pager: {
+    overflow: 'hidden',
+    borderRadius: 14,
+    backgroundColor: Palette.border,
+  },
+  pagerCount: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+    borderRadius: 999,
+    overflow: 'hidden',
+    fontSize: 12,
+    fontWeight: '700',
+    color: Palette.surface,
+    backgroundColor: 'rgba(23, 25, 28, 0.6)',
   },
   runChips: {
     flexDirection: 'row',

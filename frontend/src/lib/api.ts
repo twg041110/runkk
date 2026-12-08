@@ -6,6 +6,7 @@
  * - 실패하면 ApiError를 던져요. message는 화면에 그대로 보여 줘도 되는 한국어 문장이에요.
  * - 로그인 유지를 체크하면 토큰을 폰에도 저장해 둬요 (lib/token-store.ts). 앱을 켤 때 _layout.tsx가 꺼내서 setToken해요.
  * - 서버가 "로그인이 풀렸다"(401)고 하면 setUnauthorizedHandler로 넣어 둔 일(로그아웃)을 해요.
+ * - body에 FormData를 넣으면 파일(사진)을 보내요 (lib/photos.ts). 이때는 JSON으로 바꾸지 않아요.
  */
 import { API_URL } from '@/constants/api';
 
@@ -38,14 +39,15 @@ export class ApiError extends Error {
 
 export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let res: Response;
+  const isForm = body instanceof FormData; // 사진 같은 파일 보내기 (Content-Type은 fetch가 알아서 붙여요)
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError('서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.', 0);

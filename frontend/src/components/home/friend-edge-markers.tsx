@@ -13,7 +13,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type MapView from 'react-native-maps';
 
-import { useFriendLocations } from '@/components/home/friend-markers';
+import { requestFriendFocus, useFriendFocus, useFriendLocations } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
 import type { FriendLocation } from '@/lib/live-location';
 
@@ -24,10 +24,10 @@ const WRAP = 60; // 동그라미 + 화살표가 들어가는 칸 크기
 
 /*
  * 가장자리 마커를 둘 수 있는 테두리 (지도 카드 가장자리에서 이만큼 안쪽).
- * 화살표 끝이 카드 밖으로 잘리지 않을 만큼만 띄우고 테두리에 바짝 붙여요.
- * 그래서 위쪽 "내 위치" 칩 · 내 위치 버튼, 아래쪽 주소 카드 위에 겹쳐 보일 수 있어요 (마커가 맨 위에 그려져요).
+ * 위 · 양옆은 화살표 끝이 카드 밖으로 잘리지 않을 만큼만 띄우고 테두리에 바짝 붙여요.
+ * 아래는 주소 카드가 가려지지 않게, 주소 카드 바로 위에 둬요.
  */
-const EDGE = { top: 32, right: 32, bottom: 32, left: 32 };
+const EDGE = { top: 32, right: 32, bottom: 108, left: 32 };
 /** 아래 주소 카드에 가려지는 높이. 친구가 이 뒤에 있으면 안 보이니까 화면 밖으로 쳐요 */
 const BOTTOM_COVER = 74;
 
@@ -75,6 +75,21 @@ export function FriendEdgeMarkers({ mapRef }: { mapRef: RefObject<MapView | null
       clearInterval(timer);
     };
   }, [friends, size, mapRef]);
+
+  // 친구 탭의 "지금 달리는 중" 줄을 눌러서 넘어왔으면, 그 친구 위치로 지도를 옮기고 부탁을 비워요.
+  // 탭이 바뀌는 중일 수 있어서 조금 기다렸다가 움직여요
+  const focus = useFriendFocus();
+  useEffect(() => {
+    if (!focus) return;
+    const timer = setTimeout(() => {
+      mapRef.current?.animateToRegion(
+        { latitude: focus.lat, longitude: focus.lng, latitudeDelta: 0.008, longitudeDelta: 0.008 },
+        450,
+      );
+      requestFriendFocus(null);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [focus, mapRef]);
 
   const goTo = (f: FriendLocation) =>
     mapRef.current?.animateToRegion(

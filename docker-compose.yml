@@ -31,6 +31,8 @@ services:
       AUTH_VERIFY_CODE: ${AUTH_VERIFY_CODE}
       # AI 코스 추천용 Google Gemini 키 (.env). 없으면 기본 추천만 보여 줘요
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # 글 사진을 저장하는 폴더 (아래 uploads 볼륨). 서버를 다시 빌드 · 재시작해도 사진이 남아요
+      UPLOAD_DIR: /app/uploads
       # DB가 MySQL이라고 직접 알려 줘요. 안 적으면 MariaDB 드라이버 때문에 MariaDB로 착각해서,
       # MySQL이 모르는 문장(alter table if exists)으로 새 칸을 추가하려다 실패해요 (새 칸이 안 생겨서 500 오류)
       SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.MySQLDialect
@@ -38,6 +40,9 @@ services:
     # 앱이 공인 IP로 접속해요 (http://서버IP:8080). DB(3307)는 위처럼 서버 안에서만 열어요
     ports:
       - "8080:8080"
+    volumes:
+      - uploads:/app/uploads
 
 volumes:
   db-data:
+  uploads:

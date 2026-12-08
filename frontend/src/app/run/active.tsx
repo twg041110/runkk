@@ -144,7 +144,7 @@ export default function RunActiveScreen() {
       {/* 설정이 켜져 있으면 러닝 중(일시정지 · 잠금 포함)에는 화면이 저절로 꺼지지 않아요 */}
       {settings.keepScreenOn && <KeepScreenOn />}
       {/* 설정이 켜져 있고 로그인했으면 달리는 동안 친구의 홈 지도에 내 위치가 보여요 */}
-      {settings.shareRunLocation && hasToken() && <ShareLiveLocation point={here} />}
+      {settings.shareRunLocation && hasToken() && <ShareLiveLocation point={here} distanceM={distanceM} elapsedSec={elapsedSec} />}
       {settings.voiceGuide && <VoiceGuide />}
       <View style={styles.header}>
         <View style={styles.statusRow}>
@@ -162,7 +162,7 @@ export default function RunActiveScreen() {
 
       <View style={styles.body}>
         <View>
-          <RunMap points={points} live course={course ? { route: course.route, doneM: courseDoneM } : undefined} />
+          <RunMap points={points} live showFriends course={course ? { route: course.route, doneM: courseDoneM } : undefined} />
           {/* 지도 위에 겹쳐 뜨는 안내. 자동 일시정지가 GPS 약함보다 먼저 보여요 */}
           {shown === 'autoPaused' ? (
             <Banner title="멈춰서 기록도 잠시 멈췄어요" description="다시 달리면 자동으로 이어서 기록해요" />

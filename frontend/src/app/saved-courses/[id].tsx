@@ -5,10 +5,10 @@
  * - 위: 뒤로 · "코스 상세" · 북마크(저장 · 저장 취소)
  * - 지도(코스 경로), 난이도 · 별점(후기 수), 이름, 지역 · 출발하는 곳, 거리 · 예상 시간 · 고도
  * - 고도: 서버에 값이 없으면 앱이 Open-Meteo로 "올라가는 높이 합"을 계산해요 (lib/elevation.ts, 못 받으면 "-")
- * - 코스 특징 + 초보 팁, 이 코스를 달린 친구(준비 중), 코스 후기(글이 있는 최근 후기 2개)
+ * - 코스 특징 + 초보 팁, 이 코스를 달린 친구(친구별 횟수 · 최근 날짜 · 최고 기록), 코스 후기(글이 있는 최근 후기 2개)
  * - 아래: [친구와 함께] → 친구 초대 시트(components/course/friend-invite-sheet.tsx), [이 코스로 달리기] → 러닝 코스 상세(그냥 완주하기 · 목표 시간 정하기)
  *   러닝 상태는 러닝 화면 묶음(run/) 안에서만 쓸 수 있어서, 거기 코스 상세로 이어 가요
- * - "이 코스를 달린 친구"는 친구 기능(팀원 담당)이 서버와 아직 이어지지 않아서 칸만 두고 준비 중 안내를 띄워요
+ * - "이 코스를 달린 친구"는 서버 GET /api/courses/{id}/friend-runs로 받아요 (components/course/course-friends.tsx)
  * 서버: GET /api/courses/{id}, GET /api/courses/{id}/reviews, POST · DELETE /api/courses/{id}/save
  */
 import { router, useLocalSearchParams } from 'expo-router';
@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookmarkIcon, ChevronLeftIcon, ChevronRightIcon, FriendsIcon, PlayIcon, StarIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { Toast } from '@/components/common/toast';
+import { CourseFriends } from '@/components/course/course-friends';
 import { FriendInviteSheet } from '@/components/course/friend-invite-sheet';
 import { RunMap } from '@/components/run/run-map';
 import { avatarColor } from '@/constants/community';
@@ -148,15 +149,10 @@ export default function SavedCourseDetailScreen() {
           </View>
         )}
 
-        {/* 이 코스를 달린 친구: 친구 기능이 서버와 이어지면 친구 얼굴 · "○○님 외 3명이 달렸어요" · 친구 최고 기록을 넣어요 */}
+        {/* 이 코스를 달린 친구: 내 친구가 이 코스로 달린 횟수 · 최근 날짜 · 최고 기록 (components/course/course-friends.tsx) */}
         <View style={styles.box}>
           <Text style={styles.boxTitle}>이 코스를 달린 친구</Text>
-          <View style={styles.friendRow}>
-            <Text style={styles.friendText}>친구 기능이 준비되면 이 코스를 달린 친구와 기록이 보여요</Text>
-            <Pressable style={styles.compareButton} onPress={() => setNotice(NOT_READY)} accessibilityRole="button">
-              <Text style={styles.compareLabel}>기록 비교</Text>
-            </Pressable>
-          </View>
+          <CourseFriends courseId={Number(id)} />
         </View>
 
         <View style={[styles.box, styles.reviewBox]}>

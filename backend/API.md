@@ -78,9 +78,9 @@ cd backend
 
 | 방법 | 주소 | 설명 |
 |---|---|---|
-| PUT | `/` | 달리는 중 내 위치를 올립니다. 본문은 `{ lat, lng }`입니다. 앱은 10초쯤마다 보냅니다. 위치 공개를 꺼 둔 사람이 보내면 저장하지 않습니다. |
+| PUT | `/` | 달리는 중 내 위치를 올립니다. 본문은 `{ lat, lng, distanceM?, elapsedSec? }`입니다(지금까지 달린 거리 m · 시간 초, 없어도 됨). 앱은 10초쯤마다 보냅니다. 위치 공개를 꺼 둔 사람이 보내면 저장하지 않습니다. 달리기를 시작하면(남은 위치가 없거나 2분 넘게 지난 뒤 첫 위치) 친구들에게 `FRIEND_RUN_START` 알림("OO님이 달리기 시작했어요", `targetId` = 달리는 사람 회원 번호)을 보냅니다. 같은 친구에게는 30분에 한 번만, 받는 사람 설정 `notifyRunInvite`가 꺼져 있으면 안 보냅니다. |
 | DELETE | `/` | 달리기가 끝나면 내 위치를 지웁니다. |
-| GET | `/friends` | 지금 달리는 중인 내 친구 목록입니다(`memberId, nickname, profileImageUrl, lat, lng, updatedAt`). 수락된 친구이고, 위치 공개를 켰고, 최근 2분 안에 위치를 보낸 사람만 나옵니다. 차단한 사이는 빠집니다. |
+| GET | `/friends` | 지금 달리는 중인 내 친구 목록입니다(`memberId, nickname, profileImageUrl, lat, lng, distanceM, elapsedSec, updatedAt`. 거리 · 시간은 예전 앱이면 null). 수락된 친구이고, 위치 공개를 켰고, 최근 2분 안에 위치를 보낸 사람만 나옵니다. 차단한 사이는 빠집니다. |
 
 ## 코스 `/api/courses`
 
@@ -92,6 +92,7 @@ cd backend
 | DELETE | `/{courseId}` | 내가 등록한 코스를 지웁니다(남의 코스 · 운영자 코스는 403). 후기 · 저장 · 특징은 같이 지워지고, 러닝 기록 · 약속은 남고 코스 연결만 끊깁니다. |
 | POST / DELETE | `/{courseId}/save` | 코스를 저장하거나 저장을 취소합니다. |
 | GET | `/saved` | 내가 저장한 코스입니다. |
+| GET | `/{courseId}/friend-runs` | 이 코스를 달린 내 친구입니다(로그인 필요). 친구마다 한 줄: `memberId, nickname, profileImageUrl, runCount, lastRunAt, bestDurationSec, bestPaceSec`. 최고 기록은 완주(달성률 100%)한 기록 중 가장 빠른 시간이고, 완주한 적이 없으면 null입니다. 가장 최근에 달린 친구가 먼저 옵니다. 차단한 사이는 빠집니다. |
 | GET | `/ai-picks` | AI 맞춤 추천입니다(로그인 필요). 내 최근 4주 기록(횟수 · 평균 거리 · 페이스 · 주간 목표)과 코스 목록을 Google Gemini에 보내 `{ source, picks: [{ course, reason }] }`로 코스 3개와 이유 한 줄을 줍니다(`course`는 목록과 같은 모양). 모델은 `runkk.ai.models` 순서대로 시도하고(바쁘면 다음 모델), 모두 실패하거나 키(`GEMINI_API_KEY`)가 없으면 거리 · 지역 · 별점으로 고른 기본 추천을 `source: "BASIC"`으로 줍니다. 같은 날 기록이 그대로면 저장해 둔 결과를 다시 주고, Gemini는 한 사람당 하루 `runkk.ai.daily-limit`번(5번)까지만 부릅니다. 닉네임 · 이메일은 보내지 않습니다. |
 | GET | `/{courseId}/reviews` 🔓 | 후기 목록입니다. 각 후기에 좋았던 점(`goodPoints`)이 들어 있습니다. |
 | POST | `/{courseId}/reviews` | 후기를 씁니다. 본문은 `{ rating: 1~5, content?, goodPoints? }`입니다. `goodPoints`는 좋았던 점 목록이고 `LIGHTS`(가로등이 많아요), `FLAT`(평지라 편해요), `RESTROOM`(화장실이 가까워요), `SCENERY`(경치가 좋아요), `QUIET`(사람이 적어요), `WATER`(급수대가 있어요) 중에서 고릅니다. **한 사람은 한 코스에 후기를 한 번만** 쓸 수 있고, 두 번째는 409 "이미 이 코스에 후기를 남겼어요."입니다(지우면 다시 쓸 수 있음). |
@@ -156,7 +157,12 @@ cd backend
 | GET / POST | `/{postId}/comments` | 댓글을 보거나 씁니다. 답글은 `parentId`를 함께 보냅니다. 답글에는 다시 답글을 달 수 없습니다. |
 | DELETE | `/comments/{commentId}` | 댓글을 지웁니다. 답글이 남아 있을 수 있어서 "삭제된 댓글이에요."로 바꿔 둡니다. |
 
-> 사진 업로드 기능은 아직 없습니다. 지금은 `imageUrls`에 이미 올라가 있는 사진의 주소를 넣습니다.
+> 글 사진은 먼저 아래 `/api/uploads`로 올리고, 받은 주소(`/uploads/…`)들을 `imageUrls`에 넣습니다(10장까지). 수정에서 뺀 사진과 지운 글의 사진은 서버가 파일도 지웁니다(다른 글이 같은 주소를 쓰면 남김).
+
+| 방법 | 주소 | 설명 |
+|---|---|---|
+| POST | `/api/uploads` | 사진 한 장을 올립니다(로그인 필요). 폼 칸 이름은 `file`, JPG · PNG만(파일 앞부분으로 확인), 10MB까지. 응답은 `{ url: "/uploads/무작위이름.jpg" }`입니다. |
+| GET | `/uploads/{파일이름}` | 사진을 받습니다(로그인 없이). 앱은 서버 주소를 앞에 붙여서 보여 줍니다. 파일은 `runkk.upload.dir`(서버는 Docker 볼륨 `runkk_uploads`)에 있습니다. |
 
 ## 알림, 차단, 신고
 
