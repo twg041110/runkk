@@ -1,7 +1,7 @@
 /**
  * 친구와 러닝 (탭) — 서버와 연결돼 있어요 (lib/friends.ts)
  *
- * - 맨 위에 내 친구 코드가 보여요. 옆의 "복사"를 눌러 친구에게 보내 주면 돼요
+ * - 맨 위에 내 친구 코드가 보여요. 옆의 복사 아이콘을 눌러 친구에게 보내 주면 돼요
  * - 친구 줄을 누르면 친구 상세 보기(app/friend/[id].tsx), 약속 줄을 누르면 일정 상세(app/schedule-detail.tsx)가 열려요
  * - "친구 추가": 친구 코드(RKK-XXXX)를 넣으면 바로 요청을 보내고, 닉네임을 넣으면 찾은 사람 중에서 골라요
  * - 친구는 상대가 요청을 수락해야 맺어져요. 받은 요청은 수락 / 거절, 보낸 요청은 취소할 수 있어요
@@ -17,6 +17,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTabBarSpace } from '@/components/common/tab-bar-space';
+import { CheckIcon, CopyIcon } from '@/components/common/icons';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { RunningFriends } from '@/components/friend/running-friends';
 import { Toast } from '@/components/common/toast';
@@ -73,7 +74,7 @@ export default function FriendsScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [selected, setSelected] = useState<Friend | null>(null); // 시트를 연 친구
   const [toast, setToast] = useState('');
-  const [copied, setCopied] = useState(false); // 내 친구 코드를 방금 복사했는지 (버튼 글자를 잠깐 "복사됨"으로)
+  const [copied, setCopied] = useState(false); // 내 친구 코드를 방금 복사했는지 (아이콘을 잠깐 체크 표시로)
 
   // 친구 상세에서 친구를 끊거나 차단하고 돌아오면, 거기서 맡겨 둔 안내를 띄워요
   useFocusEffect(
@@ -165,7 +166,8 @@ export default function FriendsScreen() {
                       hitSlop={8}
                       accessibilityRole="button"
                       accessibilityLabel="내 친구 코드 복사">
-                      <Text style={styles.copyText}>{copied ? '복사됨' : '복사'}</Text>
+                      {/* 복사하면 2초 동안 체크 표시로 바뀌어요 */}
+                      {copied ? <CheckIcon color={Palette.ink} size={20} /> : <CopyIcon color={Palette.ink} size={20} />}
                     </Pressable>
                   </View>
                 </View>
@@ -537,15 +539,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   copyButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: Palette.ink,
-  },
-  copyText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Palette.surface,
+    padding: 4,
   },
   friendOpen: {
     flex: 1,

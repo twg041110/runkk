@@ -244,6 +244,16 @@ export function ShareIcon(props: IconProps) {
   );
 }
 
+/** 복사 (겹친 종이 두 장). 친구 코드 복사 버튼 */
+export function CopyIcon(props: IconProps) {
+  return (
+    <LineIcon {...props}>
+      <Path d="M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z" />
+      <Path d="M16 5.5V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h.5" />
+    </LineIcon>
+  );
+}
+
 /** 이미지 저장 (아래 화살표 + 받침) */
 export function DownloadIcon(props: IconProps) {
   return (
