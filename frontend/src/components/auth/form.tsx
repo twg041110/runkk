@@ -74,36 +74,42 @@ function Rule({ ok, text }: { ok: boolean; text: string }) {
   );
 }
 
-/** 인증 코드 칸. 코드를 받기 전에는 흐리게, 틀리거나 시간이 지나면 빨간 안내 + "코드 다시 받기" */
+/**
+ * 인증 코드 칸. 코드를 받기 전에는 흐리게, 틀리거나 시간이 지나면 빨간 안내 + "코드 다시 받기"
+ * 코드를 받은 뒤(인증 전)에는 아래에 "메일이 안 보이면 스팸함을 확인해 주세요" (새 Gmail에서 보내면 스팸함으로 갈 수 있어서)
+ */
 export function CodeField({ code, onResend }: { code: EmailCode; onResend: () => void }) {
   return (
-    <Field
-      label="인증 코드"
-      dim={!code.sent}
-      error={code.error}
-      errorLink={code.locked ? { label: '코드 다시 받기', onPress: onResend } : undefined}>
-      <TextInput
-        style={formStyles.input}
-        value={code.code}
-        onChangeText={code.change}
-        editable={code.sent && !code.verified && !code.locked}
-        placeholder="6자리 숫자"
-        placeholderTextColor={Palette.hint}
-        keyboardType="number-pad"
-        textContentType="oneTimeCode"
-        autoComplete="one-time-code"
-        maxLength={6}
-        accessibilityLabel="인증 코드"
-      />
-      {code.verified ? (
-        <View style={styles.verified}>
-          <CheckIcon color={Palette.ink} size={16} />
-          <Text style={formStyles.sideStrong}>인증 완료</Text>
-        </View>
-      ) : (
-        code.sent && <Text style={[formStyles.sideStrong, code.locked && styles.alert]}>{formatTimer(code.secondsLeft)}</Text>
-      )}
-    </Field>
+    <>
+      <Field
+        label="인증 코드"
+        dim={!code.sent}
+        error={code.error}
+        errorLink={code.locked ? { label: '코드 다시 받기', onPress: onResend } : undefined}>
+        <TextInput
+          style={formStyles.input}
+          value={code.code}
+          onChangeText={code.change}
+          editable={code.sent && !code.verified && !code.locked}
+          placeholder="6자리 숫자"
+          placeholderTextColor={Palette.hint}
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
+          maxLength={6}
+          accessibilityLabel="인증 코드"
+        />
+        {code.verified ? (
+          <View style={styles.verified}>
+            <CheckIcon color={Palette.ink} size={16} />
+            <Text style={formStyles.sideStrong}>인증 완료</Text>
+          </View>
+        ) : (
+          code.sent && <Text style={[formStyles.sideStrong, code.locked && styles.alert]}>{formatTimer(code.secondsLeft)}</Text>
+        )}
+      </Field>
+      {code.sent && !code.verified && code.error === '' && <Text style={styles.codeHint}>메일이 안 보이면 스팸함을 확인해 주세요.</Text>}
+    </>
   );
 }
 
@@ -125,6 +131,11 @@ export const formStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  codeHint: {
+    marginTop: -4,
+    fontSize: 12,
+    color: Palette.hint,
+  },
   field: {
     gap: 8,
   },

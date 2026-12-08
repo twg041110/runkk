@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -45,6 +46,12 @@ public final class AuthDto {
     }
 
     public record AvailableResponse(boolean available) {
+    }
+
+    /** 이메일 인증 코드 메일 보내기. purpose: SIGNUP(회원가입) · RESET(비밀번호 찾기) */
+    public record SendCodeRequest(
+            @NotBlank(message = "이메일을 입력해 주세요.") @Email(message = "이메일 형식을 확인해 주세요.") String email,
+            @NotNull(message = "어디에 쓸 코드인지 알려 주세요.") EmailCodeService.Purpose purpose) {
     }
 
     /** 이메일 인증 코드 확인 (회원가입 1단계, 비밀번호 찾기) */

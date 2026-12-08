@@ -1,9 +1,11 @@
 /**
  * 이메일 인증 코드 칸의 상태 (회원가입 1단계, 비밀번호 찾기에서 같이 써요)
  *
- * - start(): 코드를 보낸 걸로 치고 5분 타이머 · 남은 횟수(5번)를 새로 시작해요.
- *   TODO(API): 메일 보내기 기능이 생기면 여기서 서버에 "이 이메일로 코드를 보내 줘"라고 요청해요.
- *   지금은 메일을 보내지 않고, 팀이 정한 인증 코드 하나만 서버가 통과시켜요 (팀 카톡 참고).
+ * - send(purpose): 서버에 "이 이메일로 코드 메일을 보내 줘"라고 요청하고(POST /api/auth/send-code),
+ *   보냈으면 5분 타이머 · 남은 횟수(5번)를 새로 시작해요. 실패하면 ApiError를 던져요 (화면이 안내를 띄워요)
+ *   - 가입용(SIGNUP)인데 이미 가입한 이메일이면 409, 비밀번호 찾기용(RESET)인데 가입 안 한 이메일이면 404
+ *   - 다시 받기는 1분 간격 · 하루 10번까지 (서버가 막고 안내 문구를 줘요)
+ *   - 메일 설정이 없는 서버(내 PC local)는 메일을 안 보내고 000000 하나만 통과해요
  * - change(): 숫자만 6자리까지 받아요. 6자리가 되면 서버에 맞는지 물어봐요 (POST /api/auth/verify-code).
  * - 틀리면 "인증 코드가 맞지 않아요. (남은 횟수 4회)", 5번 다 틀리거나 5분이 지나면 코드를 다시 받아야 해요.
  */
@@ -33,7 +35,9 @@ export function useEmailCode(email: string) {
     return () => clearInterval(timer);
   }, [sent, verified, secondsLeft]);
 
-  const start = () => {
+  // 서버에 코드 메일을 보내 달라고 하고, 보냈으면 타이머를 새로 시작해요
+  const send = async (purpose: 'SIGNUP' | 'RESET') => {
+    await api('POST', '/api/auth/send-code', { email: email.trim(), purpose });
     setSent(true);
     setCode('');
     const t = Date.now();
@@ -86,7 +90,7 @@ export function useEmailCode(email: string) {
     checking,
     locked,
     error: expired ? '인증 시간이 지났어요.' : wrong,
-    start,
+    send,
     reset,
     change,
   };
