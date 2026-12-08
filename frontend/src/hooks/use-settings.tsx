@@ -26,9 +26,7 @@ export type NotifyKey =
   | 'crewMember' // 가입 승인 · 새 멤버
   | 'comment' // 댓글 · 답글
   | 'like' // 좋아요
-  | 'hotPost' // HOT 게시글 선정
-  | 'bestRecord' // 최고기록 갱신
-  | 'weeklyGoal'; // 주간 목표 알림
+  | 'hotPost'; // HOT 게시글 선정
 
 // 시각은 24시간 기준 "시"와 "분"으로 저장해요. (예: 오후 10시 → { hour: 22, minute: 0 })
 export type Time = { hour: number; minute: number };
@@ -59,8 +57,6 @@ const INITIAL: Settings = {
     comment: true,
     like: false,
     hotPost: true,
-    bestRecord: true,
-    weeklyGoal: true,
   },
   quietEnabled: false, // 서버도 처음엔 꺼짐이에요
   quietStart: { hour: 22, minute: 0 },

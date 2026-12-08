@@ -116,21 +116,6 @@ export default function NotificationsScreen() {
             disabled={disabledAll}
           />
         </SettingSection>
-        <SettingSection title="러닝">
-          <SettingRow
-            title="최고기록 갱신"
-            switchValue={settings.notify.bestRecord}
-            onSwitch={(n) => setNotifyItem('bestRecord', n)}
-            disabled={disabledAll}
-          />
-          <SettingRow
-            title="주간 목표 알림"
-            description="목표까지 남은 거리를 알려줘요"
-            switchValue={settings.notify.weeklyGoal}
-            onSwitch={(n) => setNotifyItem('weeklyGoal', n)}
-            disabled={disabledAll}
-          />
-        </SettingSection>
         <SettingSection title="방해 금지">
           <SettingRow
             title="방해 금지 시간"
