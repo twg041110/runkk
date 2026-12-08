@@ -40,6 +40,8 @@ public class PostService {
 
     private static final int PREVIEW_LENGTH = 80;
     private static final String DELETED_COMMENT = "삭제된 댓글이에요.";
+    /** HOT 게시글 기준 좋아요 수 (앱 constants/community.ts의 HOT_MIN_LIKES와 같아야 해요) */
+    private static final long HOT_MIN_LIKES = 10;
 
     private final PostRepository posts;
     private final CommentRepository comments;
@@ -139,9 +141,15 @@ public class PostService {
         Post p = get(postId);
         if (likes.findByPostPostIdAndMemberMemberId(postId, me).isEmpty()) {
             likes.save(new PostLike(p, member));
+            // 같은 사람이 취소했다 다시 눌러도 좋아요 알림은 한 번만 (내용 "닉네임님이 내 글을 좋아해요: 제목"이 같으면 안 보내요)
             if (!p.getMember().getMemberId().equals(me)) {
-                notifications.send(p.getMember(), Notification.Type.LIKE, "좋아요",
+                notifications.sendUnlessSame(p.getMember(), Notification.Type.LIKE, "좋아요",
                         member.getNickname() + "님이 내 글을 좋아해요: " + p.getTitle(), postId);
+            }
+            // 좋아요가 처음으로 HOT 기준(10개)이 되면 글쓴이에게 한 번만 알려요 (취소했다 다시 10개가 돼도 또 보내지 않아요)
+            if (likes.countByPostPostId(postId) == HOT_MIN_LIKES) {
+                notifications.sendOnce(p.getMember(), Notification.Type.HOT_POST, "HOT 게시글",
+                        "내 글이 HOT 게시글에 올랐어요: " + p.getTitle(), postId);
             }
         }
         return new PostDto.LikeResult(true, likes.countByPostPostId(postId));

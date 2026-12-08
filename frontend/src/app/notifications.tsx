@@ -14,7 +14,7 @@ import { useCallback, useState, type ComponentType } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BoltIcon, CommunityIcon, FlagIcon, HeartIcon, ProfileIcon } from '@/components/common/icons';
+import { BoltIcon, CommunityIcon, FlagIcon, HeartIcon, ProfileIcon, TrophyIcon } from '@/components/common/icons';
 import { ScreenHeader } from '@/components/common/screen-header';
 import { Toast } from '@/components/common/toast';
 import { Palette } from '@/constants/theme';
@@ -61,6 +61,7 @@ const ICON: Record<NotiType, ComponentType<{ color: string; size?: number }>> = 
   CREW_MEETUP: FlagIcon,
   COMMENT: CommunityIcon,
   LIKE: HeartIcon,
+  HOT_POST: TrophyIcon,
 };
 
 export default function NotificationsScreen() {

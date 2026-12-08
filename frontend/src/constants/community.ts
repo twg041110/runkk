@@ -21,6 +21,7 @@ export function findBoard(key: string | undefined) {
 }
 
 // HOT 게시글: 좋아요를 이만큼 이상 받은 글만 올라가요 (커뮤니티 메인 HOT 2개 · HOT 게시글 화면)
+// 서버도 좋아요가 이 수가 되면 "HOT 게시글" 알림을 보내요 (backend PostService의 HOT_MIN_LIKES와 같아야 해요)
 export const HOT_MIN_LIKES = 10;
 
 /** 이름 첫 글자 동그라미 색. Figma 예시 사람은 Figma 색 그대로, 나머지는 이름으로 골라요 (사람마다 늘 같은 색) */
