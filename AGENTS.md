@@ -240,6 +240,7 @@ JDK 25가 필요합니다. 테스트는 `./gradlew test`(H2 메모리 DB)로 돌
     - 글 상세 `posts/[id].tsx`: 좋아요, 댓글 · 답글(한 단계) · 내 댓글 삭제 · 남의 댓글 신고(POST /api/reports, COMMENT. 이유 시트는 `components/common/report-sheet.tsx`의 `useReport`, 요청은 `lib/report.ts`), ··· 메뉴(내 글: 수정 · 삭제 / 남의 글: 신고(이유 고르기, POST /api/reports) · 차단(POST /api/blocks)). 크루 모집 글은 "크루 가입하러 가기" → 크루 탭(서버에서 글과 크루가 이어져 있지 않아서 크루 탭만 엶)
     - 글쓰기 · 수정 `posts/write.tsx`(주소에 `id`가 있으면 수정): 러닝 기록 첨부는 내 기록(GET /api/runs)에서 고름. 사진 추가는 폰 사진 고르기 창(expo-image-picker)에서 여러 장(10장까지), 아래에 작은 네모로 보이고 X로 뺌. 등록할 때 새 사진만 긴 쪽 1080px JPG로 줄여서(expo-image-manipulator) POST /api/uploads로 올리고, 받은 주소들을 글 `imageUrls`로 저장(`lib/photos.ts`). 글 상세는 본문 아래 사진을 옆으로 밀어 넘김(4:3, 오른쪽 위 "1/3"), 글 목록(게시판 · HOT · 내가 쓴 글 · 검색)은 사진 있는 글 오른쪽에 첫 사진을 작게. 사진을 눌러 크게 보기는 없음. 서버 사진 주소는 `/uploads/…`라서 `photoUrl()`로 서버 주소를 붙여 보여 줌
     - 검색 `search/index.tsx`: GET /api/posts?keyword=. 최근 검색어는 폰에만 저장(AsyncStorage, 8개). 인기 검색어는 없앰
+    - 탭 넘기기: 커뮤니티 안 화면(게시판 · HOT · 내가 쓴 글)에서도 옆으로 밀면 옆 탭으로 넘어감. 단 왼쪽 끝 40px에서 시작한 손짓은 아이폰 "뒤로 가기"에 맡김(`components/common/tab-swipe.tsx`의 `BACK_EDGE_PX`). 다른 탭에 다녀오면(밀어서든 탭 바로든) 커뮤니티는 메인부터 보임(`resetOnFocus`, `app-tabs.tsx` · `tab-swipe.tsx`. 팀원 jongseo 탭 파일에 몇 줄만 더함). 참고: 웹에서는 터치 시작 위치(`pageX`)가 비어서 밀기 자체가 동작하지 않음(폰과는 상관없음)
     - 계정 없이 들어오면 읽기 · 검색만 됩니다. 글쓰기 · 내가 쓴 글 · 좋아요 · 댓글 · ··· 메뉴는 "로그인이 필요해요" 시트(`components/common/login-sheet.tsx`, `useLoginGate`)가 뜹니다
     - 커뮤니티 "이번 주 챌린지" 배너는 없앴습니다(홈 주간 최고기록 챌린지와 겹쳐서, 2026-12-07 결정). Figma에는 남아 있지만 쓰지 않습니다
   - `settings/*`: 설정 화면들. 서버와 연결돼 있습니다
