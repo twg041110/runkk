@@ -96,5 +96,11 @@ public final class PostRepositories {
         @Modifying
         @Query("delete from PostImage i where i.post.postId = :postId")
         void deleteByPost(@Param("postId") Long postId);
+
+        // 주소만 읽어요 (사진 줄을 통째로 읽으면 글을 지울 때 지운 글을 가리키는 줄이 남아서 오류가 나요)
+        @Query("select i.imageUrl from PostImage i where i.post.postId = :postId")
+        List<String> findUrlsByPost(@Param("postId") Long postId);
+
+        boolean existsByImageUrl(String imageUrl);
     }
 }

@@ -57,7 +57,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/ping", "/api/test-db", "/api/auth/**", "/error").permitAll()
                         // 둘러보기는 로그인 없이도 된다
                         .requestMatchers(HttpMethod.GET, "/api/courses/**", "/api/crews/**", "/api/posts/**",
-                                "/api/members/*")
+                                "/api/members/*", "/uploads/*")
                         .permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(needLogin))
