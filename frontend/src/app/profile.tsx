@@ -1,3 +1,4 @@
+import { fetchPostPage } from '@/lib/posts';
 import { fetchSavedCourses } from '@/lib/courses';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
@@ -55,7 +56,7 @@ export default function ProfileScreen() {
           : AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM).then((v) => (v ? Number(v) : 10))
         ).catch(() => 10),
         (hasToken() ? fetchSavedCourses().catch(() => []) : Promise.resolve([])),
-        AsyncStorage.getItem(MY_POSTS_KEY),
+        (hasToken() ? fetchPostPage('/api/posts/me', 0, 1).then((res) => res.totalElements).catch(() => 0) : Promise.resolve(0)),
       ]);
 
       const distanceSum = runs.reduce((sum, r) => sum + (Number(r.distanceKm) || 0), 0);
@@ -67,9 +68,8 @@ export default function ProfileScreen() {
       setGoalKm(goal);
 
       const courses = Array.isArray(coursesRaw) ? coursesRaw : [];
-      const posts = postsRaw ? JSON.parse(postsRaw) : [];
       setSavedCourseCount(Array.isArray(courses) ? courses.length : 0);
-      setMyPostCount(Array.isArray(posts) ? posts.length : 0);
+      setMyPostCount(typeof postsRaw === 'number' ? postsRaw : 0);
     } catch (e) {
       console.warn('내 정보 데이터 로드 실패:', e);
     }
