@@ -58,6 +58,14 @@ export function photoUrl(photo: string | null) {
   return photo && isUploaded(photo) ? `${API_URL}${photo}` : photo;
 }
 
+/**
+ * 서버에서 받은 글 사진 주소를 보여 줄 때 써요: 우리 서버에 올린 사진("/uploads/…")만 주소를 만들고, 그 밖의 주소는 null.
+ * 서버도 글 사진으로 /uploads/ 주소만 받지만, 예전에 들어간 값이 있어도 보는 사람의 폰이 바깥 주소에 접속하지 않게 한 번 더 막아요
+ */
+export function serverPhotoUrl(photo: string | null) {
+  return photo && isUploaded(photo) ? `${API_URL}${photo}` : null;
+}
+
 /** 폰 안 사진을 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요 */
 export async function uploadPhoto(photo: { uri: string; width: number; height: number }): Promise<string> {
   const context = ImageManipulator.manipulate(photo.uri);

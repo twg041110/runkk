@@ -34,7 +34,7 @@ import { Avatar, TopBar } from '@/components/community/parts';
 import { findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage, hasToken } from '@/lib/api';
-import { photoUrl } from '@/lib/photos';
+import { serverPhotoUrl } from '@/lib/photos';
 import { addComment, fetchComments, fetchPost, toggleLike, type Comment, type PostDetail } from '@/lib/posts';
 
 // 신고 이유 (하나를 누르면 바로 신고해요)
@@ -398,7 +398,9 @@ function MenuRow({ label, danger, onPress }: { label: string; danger?: boolean; 
 }
 
 /** 글 사진: 옆으로 밀어서 한 장씩 (가로 4 : 세로 3). 오른쪽 위에 지금 몇 번째인지 */
-function PhotoPager({ photos }: { photos: string[] }) {
+function PhotoPager({ photos: raw }: { photos: string[] }) {
+  // 서버에 올린 사진만 보여 줘요 (lib/photos.ts의 serverPhotoUrl)
+  const photos = raw.map(serverPhotoUrl).filter((u): u is string => u !== null);
   const [width, setWidth] = useState(0); // 카드 안쪽 너비 (그려진 뒤에 재요)
   const [index, setIndex] = useState(0);
   const [zoomAt, setZoomAt] = useState<number | null>(null); // 크게 보는 사진 번호 (null이면 닫힘)
@@ -413,7 +415,7 @@ function PhotoPager({ photos }: { photos: string[] }) {
           scrollEventThrottle={32}>
           {photos.map((p, i) => (
             <Pressable key={`${p}-${i}`} onPress={() => setZoomAt(i)} accessibilityRole="imagebutton" accessibilityLabel={`사진 ${i + 1} 크게 보기`}>
-              <Image source={{ uri: photoUrl(p) }} style={{ width, height: (width * 3) / 4 }} contentFit="cover" />
+              <Image source={{ uri: p }} style={{ width, height: (width * 3) / 4 }} contentFit="cover" />
             </Pressable>
           ))}
         </ScrollView>
@@ -423,7 +425,7 @@ function PhotoPager({ photos }: { photos: string[] }) {
           {Math.min(index, photos.length - 1) + 1}/{photos.length}
         </Text>
       )}
-      <PhotoViewer photos={photos.map((p) => photoUrl(p))} startAt={zoomAt} onClose={() => setZoomAt(null)} />
+      <PhotoViewer photos={photos} startAt={zoomAt} onClose={() => setZoomAt(null)} />
     </View>
   );
 }

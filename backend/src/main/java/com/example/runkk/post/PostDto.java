@@ -8,6 +8,7 @@ import com.example.runkk.run.RunDto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class PostDto {
@@ -34,7 +35,8 @@ public final class PostDto {
             @Size(max = 100) String runLocation,
             /** 붙일 내 러닝 기록 번호 (없어도 됨) */
             Long recordId,
-            @Size(max = 10, message = "사진은 10장까지 올릴 수 있어요.") List<@NotBlank @Size(max = 500) String> imageUrls) {
+            // 사진은 서버에 올린 사진(/uploads/…)만 받아요. 바깥 주소를 받으면 글을 보는 사람의 폰이 그 주소에 접속하게 돼요
+            @Size(max = 10, message = "사진은 10장까지 올릴 수 있어요.") List<@NotBlank @Pattern(regexp = "/uploads/[0-9a-f-]{36}[.](jpg|png)", message = "사진을 다시 올려 주세요.") String> imageUrls) {
     }
 
     /** 댓글은 작성 순서대로 한 줄로 내려준다. parentId 가 있으면 답글이므로 앱에서 그 밑에 붙인다 */

@@ -26,7 +26,7 @@ import { useLoginGate } from '@/components/common/login-sheet';
 import { avatarColor, findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import type { usePostPages } from '@/hooks/use-posts';
-import { photoUrl } from '@/lib/photos';
+import { photoUrl, serverPhotoUrl } from '@/lib/photos';
 import type { Post } from '@/lib/posts';
 
 export function TopBar({ title, right, onBack }: { title: string; right?: ReactNode; onBack?: () => void }) {
@@ -178,7 +178,7 @@ export function PostList({ posts, showBoard, fromSearch, empty = '아직 글이 
               </Text>
             </View>
           </View>
-          {p.thumbnail && <Image source={{ uri: photoUrl(p.thumbnail) }} style={styles.thumb} contentFit="cover" accessibilityLabel="첫 사진" />}
+          {serverPhotoUrl(p.thumbnail) && <Image source={{ uri: serverPhotoUrl(p.thumbnail)! }} style={styles.thumb} contentFit="cover" accessibilityLabel="첫 사진" />}
         </Pressable>
       ))}
     </View>
