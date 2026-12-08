@@ -141,6 +141,7 @@ cd backend
 | GET | `/{crewId}/members?status=PENDING` | 멤버 목록입니다. `status=PENDING`을 붙이면 가입 신청 목록이 오고, 이건 크루장만 볼 수 있습니다. |
 | PATCH | `/{crewId}/members/{crewMemberId}/approve`, `/reject` | 가입 신청을 승인하거나 거절합니다. 크루장만 할 수 있습니다. |
 | GET / POST | `/{crewId}/meetups` | 다가오는 모임을 보거나 모임을 만듭니다. 만드는 건 크루장만 할 수 있습니다. |
+| DELETE | `/meetups/{meetupId}` | 모임을 지웁니다. 크루장만 할 수 있습니다. 참석 표시도 같이 지워지고, 그 모임에 이어 둔 러닝 기록은 남습니다. |
 | PUT | `/meetups/{meetupId}/attendance` | 참석 여부를 정합니다. 본문은 `{ status: ATTENDING\|ABSENT }`입니다. |
 | GET / POST | `/{crewId}/notices` | 공지를 보거나 씁니다. 쓰는 건 크루장만 할 수 있습니다. |
 | DELETE | `/notices/{noticeId}` | 공지를 지웁니다. 크루장만 할 수 있습니다. |

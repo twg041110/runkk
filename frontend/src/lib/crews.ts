@@ -162,6 +162,9 @@ export function addMeetup(crewId: number, meetup: { title: string; meetAt: numbe
   });
 }
 
+/** 모임 지우기 (크루장만) */
+export const removeMeetup = (meetupId: number) => api('DELETE', `/api/crews/meetups/${meetupId}`);
+
 export const setAttendance = (meetupId: number, attending: boolean) =>
   api('PUT', `/api/crews/meetups/${meetupId}/attendance`, { status: attending ? 'ATTENDING' : 'ABSENT' });
 

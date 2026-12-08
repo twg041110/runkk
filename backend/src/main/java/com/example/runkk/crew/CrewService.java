@@ -282,6 +282,17 @@ public class CrewService {
         return toMeetups(me, List.of(m)).get(0);
     }
 
+    /** 모임 지우기 (크루장만). 참석 표시를 같이 지우고, 이 모임에 이어 둔 러닝 기록은 남기고 연결만 끊는다 */
+    @Transactional
+    public void deleteMeetup(Long me, Long meetupId) {
+        CrewMeetup m = meetups.findById(meetupId).orElseThrow(() -> ApiException.notFound("모임을 찾을 수 없어요."));
+        requireLeader(me, m.getCrew().getCrewId());
+        List<Long> ids = List.of(meetupId);
+        attendances.deleteByMeetups(ids);
+        runs.detachMeetups(ids);
+        meetups.delete(m);
+    }
+
     // ===== 공지 =====
 
     public PageResponse<CrewDto.Notice> notices(Long crewId, int page, int size) {

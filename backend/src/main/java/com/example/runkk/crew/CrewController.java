@@ -132,6 +132,13 @@ public class CrewController {
         return service.attend(CurrentUser.id(jwt), meetupId, req.status());
     }
 
+    /** 모임 지우기 (크루장만) */
+    @DeleteMapping("/meetups/{meetupId}")
+    public ResponseEntity<Void> deleteMeetup(@AuthenticationPrincipal Jwt jwt, @PathVariable Long meetupId) {
+        service.deleteMeetup(CurrentUser.id(jwt), meetupId);
+        return ResponseEntity.noContent().build();
+    }
+
     // ---- 공지 ----
 
     @GetMapping("/{crewId}/notices")

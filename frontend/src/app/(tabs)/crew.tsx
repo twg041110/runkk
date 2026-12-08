@@ -9,10 +9,11 @@
  *    - 맨 위 검정 칸: 크루 이름, 지역, 가입 방식, 인원, 소개, 태그. 누르면 크루 상세(app/crew/info.tsx)
  *    - 다가오는 모임: 모임마다 참석 / 불참을 골라요. 모임 줄을 누르면 모임 상세(app/crew/meetup/[id].tsx)
  *    - 공지: 최근에 쓴 공지가 위에 와요. 글은 두 줄까지만 보이고, 누르면 공지 상세(app/crew/notice/[id].tsx)
- *    - 크루장만: 정보 수정, 가입 신청 승인 · 거절, 모임 추가, 공지 쓰기 · 지우기, 크루 해체
+ *    - 모임 · 공지 제목 줄의 화살표(> 접힘, ∨ 펼침)를 누르면 접었다 펴요. 접으면 가장 가까운 모임 · 가장 최근 공지 하나만 보여요 (처음엔 접혀 있어요)
+ *    - 크루장만: 정보 수정, 가입 신청 승인 · 거절, 모임 추가, 공지 쓰기, 크루 해체. 모임 · 공지 지우기는 각 상세 화면에서 해요
  *    - 크루원: 크루 탈퇴
  *
- * 모임 지우기는 서버에 기능이 없어서 뺐어요. 지난 모임은 서버가 주지 않아서 다가오는 모임만 보여요.
+ * 지난 모임은 서버가 주지 않아서 다가오는 모임만 보여요.
  * 계정 없이 들어오면 로그인 안내만 보여요.
  */
 import { router, useFocusEffect, type Href } from 'expo-router';
@@ -20,6 +21,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useTabBarSpace } from '@/components/common/tab-bar-space';
+import { ChevronDownIcon, ChevronRightIcon } from '@/components/common/icons';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { Toast } from '@/components/common/toast';
 import {
@@ -46,7 +48,6 @@ import {
   joinCrew,
   leaveCrew,
   rejectApplicant,
-  removeNotice,
   saveCrew,
   setAttendance,
   type CrewDetail,
@@ -79,6 +80,9 @@ export default function CrewScreen() {
   const [noticeSheet, setNoticeSheet] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false); // 해체 · 탈퇴를 한 번 눌렀는지
   const [toast, setToast] = useState('');
+  // 모임 · 공지 목록을 펼쳤는지. 처음엔 접혀 있어서 하나씩만 보여요
+  const [meetupsOpen, setMeetupsOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
 
   // 상세 화면 열기. as Href: 새 화면 주소는 npx expo start가 주소 목록을 다시 만들기 전까지 타입 검사가 몰라서 알려 줘요
   const open = (path: string) => router.push(path as Href);
@@ -197,8 +201,11 @@ export default function CrewScreen() {
               </>
             ) : null}
 
-            <SectionHeader
+            <FoldHeader
               title="다가오는 모임"
+              count={data.meetups.length}
+              open={meetupsOpen}
+              onToggle={() => setMeetupsOpen((v) => !v)}
               actionLabel={isLeader ? '모임 추가' : undefined}
               onAction={() => setMeetupSheet(true)}
             />
@@ -207,8 +214,10 @@ export default function CrewScreen() {
                 {isLeader ? '잡힌 모임이 없어요. 모임을 추가하면 날짜순으로 보여요.' : '잡힌 모임이 없어요. 크루장이 모임을 만들면 여기에 보여요.'}
               </Text>
             ) : (
+              // 가까운 모임부터. 접혀 있으면 가장 가까운 모임 하나만 보여요
               [...data.meetups]
                 .sort((a, b) => a.meetAt - b.meetAt)
+                .slice(0, meetupsOpen ? undefined : 1)
                 .map((m) => (
                   <MeetupRow
                     key={m.meetupId}
@@ -219,35 +228,34 @@ export default function CrewScreen() {
                 ))
             )}
 
-            <SectionHeader title="공지" actionLabel={isLeader ? '공지 쓰기' : undefined} onAction={() => setNoticeSheet(true)} />
+            <FoldHeader
+              title="공지"
+              count={data.notices.length}
+              open={noticesOpen}
+              onToggle={() => setNoticesOpen((v) => !v)}
+              actionLabel={isLeader ? '공지 쓰기' : undefined}
+              onAction={() => setNoticeSheet(true)}
+            />
             {data.notices.length === 0 ? (
               <Text style={styles.muted}>{isLeader ? '아직 공지가 없어요. 모임 규칙을 남겨 보세요.' : '아직 공지가 없어요.'}</Text>
             ) : (
-              data.notices.map((n) => (
-                // 칸을 누르면 공지 상세. 안쪽 "지우기"는 따로 눌려요
-                <Pressable
-                  key={n.noticeId}
-                  style={styles.notice}
-                  onPress={() => open(`/crew/notice/${n.noticeId}`)}
-                  accessibilityLabel={`공지 ${n.title} 자세히 보기`}>
-                  <Text style={styles.noticeTitle}>{n.title}</Text>
-                  <Text style={styles.noticeText} numberOfLines={2}>
-                    {n.content}
-                  </Text>
-                  <View style={styles.noticeFoot}>
+              // 최근 공지부터. 접혀 있으면 가장 최근 공지 하나만 보여요. 칸을 누르면 공지 상세(지우기도 거기서 해요)
+              [...data.notices]
+                .sort((a, b) => b.createdAt - a.createdAt)
+                .slice(0, noticesOpen ? undefined : 1)
+                .map((n) => (
+                  <Pressable
+                    key={n.noticeId}
+                    style={styles.notice}
+                    onPress={() => open(`/crew/notice/${n.noticeId}`)}
+                    accessibilityLabel={`공지 ${n.title} 자세히 보기`}>
+                    <Text style={styles.noticeTitle}>{n.title}</Text>
+                    <Text style={styles.noticeText} numberOfLines={2}>
+                      {n.content}
+                    </Text>
                     <Text style={styles.noticeDate}>{formatAgo(n.createdAt)}</Text>
-                    {isLeader ? (
-                      <Pressable
-                        onPress={() => run(() => removeNotice(n.noticeId), '공지를 지웠어요')}
-                        hitSlop={10}
-                        accessibilityRole="button"
-                        accessibilityLabel="공지 지우기">
-                        <Text style={styles.noticeDelete}>지우기</Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </Pressable>
-              ))
+                  </Pressable>
+                ))
             )}
 
             {/* 크루 해체(크루장) / 탈퇴(크루원): 실수로 누르지 않게 한 번 더 확인해요 */}
@@ -335,6 +343,52 @@ function CrewBanner({ crew: detail, onOpen, onEdit }: { crew: CrewDetail; onOpen
       {crew.intro ? <Text style={styles.description}>{crew.intro}</Text> : null}
       {crew.tags.length > 0 ? <Text style={styles.tags}>{crew.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
     </Pressable>
+  );
+}
+
+// ───────────────────────── 접었다 펴는 제목 줄 ─────────────────────────
+
+/**
+ * 목록 제목 줄 + 접기 / 펼치기. 왼쪽 화살표가 > 이면 접힌 것(하나만 보임), ∨ 이면 펼친 것(전부 보임)
+ * 목록이 하나 이하면 접을 것이 없어서 화살표 없이 제목만 보여요. 오른쪽 글자 버튼(모임 추가 등)은 따로 눌려요
+ */
+function FoldHeader({
+  title,
+  count,
+  open,
+  onToggle,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const canFold = count > 1;
+  return (
+    <View style={styles.foldHeader}>
+      <Pressable
+        style={styles.foldTitle}
+        onPress={onToggle}
+        disabled={!canFold}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title} ${count}개 ${open ? '접기' : '펼치기'}`}>
+        {canFold ? open ? <ChevronDownIcon color={Palette.ink} size={18} /> : <ChevronRightIcon color={Palette.ink} size={18} /> : null}
+        <Text style={styles.foldText}>{title}</Text>
+        {count > 0 ? <Text style={styles.foldCount}>{count}</Text> : null}
+        {canFold && !open ? <Text style={styles.foldMore}>· {count - 1}개 더 있어요</Text> : null}
+      </Pressable>
+      {actionLabel && onAction ? (
+        <Pressable onPress={onAction} hitSlop={10} accessibilityRole="button">
+          <Text style={styles.foldAction}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -546,6 +600,38 @@ function NoticeSheet({ visible, crewId, onClose, run }: { visible: boolean; crew
 }
 
 const styles = StyleSheet.create({
+  foldHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  foldTitle: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  foldText: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: Palette.ink,
+  },
+  foldCount: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: Palette.muted,
+  },
+  foldMore: {
+    fontSize: 13,
+    color: Palette.hint,
+  },
+  foldAction: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Palette.muted,
+    textDecorationLine: 'underline',
+  },
   screen: {
     flex: 1,
     backgroundColor: Palette.background,
@@ -756,17 +842,8 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: Palette.ink,
   },
-  noticeFoot: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
   noticeDate: {
     fontSize: 12,
-    color: Palette.hint,
-  },
-  noticeDelete: {
-    fontSize: 13,
-    fontWeight: '600',
     color: Palette.hint,
   },
   dangerArea: {
