@@ -18,6 +18,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { Toast } from '@/components/common/toast';
 import {
@@ -67,6 +68,7 @@ const MAX_TAGS = 5;
 type Run = (action: () => Promise<unknown>, done: string) => Promise<boolean>;
 
 export default function CrewScreen() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const signedIn = hasToken();
   const gate = useLoginGate();
   const { data, loading, error, reload } = useServerData(fetchCrewScreen, signedIn);
@@ -113,7 +115,7 @@ export default function CrewScreen() {
     <View style={styles.screen}>
       <TabHeader title="크루" />
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 40 + tabSpace }]}>
         {data === null ? (
           loading ? (
             <ActivityIndicator style={styles.loading} color={Palette.muted} />
@@ -272,7 +274,8 @@ export default function CrewScreen() {
         </>
       ) : null}
 
-      <Toast message={toast} onHide={() => setToast('')} />
+      {/* 안내가 떠 있는 탭 바 위에 보이게 그만큼 올려요 */}
+      <Toast message={toast} onHide={() => setToast('')} bottom={12 + tabSpace} />
     </View>
   );
 }

@@ -18,6 +18,7 @@ import Animated, { Easing, interpolate, makeMutable, useAnimatedStyle, useShared
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, CommunityIcon, HeartIcon, PencilIcon, PlusIcon, SearchIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { useLoginGate } from '@/components/common/login-sheet';
@@ -217,6 +218,7 @@ export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
 }
 
 export function WriteFab() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const fabRef = useRef<ComponentRef<typeof View>>(null);
   // 메뉴를 열 때 + 버튼 위치를 재 둬요. 메뉴(화면 전체를 덮는 창) 안에 같은 버튼을 같은 자리에 다시 그리려고요
   const [spot, setSpot] = useState<{ x: number; y: number } | null>(null);
@@ -250,7 +252,7 @@ export function WriteFab() {
 
   return (
     <>
-      <View ref={fabRef} style={styles.fabWrap} collapsable={false}>
+      <View ref={fabRef} style={[styles.fabWrap, { bottom: 16 + tabSpace }]} collapsable={false}>
         <Pressable style={styles.fab} onPress={open} accessibilityRole="button" accessibilityLabel="글쓰기 메뉴">
           <PlusIcon color={Palette.ink} size={26} />
         </Pressable>

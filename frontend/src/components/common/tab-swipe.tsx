@@ -2,7 +2,7 @@
  * 화면을 좌우로 밀어서 옆 탭으로 넘어가기
  *
  * - <TabSwipeArea>: 탭 화면이 그려지는 자리(TabSlot)를 감싸요. 손가락을 왼쪽으로 밀면 오른쪽 탭,
- *   오른쪽으로 밀면 왼쪽 탭으로 넘어가요 (탭 바에 놓인 순서: 커뮤니티 · 코스 추천 · 홈 · 친구 · 크루)
+ *   오른쪽으로 밀면 왼쪽 탭으로 넘어가요 (탭 바에 놓인 순서: 커뮤니티 · 크루 · 홈 · 친구 · 코스 추천)
  *   미는 동안 화면이 손가락을 따라오고, 손을 떼면 지금 화면이 밖으로 나간 뒤 새 화면이 미끄러져 들어와요
  * - <NoTabSwipe>: 지도나 가로로 넘기는 목록처럼 그 안에서 손가락을 좌우로 움직여야 하는 곳을 감싸요.
  *   이 안에서 시작한 손짓으로는 탭이 넘어가지 않아요
@@ -19,7 +19,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { Palette } from '@/constants/theme';
 
 /** 탭 바에 놓인 순서 그대로 (app-tabs.tsx의 TabTrigger name) */
-const TAB_ORDER = ['community', 'course', 'index', 'friends', 'crew'];
+const TAB_ORDER = ['community', 'crew', 'index', 'friends', 'course'];
 /** 밀어서 넘길 수 있는 화면 주소 (각 탭의 맨 처음 화면) */
 const SWIPE_PATHS = ['/', '/community', '/course', '/friends', '/crew'];
 

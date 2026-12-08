@@ -13,6 +13,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { ChevronRightIcon, HeartIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { SearchButton, WriteFab } from '@/components/community/parts';
@@ -22,6 +23,7 @@ import { usePostPages } from '@/hooks/use-posts';
 import { fetchPostPage } from '@/lib/posts';
 
 export default function CommunityScreen() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const insets = useSafeAreaInsets();
   const hot = usePostPages('/api/posts?sort=popular', 2);
   // 좋아요 많은 순서로 오니까, 기준(10개)을 넘는 글만 남기면 돼요
@@ -44,7 +46,7 @@ export default function CommunityScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: 96 + tabSpace }]}>
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Text style={styles.title} accessibilityRole="header">

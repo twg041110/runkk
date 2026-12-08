@@ -10,6 +10,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { Chips, Dropdown, PostPages, SearchButton, TopBar, WriteFab } from '@/components/community/parts';
 import { findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
@@ -25,6 +26,7 @@ const PERIODS = [
 ];
 
 export default function BoardScreen() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const { board } = useLocalSearchParams<{ board: string }>();
   const info = findBoard(board);
   const [sort, setSort] = useState<'latest' | 'popular'>('latest');
@@ -34,7 +36,7 @@ export default function BoardScreen() {
   return (
     <View style={styles.screen}>
       <TopBar title={`${info?.name ?? ''} 게시판`} right={<SearchButton />} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 96 + tabSpace }]}>
         <View style={styles.filters}>
           <Chips options={SORTS} value={sort} onChange={setSort} />
           {sort === 'popular' && <Dropdown options={PERIODS} value={period} onChange={setPeriod} />}

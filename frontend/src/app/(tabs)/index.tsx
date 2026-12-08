@@ -19,6 +19,7 @@ import {
   SnowIcon,
   SunIcon,
 } from '@/components/common/icons';
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { NoTabSwipe } from '@/components/common/tab-swipe';
 import { FriendEdgeMarkers } from '@/components/home/friend-edge-markers';
@@ -65,6 +66,7 @@ function getTodayLabel() {
 }
 
 export default function HomeScreen() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const insets = useSafeAreaInsets();
   const gate = useLoginGate(); // 계정 없이 들어왔으면 알림 버튼에서 로그인 시트
   const mapRef = useRef<MapView | null>(null);
@@ -255,7 +257,7 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <View style={styles.content}>
+      <View style={[styles.content, { paddingBottom: 12 + tabSpace }]}>
         {/* 이번 주 러닝 요약 -> 누르면 주간 러닝(weekly-run.tsx). 기록 통계는 내 정보 메뉴에서 들어가요 */}
         <Pressable
           style={styles.weekCard}

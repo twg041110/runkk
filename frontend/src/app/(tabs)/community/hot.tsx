@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useTabBarSpace } from '@/components/common/tab-bar-space';
 import { Chips, PostPages, SearchButton, TopBar, WriteFab } from '@/components/community/parts';
 import { HOT_MIN_LIKES } from '@/constants/community';
 import { Palette } from '@/constants/theme';
@@ -20,6 +21,7 @@ const PERIODS = [
 ];
 
 export default function HotScreen() {
+  const tabSpace = useTabBarSpace(); // 떠 있는 하단 탭 바에 가려지지 않게 아래에 비워 둘 높이
   const [period, setPeriod] = useState<'today' | 'week' | 'all'>('today');
   const list = usePostPages(`/api/posts?sort=popular&period=${period}`, 10);
   const posts = list.posts?.filter((p) => p.likes >= HOT_MIN_LIKES);
@@ -28,7 +30,7 @@ export default function HotScreen() {
   return (
     <View style={styles.screen}>
       <TopBar title="HOT 게시글" right={<SearchButton />} />
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 96 + tabSpace }]}>
         <Chips options={PERIODS} value={period} onChange={setPeriod} />
         {/* HOT은 10개까지만 보여 줘요 ("더 보기" 없음) */}
         <PostPages list={{ ...list, posts, hasNext: false }} showBoard empty={`${when}좋아요 ${HOT_MIN_LIKES}개 이상 받은 글이 아직 없어요`} />
