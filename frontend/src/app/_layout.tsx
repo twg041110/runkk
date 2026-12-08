@@ -1,17 +1,17 @@
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/common/animated-icon';
 import { GuestRunsMove } from '@/components/common/guest-runs-move';
 import { API_URL } from '@/constants/api';
 import { AuthContext } from '@/hooks/use-auth';
 import { SettingsProvider } from '@/hooks/use-settings';
-import { hasToken, setToken, setUnauthorizedHandler } from '@/lib/api';
+import { api, hasToken, setToken, setUnauthorizedHandler, type TokenResponse } from '@/lib/api';
 import { registerPush, unregisterPush } from '@/lib/push';
 import { takeReturnTo } from '@/lib/return-to';
-import { clearStoredToken, loadStoredToken } from '@/lib/token-store';
+import { clearStoredToken, loadStoredToken, saveStoredToken } from '@/lib/token-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,7 +30,7 @@ export default function RootLayout() {
     setSignedIn(false);
   }, []);
 
-  // 로그인 유지: 저장된 토큰이 있으면 바로 로그인된 채로 시작해요 (만료됐으면 서버가 401을 줄 때 로그아웃돼요)
+  // 로그인 유지: 저장된 토큰이 있으면 바로 로그인된 채로 시작해요 (만료됐으면 아래 "로그인 연장"이 401을 받아 로그아웃돼요)
   useEffect(() => {
     loadStoredToken().then((saved) => {
       if (saved) {
@@ -47,6 +47,27 @@ export default function RootLayout() {
     if (!signedIn) return;
     const path = takeReturnTo();
     if (path) router.navigate(path as Href);
+  }, [signedIn]);
+
+  // 로그인 연장: 앱을 열 때마다(켤 때 + 다른 앱에 갔다 돌아올 때) 서버에서 새 토큰(14일)을 받아 저장해요.
+  // 그래서 14일 동안 앱을 한 번도 안 열면 토큰이 끝나서 로그아웃되고, 다시 로그인해야 해요
+  useEffect(() => {
+    if (!signedIn || !hasToken()) return; // 계정 없이 시작했으면 할 일 없음
+    let alive = true; // 로그아웃한 뒤에 늦게 온 토큰을 다시 넣지 않게
+    const refresh = () =>
+      api<TokenResponse>('POST', '/api/auth/refresh')
+        .then((res) => {
+          if (!alive) return;
+          setToken(res.accessToken);
+          saveStoredToken(res.accessToken);
+        })
+        .catch(() => {}); // 인터넷이 안 되면 지금 토큰을 그대로 써요 (401이면 api()가 로그아웃시켜요)
+    refresh();
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && refresh());
+    return () => {
+      alive = false;
+      sub.remove();
+    };
   }, [signedIn]);
 
   // 계정으로 로그인하면 이 폰을 푸시 알림 받을 폰으로 서버에 알려요 (lib/push.ts)

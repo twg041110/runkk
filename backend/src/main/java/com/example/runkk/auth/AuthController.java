@@ -2,6 +2,8 @@ package com.example.runkk.auth;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +36,12 @@ public class AuthController {
     public AuthDto.TokenResponse login(@Valid @RequestBody AuthDto.LoginRequest req, HttpServletRequest http) {
         // 접속한 곳(IP)도 넘겨요. 로그인 시도 횟수를 "이메일 + 접속한 곳"으로 세요
         return service.login(req, http.getRemoteAddr());
+    }
+
+    /** 로그인 연장: 앱을 열 때마다 불러서 새 토큰(14일)을 받는다. 그래서 14일 동안 앱을 안 열어야 로그인이 풀린다 */
+    @PostMapping("/refresh")
+    public AuthDto.TokenResponse refresh(@AuthenticationPrincipal Jwt jwt) {
+        return service.refresh(CurrentUser.id(jwt));
     }
 
     @GetMapping("/check-email")
