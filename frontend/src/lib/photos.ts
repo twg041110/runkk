@@ -4,8 +4,11 @@
  * - 고르기: expo-image-picker (폰 기본 사진 고르기 창. 요즘 폰은 이 창으로 고를 때 사진 권한을 따로 묻지 않아요)
  * - 줄이기: expo-image-manipulator로 긴 쪽을 1080px로 줄이고 JPG로 바꿔요 (한 장에 보통 0.3MB 정도)
  * - 올리기: POST /api/uploads (폼 칸 이름 file) → 서버가 "/uploads/파일이름"을 줘요. 이 주소를 글의 imageUrls에 넣어요
+ *   폰: expo-file-system의 File을 넣어요. Expo 58은 fetch가 expo/fetch로 바뀌어 있어서, 예전 React Native 방식
+ *   { uri, name, type }을 넣으면 "Unsupported FormDataPart" 오류가 나요 (화면에는 "서버에 연결할 수 없어요"로 보였어요)
  * - 보기: 서버 주소는 "/uploads/…"처럼 앞부분이 없어서 photoUrl()로 서버 주소를 붙여요 (서버 IP가 바뀌어도 그대로 쓸 수 있게)
  */
+import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
@@ -53,8 +56,8 @@ export async function uploadPhoto(photo: { uri: string; width: number; height: n
     // 웹은 파일 내용을 직접 넣어야 해요
     form.append('file', await (await fetch(saved.uri)).blob(), 'photo.jpg');
   } else {
-    // 폰은 { uri, name, type }을 넣으면 fetch가 파일을 읽어서 보내요
-    form.append('file', { uri: saved.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    // 폰은 줄여서 저장한 파일을 File로 넣어요. fetch가 파일 내용 · 이름(.jpg) · 종류(image/jpeg)를 읽어서 보내요
+    form.append('file', new File(saved.uri) as unknown as Blob);
   }
   return (await api<{ url: string }>('POST', '/api/uploads', form)).url;
 }
