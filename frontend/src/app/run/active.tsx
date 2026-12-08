@@ -42,6 +42,7 @@ import { KeepScreenOn } from '@/components/run/keep-screen-on';
 import { RunMap } from '@/components/run/run-map';
 import { RunStats } from '@/components/run/run-stats';
 import { SlideToUnlock } from '@/components/run/slide-to-unlock';
+import { VoiceGuide } from '@/components/run/voice-guide';
 import { Palette } from '@/constants/theme';
 import { useRunSession } from '@/hooks/use-run-session';
 import { useSettings } from '@/hooks/use-settings';
@@ -140,6 +141,7 @@ export default function RunActiveScreen() {
     <View style={[styles.screen, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
       {/* 설정이 켜져 있으면 러닝 중(일시정지 · 잠금 포함)에는 화면이 저절로 꺼지지 않아요 */}
       {settings.keepScreenOn && <KeepScreenOn />}
+      {settings.voiceGuide && <VoiceGuide />}
       <View style={styles.header}>
         <View style={styles.statusRow}>
           <View style={[styles.statusDot, shown !== 'running' && styles.statusDotPaused]} />
