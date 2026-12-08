@@ -60,6 +60,8 @@ export function FriendMarkers() {
       return () => {
         alive = false;
         clearInterval(timer);
+        // 홈을 떠나면 비워요. 로그아웃하고 다른 계정으로 들어왔을 때 앞 사람의 친구 위치가 남지 않게요
+        publish([]);
       };
     }, []),
   );
