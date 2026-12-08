@@ -1,7 +1,6 @@
 import {
   TabList,
   TabListProps,
-  TabSlot,
   TabTrigger,
   TabTriggerSlotProps,
   Tabs,
@@ -14,7 +13,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTimi
 
 import { CommunityIcon, CourseIcon, FlagIcon, FriendsIcon, PlayIcon } from '@/components/common/icons';
 import { TAB_BAR_HEIGHT, useTabBarBottom } from '@/components/common/tab-bar-space';
-import { TabSwipeArea } from '@/components/common/tab-swipe';
+import { TabPager } from '@/components/common/tab-swipe';
 import { runButtonCenter, runButtonPulse } from '@/components/run/run-close';
 import { Palette } from '@/constants/theme';
 
@@ -24,10 +23,8 @@ export default function AppTabs() {
       {/* 화면 배경이 항상 밝은색이라 다크 모드에서도 상태바 글자를 어둡게 둔다 */}
       <StatusBar style="dark" />
       <Tabs>
-        {/* 화면을 좌우로 밀면 옆 탭으로 넘어가요 (components/common/tab-swipe.tsx) */}
-        <TabSwipeArea>
-          <TabSlot />
-        </TabSwipeArea>
+        {/* 탭 화면들을 옆으로 나란히 놓고, 좌우로 밀면 옆 탭으로 넘어가요 (components/common/tab-swipe.tsx) */}
+        <TabPager />
         <TabList asChild>
           <TabBar>
             <TabTrigger name="community" href="/community" asChild>
