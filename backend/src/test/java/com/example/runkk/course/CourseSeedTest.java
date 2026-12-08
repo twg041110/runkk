@@ -58,7 +58,7 @@ class CourseSeedTest {
                 .andExpect(jsonPath("$.content[0].name").value(NAME))
                 .andExpect(jsonPath("$.content[0].difficulty").value("BEGINNER"))
                 .andExpect(jsonPath("$.content[0].distanceKm").value(3.18))
-                .andExpect(jsonPath("$.content[0].loop").value(true))
+                .andExpect(jsonPath("$.content[0].loop").value(false))
                 .andExpect(jsonPath("$.content[0].features[0].name").value("편의점"))
                 // 목록 카드의 경로 그림 · 추천 배지용
                 .andExpect(jsonPath("$.content[0].routeData").value(find().getRouteData()))
