@@ -9,7 +9,7 @@ import {
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, type ComponentRef, type ComponentType, type Ref } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -72,10 +72,26 @@ type TabButtonProps = TriggerProps & {
   Icon: ComponentType<{ color: string }>;
 };
 
+// 가운데 러닝 시작 버튼의 바깥 원 지름
+const RUN_SIZE = 74;
+// 화면 양옆에서 탭 칸이 시작되는 곳까지의 여백 합 (barWrap 12 + bar 6, 양쪽)
+const BAR_SIDE = (12 + 6) * 2;
+
+/**
+ * 탭을 덮는 사각형의 양옆 여백.
+ * 러닝 시작 원이 옆 칸으로 넘어온 만큼 + 1만 띄워서, 원과 겹치지 않는 선에서 사각형을 가장 크게 해요.
+ * 화면이 넓어서 원이 칸 안에 다 들어가면 여백은 2예요. 모든 탭이 같은 여백을 써서 사각형 크기가 같아요
+ */
+function coverMargin(screenWidth: number) {
+  const cell = (screenWidth - BAR_SIDE) / 5; // 탭 한 칸 너비
+  return Math.max(2, (RUN_SIZE - cell) / 2 + 1);
+}
+
 // 탭 버튼: 회색 아이콘 + 글씨 위에, 보고 있는 탭이면 검은 사각형(밝은 아이콘 + 글씨)이 덮여요
 // 다른 탭으로 가면 이 사각형이 작아지며 사라지고, 새 탭의 사각형이 조금 뒤에 커지며 나타나요
 function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
   // 0이면 사각형이 없고 1이면 다 덮인 상태예요
+  const { width } = useWindowDimensions();
   const on = useSharedValue(isFocused ? 1 : 0);
   useEffect(() => {
     on.set(
@@ -92,7 +108,7 @@ function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
 
   return (
     <Pressable {...props} style={styles.cell}>
-      <View style={styles.tab}>
+      <View style={[styles.tab, { marginHorizontal: coverMargin(width) }]}>
         <Icon color={Palette.muted} />
         <Text style={[styles.tabLabel, { color: Palette.muted }]} numberOfLines={1}>
           {label}
@@ -184,8 +200,7 @@ const styles = StyleSheet.create({
   // 탭 하나의 자리. 글자 수와 상관없이 모든 탭이 같은 크기라서 덮는 사각형도 크기가 같아요
   tab: {
     alignSelf: 'stretch',
-    height: 44,
-    marginHorizontal: 6,
+    height: 52,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
@@ -200,7 +215,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    borderRadius: 11,
+    borderRadius: 14,
     backgroundColor: Palette.ink,
   },
   tabLabel: {
@@ -212,13 +227,12 @@ const styles = StyleSheet.create({
     color: Palette.background,
   },
   // 가운데 버튼의 바깥 원: 화면 배경색 테두리(두께 5)라서 띠에서 살짝 떨어져 보여요
-  // 옆 탭의 검은 사각형과 겹치지 않으려면: 지름 <= 탭 한 칸 너비 + 사각형 양옆 여백(6 x 2).
-  // 화면 너비 346부터 안 겹쳐요 (요즘 폰은 360 이상)
+  // 옆 탭의 검은 사각형은 이 원을 피해서 크기를 정해요 (위의 coverMargin)
   runButton: {
-    width: 74,
-    height: 74,
+    width: RUN_SIZE,
+    height: RUN_SIZE,
     marginTop: -15,
-    borderRadius: 37,
+    borderRadius: RUN_SIZE / 2,
     backgroundColor: Palette.background,
     alignItems: 'center',
     justifyContent: 'center',
