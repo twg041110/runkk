@@ -2,7 +2,7 @@
  * 원이 커지면서 화면이 나타나는 효과 (홈 가운데 "러닝 시작" 버튼 → 러닝 시작 화면)
  *
  * 순서
- * 1. 원 커지기 (0.45초): 버튼 자리(origin)에서 버튼 크기(반지름 40)로 시작해서 화면 네 모서리를 다 덮을 때까지 커져요.
+ * 1. 원 커지기 (0.45초): 버튼 자리(origin)에서 버튼 크기(반지름 32)로 시작해서 화면 네 모서리를 다 덮을 때까지 커져요.
  *    처음엔 버튼처럼 검은색이다가, 커지면서 화면 바탕색(연한 회색)으로 바뀌어요. 원 안에는 아직 아무것도 없어요.
  * 2. 내용 나오기: 원이 거의 다 커질 즈음부터 내용이 위에서부터 차례로, 살짝 아래에서 올라오며 나타나요 (RevealItem).
  *
@@ -20,7 +20,7 @@ import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, w
 
 import { Palette } from '@/constants/theme';
 
-const START_RADIUS = 40; // 러닝 시작 버튼 반지름 (지름 80)
+const START_RADIUS = 32; // 러닝 시작 버튼의 검은 원 반지름 (지름 64, app-tabs.tsx의 runCircle)
 const CIRCLE_MS = 450; // 원이 다 커지는 시간
 // 처음엔 천천히 → 가운데서 빠르게 → 끝에서 부드럽게 멈추는 움직임
 const EASE_IN_OUT = Easing.bezier(0.65, 0, 0.35, 1);
