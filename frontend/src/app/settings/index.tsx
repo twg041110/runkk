@@ -55,6 +55,12 @@ export default function SettingsScreen() {
             switchValue={settings.keepScreenOn}
             onSwitch={(next) => update({ keepScreenOn: next })}
           />
+          <SettingRow
+            title="달리는 중 친구에게 내 위치 보이기"
+            description="켜면 달리는 동안만 친구의 홈 지도에 보여요"
+            switchValue={settings.shareRunLocation}
+            onSwitch={(next) => update({ shareRunLocation: next })}
+          />
         </SettingSection>
 
         <SettingSection title="앱 정보">

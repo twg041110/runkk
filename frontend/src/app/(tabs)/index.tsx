@@ -20,6 +20,8 @@ import {
   SunIcon,
 } from '@/components/common/icons';
 import { useLoginGate } from '@/components/common/login-sheet';
+import { FriendEdgeMarkers } from '@/components/home/friend-edge-markers';
+import { FriendMarkers } from '@/components/home/friend-markers';
 import { Palette } from '@/constants/theme';
 import { api, hasToken, type WeeklySummary } from '@/lib/api';
 import { bestWeekOf, type BestWeek } from '@/lib/best-week';
@@ -381,6 +383,8 @@ export default function HomeScreen() {
                     </View>
                   </Marker>
                 )}
+                {/* 달리는 중이고 위치 공개를 켠 친구 (components/home/friend-markers.tsx) */}
+                <FriendMarkers />
               </MapView>
 
               <View style={styles.locationChip}>
@@ -399,6 +403,9 @@ export default function HomeScreen() {
                 <Text style={styles.placeName}>{placeName}</Text>
                 <Text style={styles.placeAddress}>{placeAddress}</Text>
               </View>
+
+              {/* 화면 밖 친구를 가장자리에 표시, 누르면 그 친구 위치로 이동 (components/home/friend-edge-markers.tsx) */}
+              <FriendEdgeMarkers mapRef={mapRef} />
             </>
           )}
         </View>

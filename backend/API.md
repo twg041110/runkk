@@ -72,6 +72,16 @@ cd backend
 | PATCH | `/requests/{id}/accept`, `/requests/{id}/reject` | 받은 요청을 수락하거나 거절합니다. |
 | DELETE | `/{friendshipId}` | 친구를 끊거나, 내가 보낸 요청을 취소합니다. |
 
+## 달리는 중 위치 `/api/live-location`
+
+달리는 중인 친구를 홈 지도에 보여 주는 데 씁니다. 설정 `shareRunLocation`(달리는 중 친구에게 내 위치 보이기, 기본 꺼짐)을 켠 사람의 위치만 저장합니다. 서버는 회원마다 마지막 위치 하나만 가집니다.
+
+| 방법 | 주소 | 설명 |
+|---|---|---|
+| PUT | `/` | 달리는 중 내 위치를 올립니다. 본문은 `{ lat, lng }`입니다. 앱은 10초쯤마다 보냅니다. 위치 공개를 꺼 둔 사람이 보내면 저장하지 않습니다. |
+| DELETE | `/` | 달리기가 끝나면 내 위치를 지웁니다. |
+| GET | `/friends` | 지금 달리는 중인 내 친구 목록입니다(`memberId, nickname, profileImageUrl, lat, lng, updatedAt`). 수락된 친구이고, 위치 공개를 켰고, 최근 2분 안에 위치를 보낸 사람만 나옵니다. 차단한 사이는 빠집니다. |
+
 ## 코스 `/api/courses`
 
 | 방법 | 주소 | 설명 |

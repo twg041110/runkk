@@ -141,6 +141,7 @@ public class MemberService {
         setIfPresent(req.voiceGuide(), s::setVoiceGuide);
         setIfPresent(req.autoPause(), s::setAutoPause);
         setIfPresent(req.keepScreenOn(), s::setKeepScreenOn);
+        setIfPresent(req.shareRunLocation(), s::setShareRunLocation);
         return MemberDto.Settings.of(s);
     }
 
