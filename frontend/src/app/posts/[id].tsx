@@ -2,9 +2,8 @@
  * 글 상세 (Figma: 글 상세)
  *
  * - 글쓴이 · 달린 곳 · 시간, 제목, 본문, (있으면) 사진 · 러닝 기록 칩, 좋아요 · 댓글 수
- * - 사진은 옆으로 밀어서 한 장씩 봐요. 오른쪽 위에 "1/3" (PhotoPager)
+ * - 사진은 옆으로 밀어서 한 장씩 봐요. 오른쪽 위에 "1/3" (PhotoPager). 누르면 크게 보기 (components/community/photo-viewer.tsx)
  * - 하트를 누르면 좋아요 / 취소
- * - 사진을 누르면 화면 가득 크게 봐요 (components/common/photo-viewer.tsx)
  * - 크루 모집 글이면 본문 아래 "크루 가입하러 가기" (글쓴이의 크루 상세로. 크루가 없으면 크루 탭으로)
  * - 댓글 목록: 답글은 원래 댓글 아래에 들여 써요. 댓글의 "답글"을 누르면 그 댓글에 답글을 달고, 내 댓글은 "삭제", 남의 댓글은 "신고"할 수 있어요
  * - 글쓴이 · 댓글 쓴 사람의 사진이나 이름을 누르면 그 사람 프로필(app/member/[id].tsx)
@@ -26,11 +25,11 @@ import { BottomSheet } from '@/components/common/bottom-sheet';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ArrowRightIcon, CloseIcon, HeartIcon, MoreIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
-import { PhotoViewer } from '@/components/common/photo-viewer';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { useReport } from '@/components/common/report-sheet';
 import { Toast } from '@/components/common/toast';
 import { Avatar, TopBar } from '@/components/community/parts';
+import { PhotoViewer } from '@/components/community/photo-viewer';
 import { findBoard } from '@/constants/community';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage, hasToken } from '@/lib/api';
@@ -403,7 +402,7 @@ function PhotoPager({ photos: raw }: { photos: string[] }) {
   const photos = raw.map(serverPhotoUrl).filter((u): u is string => u !== null);
   const [width, setWidth] = useState(0); // 카드 안쪽 너비 (그려진 뒤에 재요)
   const [index, setIndex] = useState(0);
-  const [zoomAt, setZoomAt] = useState<number | null>(null); // 크게 보는 사진 번호 (null이면 닫힘)
+  const [open, setOpen] = useState<number | null>(null); // 크게 보는 사진 순서 (null이면 닫힘)
   return (
     <View style={styles.pager} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {width > 0 && (
@@ -414,8 +413,13 @@ function PhotoPager({ photos: raw }: { photos: string[] }) {
           onScroll={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
           scrollEventThrottle={32}>
           {photos.map((p, i) => (
-            <Pressable key={`${p}-${i}`} onPress={() => setZoomAt(i)} accessibilityRole="imagebutton" accessibilityLabel={`사진 ${i + 1} 크게 보기`}>
-              <Image source={{ uri: p }} style={{ width, height: (width * 3) / 4 }} contentFit="cover" />
+            <Pressable key={`${p}-${i}`} onPress={() => setOpen(i)} accessibilityRole="button">
+              <Image
+                source={{ uri: p }}
+                style={{ width, height: (width * 3) / 4 }}
+                contentFit="cover"
+                accessibilityLabel={`사진 ${i + 1}`}
+              />
             </Pressable>
           ))}
         </ScrollView>
@@ -425,7 +429,7 @@ function PhotoPager({ photos: raw }: { photos: string[] }) {
           {Math.min(index, photos.length - 1) + 1}/{photos.length}
         </Text>
       )}
-      <PhotoViewer photos={photos} startAt={zoomAt} onClose={() => setZoomAt(null)} />
+      <PhotoViewer photos={photos} start={open} onClose={() => setOpen(null)} />
     </View>
   );
 }

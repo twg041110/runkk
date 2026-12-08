@@ -12,10 +12,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Service;
 
 import com.example.runkk.common.ApiException;
@@ -74,6 +76,10 @@ public class EmailCodeService {
         this.clock = clock.getIfAvailable(Clock::systemDefaultZone); // 테스트는 시간을 돌릴 수 있는 시계를 넣는다
         this.from = from.trim();
         this.fixedCode = fixedCode.trim();
+        // 앱 비밀번호를 Google 화면에서 복사하면 "abcd efgh ijkl mnop"처럼 띄어쓰기가 들어가요. 띄어쓰기를 빼고 써요
+        if (mailSender.getIfAvailable() instanceof JavaMailSenderImpl impl && impl.getPassword() != null) {
+            impl.setPassword(impl.getPassword().replaceAll("\\s", ""));
+        }
     }
 
     /** 메일 설정이 켜진 서버인지 */
@@ -118,7 +124,9 @@ public class EmailCodeService {
             mailSender.getObject().send(m);
         } catch (MailException ex) {
             // 보내지 못했으면 기록을 남기지 않아서, 1분을 기다리지 않고 바로 다시 받을 수 있다
-            log.warn("인증 메일을 보내지 못했어요: {}", ex.getMessage());
+            // Gmail이 알려 준 이유(예: 535 아이디 · 비밀번호 틀림)는 안쪽 오류에 들어 있어서 같이 남겨요
+            log.warn("인증 메일을 보내지 못했어요: {} / 이유: {}", ex.getMessage(),
+                    NestedExceptionUtils.getMostSpecificCause(ex).getMessage());
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "인증 메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.");
         }
         entries.put(email, e);

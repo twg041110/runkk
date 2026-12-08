@@ -476,27 +476,6 @@ const styles = StyleSheet.create({
     color: Palette.ink,
     backgroundColor: '#F3FFB0',
   },
-  friendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  friendText: {
-    flex: 1,
-    fontSize: 13,
-    color: Palette.hint,
-  },
-  compareButton: {
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    backgroundColor: Palette.ink,
-  },
-  compareLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
   reviewBox: {
     gap: 4,
     paddingBottom: 8,
