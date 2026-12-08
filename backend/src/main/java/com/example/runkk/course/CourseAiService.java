@@ -257,10 +257,11 @@ public class CourseAiService {
         if (p.count() == 0 || d == null) {
             return "처음 시작하기 부담 없는 " + (d == null ? "" : km(d.doubleValue()) + " ") + level + " 코스예요";
         }
+        // 코스 거리를 넣어서, 세 코스의 이유가 같은 문장이 되지 않게 해요
         if (d.doubleValue() > p.avgKm()) {
-            return "최근 평균 " + km(p.avgKm()) + "보다 조금 길게 달려 볼 수 있어요";
+            return "최근 평균 " + km(p.avgKm()) + "보다 조금 긴 " + km(d.doubleValue()) + " 코스예요";
         }
-        return "최근 평균 " + km(p.avgKm()) + " 안에서 편하게 달릴 수 있어요";
+        return "최근 평균 " + km(p.avgKm()) + "보다 짧은 " + km(d.doubleValue()) + " 코스라 편해요";
     }
 
     // ---- 글자 만들기 ----

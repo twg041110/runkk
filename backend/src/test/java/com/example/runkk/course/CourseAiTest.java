@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -178,6 +179,25 @@ class CourseAiTest {
         mvc.perform(get("/api/courses/ai-picks").header("Authorization", me))
                 .andExpect(jsonPath("$.source").value("BASIC"))
                 .andExpect(jsonPath("$.picks[0].course.distanceKm").value(5.0));
+    }
+
+    @Test
+    @DisplayName("기본 추천 이유에는 그 코스 거리를 넣어서, 거리가 다른 코스끼리 같은 문장이 되지 않는다")
+    void basicReasonsDifferPerCourse() throws Exception {
+        String me = signup("aireason" + seq);
+        run(me, 4.0, 60);
+        run(me, 4.4, 120);
+        when(gemini.generate(anyString(), any())).thenReturn(Optional.empty());
+        String body = mvc.perform(get("/api/courses/ai-picks").header("Authorization", me))
+                .andReturn().getResponse().getContentAsString();
+        List<String> reasons = com.jayway.jsonpath.JsonPath.read(body, "$.picks[*].reason");
+        List<Number> kms = com.jayway.jsonpath.JsonPath.read(body, "$.picks[*].course.distanceKm");
+        // 거리가 다른 코스는 이유도 달라요 (테스트 코스에는 거리가 같은 코스가 있어서, 문장 수 = 거리 종류 수)
+        assertThat(reasons).hasSize(3);
+        assertThat(new java.util.HashSet<>(reasons)).hasSameSizeAs(new java.util.HashSet<>(kms.stream().map(Number::doubleValue).toList()));
+        for (int i = 0; i < 3; i++) {
+            assertThat(reasons.get(i)).contains("%.1fkm".formatted(kms.get(i).doubleValue()));
+        }
     }
 
     @Test

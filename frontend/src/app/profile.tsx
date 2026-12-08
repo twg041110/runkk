@@ -159,7 +159,8 @@ export default function ProfileScreen() {
 
             <View style={styles.profileInfo}>
               <View style={styles.nameRow}>
-                <Text style={styles.nickname}>{nickname || "러너"}</Text>
+                {/* 닉네임은 한 줄로: 배지를 아래로 보내고도 길면 글자를 조금 줄이고(75%까지, 폰만), 그래도 길면 끝을 … 로 */}
+                <Text style={styles.nickname} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{nickname || "러너"}</Text>
                 <View style={styles.levelBadge}>
                   <Text style={styles.levelBadgeText}>{getRunnerLevel(totalKm)}</Text>
                 </View>
@@ -389,10 +390,13 @@ const styles = StyleSheet.create({
   },
   nameRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap', // 닉네임이 길면 초급 배지가 다음 줄로 내려가서, 닉네임이 한 줄을 다 써요
     alignItems: 'center',
-    gap: 6,
+    columnGap: 6,
+    rowGap: 2,
   },
   nickname: {
+    flexShrink: 1,
     fontSize: 19,
     fontWeight: '800',
     color: COLORS.ink,

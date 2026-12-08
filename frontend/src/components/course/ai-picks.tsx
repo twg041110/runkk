@@ -63,7 +63,10 @@ export function AiPicks({ onOpen }: { onOpen: (courseId: number) => void }) {
                 <Text style={styles.meta}>
                   {p.course.distanceKm}km{p.course.difficulty ? ` · ${DIFFICULTY_LABEL[p.course.difficulty]}` : ''}
                 </Text>
-                <Text style={styles.reason}>{p.reason}</Text>
+                {/* 한국어 줄바꿈: 아이폰은 낱말 단위로, 안드로이드는 줄 길이를 고르게 맞춰서 마지막 글자 "요"만 다음 줄로 떨어지지 않게 */}
+                <Text style={styles.reason} lineBreakStrategyIOS="hangul-word" textBreakStrategy="balanced">
+                  {p.reason}
+                </Text>
               </View>
             </Pressable>
           ))}
