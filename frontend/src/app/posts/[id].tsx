@@ -4,7 +4,8 @@
  * - 글쓴이 · 달린 곳 · 시간, 제목, 본문, (있으면) 사진 · 러닝 기록 칩, 좋아요 · 댓글 수
  * - 사진은 옆으로 밀어서 한 장씩 봐요. 오른쪽 위에 "1/3" (PhotoPager)
  * - 하트를 누르면 좋아요 / 취소
- * - 크루 모집 글이면 본문 아래 "크루 가입하러 가기" (크루 탭으로)
+ * - 사진을 누르면 화면 가득 크게 봐요 (components/common/photo-viewer.tsx)
+ * - 크루 모집 글이면 본문 아래 "크루 가입하러 가기" (글쓴이의 크루 상세로. 크루가 없으면 크루 탭으로)
  * - 댓글 목록: 답글은 원래 댓글 아래에 들여 써요. 댓글의 "답글"을 누르면 그 댓글에 답글을 달고, 내 댓글은 "삭제", 남의 댓글은 "신고"할 수 있어요
  * - 글쓴이 · 댓글 쓴 사람의 사진이나 이름을 누르면 그 사람 프로필(app/member/[id].tsx)
  * - 오른쪽 위 ··· 메뉴: 내 글이면 수정 · 삭제, 다른 사람 글이면 신고 · 차단
@@ -25,6 +26,7 @@ import { BottomSheet } from '@/components/common/bottom-sheet';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ArrowRightIcon, CloseIcon, HeartIcon, MoreIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
+import { PhotoViewer } from '@/components/common/photo-viewer';
 import { useLoginGate } from '@/components/common/login-sheet';
 import { useReport } from '@/components/common/report-sheet';
 import { Toast } from '@/components/common/toast';
@@ -179,7 +181,7 @@ export default function PostScreen() {
         <View style={styles.deletedAvatar} />
       ) : (
         <Pressable onPress={() => c.authorId !== null && openProfile(c.authorId)} accessibilityRole="button" accessibilityLabel={`${c.author} 프로필 보기`}>
-          <Avatar name={c.author} size={reply ? 28 : 32} />
+          <Avatar name={c.author} photo={c.authorPhoto} size={reply ? 28 : 32} />
         </Pressable>
       )}
       <View style={styles.commentText}>
@@ -227,7 +229,7 @@ export default function PostScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Pressable style={styles.author} onPress={() => openProfile(post.authorId)} accessibilityRole="button" accessibilityLabel={`${post.author} 프로필 보기`}>
-            <Avatar name={post.author} />
+            <Avatar name={post.author} photo={post.authorPhoto} />
             <View style={styles.authorText}>
               <Text style={styles.authorName}>{post.author}</Text>
               <Text style={styles.authorMeta}>{[post.place, post.ago].filter(Boolean).join(' · ')}</Text>
@@ -244,7 +246,11 @@ export default function PostScreen() {
             </View>
           )}
           {post.board === 'CREW_RECRUIT' && (
-            <Pressable style={styles.crewButton} onPress={() => router.dismissTo('/crew')} accessibilityRole="button">
+            // 글쓴이의 크루 번호가 있으면 그 크루 상세(가입 버튼이 있어요)로, 없으면 크루 탭으로 가요
+            <Pressable
+              style={styles.crewButton}
+              onPress={() => (post.crewId ? router.push(`/crew/info?id=${post.crewId}` as Href) : router.dismissTo('/crew'))}
+              accessibilityRole="button">
               <Text style={styles.crewLabel}>크루 가입하러 가기</Text>
             </Pressable>
           )}
@@ -395,6 +401,7 @@ function MenuRow({ label, danger, onPress }: { label: string; danger?: boolean; 
 function PhotoPager({ photos }: { photos: string[] }) {
   const [width, setWidth] = useState(0); // 카드 안쪽 너비 (그려진 뒤에 재요)
   const [index, setIndex] = useState(0);
+  const [zoomAt, setZoomAt] = useState<number | null>(null); // 크게 보는 사진 번호 (null이면 닫힘)
   return (
     <View style={styles.pager} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {width > 0 && (
@@ -405,13 +412,9 @@ function PhotoPager({ photos }: { photos: string[] }) {
           onScroll={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
           scrollEventThrottle={32}>
           {photos.map((p, i) => (
-            <Image
-              key={`${p}-${i}`}
-              source={{ uri: photoUrl(p) }}
-              style={{ width, height: (width * 3) / 4 }}
-              contentFit="cover"
-              accessibilityLabel={`사진 ${i + 1}`}
-            />
+            <Pressable key={`${p}-${i}`} onPress={() => setZoomAt(i)} accessibilityRole="imagebutton" accessibilityLabel={`사진 ${i + 1} 크게 보기`}>
+              <Image source={{ uri: photoUrl(p) }} style={{ width, height: (width * 3) / 4 }} contentFit="cover" />
+            </Pressable>
           ))}
         </ScrollView>
       )}
@@ -420,6 +423,7 @@ function PhotoPager({ photos }: { photos: string[] }) {
           {Math.min(index, photos.length - 1) + 1}/{photos.length}
         </Text>
       )}
+      <PhotoViewer photos={photos.map(photoUrl)} startAt={zoomAt} onClose={() => setZoomAt(null)} />
     </View>
   );
 }

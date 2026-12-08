@@ -17,6 +17,7 @@ export const LEVEL_LABEL: Record<Level, string> = { BEGINNER: '초급', INTERMED
 /** 서버 내 정보 (backend MemberDto.Me 중 쓰는 값만) */
 export type Me = {
   nickname: string;
+  profileImageUrl: string | null; // 프로필 사진 ("/uploads/…". 없으면 null이나 빈 글자 → 첫 글자 동그라미)
   bio: string | null;
   region: string | null; // 활동 지역 (예: "서울 마포구")
   heightCm: number | null;
@@ -30,7 +31,7 @@ export function fetchMe() {
   return api<Me>('GET', '/api/members/me');
 }
 
-export function updateMe(changes: Partial<Pick<Me, 'nickname' | 'bio' | 'region' | 'heightCm' | 'weightKg' | 'weeklyGoalKm'>>) {
+export function updateMe(changes: Partial<Pick<Me, 'nickname' | 'profileImageUrl' | 'bio' | 'region' | 'heightCm' | 'weightKg' | 'weeklyGoalKm'>>) {
   return api<Me>('PATCH', '/api/members/me', changes);
 }
 

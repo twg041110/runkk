@@ -10,7 +10,7 @@
  *   onPress={() => gate.check() && 좋아요()}   ← 로그인했으면 true, 아니면 시트를 띄우고 false
  *   화면 안에 {gate.sheet} 를 한 번 넣어 두세요
  */
-import { router, usePathname } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname, useSegments } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -25,15 +25,26 @@ const REASONS = ['러닝 기록과 주간 목표 저장', '알림과 내 정보 
 export function LoginSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { signOut } = useAuth();
   const pathname = usePathname(); // 지금 보고 있는 화면 주소 (예: /posts/12)
+  const params = useGlobalSearchParams(); // 주소에 딸린 값들 (예: /crew/info?id=3 의 id)
+  const segments = useSegments() as string[]; // 화면 파일 경로 조각 (예: ['posts', '[id]'])
+  // 돌아올 주소 = 화면 주소 + ? 뒤 값. /posts/12의 12처럼 이미 주소 안에 들어 있는 값([id])은 다시 붙이지 않아요
+  const returnPath = () => {
+    const inPath = segments.filter((seg) => seg.startsWith('[')).map((seg) => seg.replace(/[\[\].]/g, ''));
+    const query = Object.entries(params)
+      .filter(([key, value]) => typeof value === 'string' && !inPath.includes(key))
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value as string)}`)
+      .join('&');
+    return query ? `${pathname}?${query}` : pathname;
+  };
   // signOut(): "계정 없이" 상태를 끝내면 _layout.tsx가 로그인 화면을 열어요
   const goLogin = () => {
     onClose();
-    setReturnTo(pathname); // 로그인이 끝나면 이 화면으로 돌아와요
+    setReturnTo(returnPath()); // 로그인이 끝나면 이 화면으로 돌아와요
     signOut();
   };
   const goSignup = () => {
     onClose();
-    setReturnTo(pathname);
+    setReturnTo(returnPath());
     signOut();
     // 로그인 화면이 열린 다음에 그 위로 회원가입 화면을 열어요
     setTimeout(() => router.push('/signup'), 0);

@@ -64,6 +64,9 @@ public class Post {
     @Column(length = 100)
     private String runLocation;
 
+    /** 크루 모집 글이면 글쓴이가 그때 가입해 있던 크루 번호 (글에서 그 크루로 바로 가는 데 써요. 없으면 null) */
+    private Long crewId;
+
     private int viewCount;
 
     @CreationTimestamp

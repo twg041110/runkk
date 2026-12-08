@@ -9,6 +9,7 @@
  * - 키 · 몸무게: 칼로리 계산에만 써요. 다른 사람이 보는 프로필에는 나오지 않아요 (서버가 나에게만 줘요)
  * - 오른쪽 위 "저장": 서버에 저장(PATCH /api/members/me)하고 내 정보로 돌아가서 "프로필을 저장했어요"
  */
+import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -19,6 +20,7 @@ import { ScreenHeader } from '@/components/common/screen-header';
 import { Palette } from '@/constants/theme';
 import { api, errorMessage, type AvailableResponse } from '@/lib/api';
 import { fetchMe, setProfileNotice, takePickedRegion, updateMe, type Me } from '@/lib/me';
+import { pickProfilePhoto, photoUrl, uploadPhoto } from '@/lib/photos';
 
 const NICK_MAX = 12;
 const BIO_MAX = 30;
@@ -39,6 +41,8 @@ export default function ProfileEditScreen() {
   const [region, setRegion] = useState('');
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
+  // 프로필 사진: 서버에 있는 주소("/uploads/…"), 방금 고른 폰 사진, 또는 '' (사진 없음 → 첫 글자 동그라미)
+  const [photo, setPhoto] = useState<string | { uri: string; width: number; height: number }>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
@@ -47,6 +51,7 @@ export default function ProfileEditScreen() {
       .then((m) => {
         setMe(m);
         setNickname(m.nickname);
+        setPhoto(m.profileImageUrl ?? '');
         setBio(m.bio ?? '');
         setRegion(m.region ?? '');
         setHeight(m.heightCm == null ? '' : String(Number(m.heightCm)));
@@ -99,8 +104,12 @@ export default function ProfileEditScreen() {
     setSaveError('');
     try {
       // 비운 칸: 소개 · 지역은 빈 글자로 지우고, 키 · 몸무게는 보내지 않아요(서버는 안 보낸 칸을 그대로 둬요)
+      // 새로 고른 사진만 서버에 올려요 (긴 쪽 400px이면 동그라미에 충분해요). 그대로면 보내지 않아요
+      const photoChanged = typeof photo !== 'string' || photo !== (me?.profileImageUrl ?? '');
+      const profileImageUrl = typeof photo === 'string' ? photo : await uploadPhoto(photo, 400);
       await updateMe({
         nickname: nick,
+        ...(photoChanged && { profileImageUrl }),
         bio: bio.trim(),
         region,
         ...(heightIn.value !== null && { heightCm: heightIn.value }),
@@ -140,8 +149,31 @@ export default function ProfileEditScreen() {
       ) : (
         <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
           <View style={styles.avatarBox}>
-            <View style={styles.avatar}>
+            {/* 동그라미를 누르면 사진 고르기 창이 열려요. 저장을 눌러야 바뀌어요 */}
+            <Pressable
+              style={styles.avatar}
+              onPress={async () => {
+                try {
+                  const picked = await pickProfilePhoto();
+                  if (picked) setPhoto(picked);
+                } catch (e) {
+                  setSaveError(errorMessage(e));
+                }
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="프로필 사진 바꾸기">
               <Text style={styles.avatarText}>{nick.slice(0, 1)}</Text>
+              {photo !== '' && (
+                <Image source={{ uri: typeof photo === 'string' ? photoUrl(photo) : photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              )}
+            </Pressable>
+            <View style={styles.photoLinks}>
+              <Text style={styles.photoHint}>동그라미를 눌러 사진 바꾸기</Text>
+              {photo !== '' && (
+                <Pressable onPress={() => setPhoto('')} hitSlop={8} accessibilityRole="button">
+                  <Text style={styles.photoRemove}>사진 빼기</Text>
+                </Pressable>
+              )}
             </View>
           </View>
 
@@ -237,9 +269,26 @@ const styles = StyleSheet.create({
   },
   avatarBox: {
     alignItems: 'center',
+    gap: 10,
     paddingVertical: 8,
   },
+  photoLinks: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  photoHint: {
+    fontSize: 13,
+    color: Palette.muted,
+  },
+  photoRemove: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.ink,
+    textDecorationLine: 'underline',
+  },
   avatar: {
+    overflow: 'hidden',
     width: 88,
     height: 88,
     borderRadius: 44,

@@ -32,6 +32,9 @@ export type Course = {
   rating: number; // 별점 평균
   reviewCount: number;
   saved: boolean; // 내가 저장했는지 (로그인 안 했으면 false)
+  description: string; // 코스 설명 (상세에만 있어요. 없으면 '')
+  mine: boolean; // 내가 등록한 코스인지 (내 코스만 지울 수 있어요)
+  reviewed: boolean; // 내가 이미 후기를 썼는지 (상세에만 있어요)
 };
 
 /** 서버가 주는 코스 (목록 · 상세 공통으로 쓰는 값만) */
@@ -48,6 +51,9 @@ type ServerCourse = {
   region: string | null;
   features: { type: string; name: string }[];
   beginnerTip?: string | null; // 상세에만 있어요
+  description?: string | null; // 상세에만 있어요
+  reviewed?: boolean; // 상세에만 있어요
+  mine?: boolean;
   elevationM: number | null;
   avgRating: number;
   reviewCount: number;
@@ -64,26 +70,32 @@ function isOutAndBack(route: LatLng[]) {
   });
 }
 
-/** 서버 코스 → 앱 코스. 경로가 없거나 이상하면 null (화면에서 빼요) */
-function toCourse(c: ServerCourse): Course | null {
+/**
+ * 서버 코스 → 앱 코스. 경로가 없거나 이상하면 null (화면에서 빼요).
+ * needRoute = false면 경로 없이 등록한 코스도 받아요 (route는 빈 목록. 코스 상세 화면이 지도 · 달리기 버튼을 숨겨요)
+ */
+function toCourse(c: ServerCourse, needRoute = true): Course | null {
   let route: LatLng[];
   try {
     route = (JSON.parse(c.routeData ?? '[]') as [number, number][]).map(([lat, lng]) => ({ lat, lng }));
   } catch {
-    return null;
+    route = [];
   }
-  if (route.length < 2) return null;
+  if (route.length < 2) {
+    if (needRoute) return null;
+    route = [];
+  }
   const thisMonth = new Date().getMonth() + 1;
   return {
     id: c.courseId,
     name: c.name,
     place: c.startPlace ?? '',
     level: LEVEL[c.difficulty] ?? '초급',
-    shape: !c.loop ? null : isOutAndBack(route) ? '왕복' : '순환',
+    shape: !c.loop || route.length < 2 ? null : isOutAndBack(route) ? '왕복' : '순환',
     recommended: (c.recommendedMonth ?? '').split(',').map(Number).includes(thisMonth),
     route,
     // 서버 distanceKm(예: 3.18)는 반올림한 값이라, 경로를 그대로 다 달려도 몇 m 모자랄 수 있어요. 경로로 직접 재요
-    distanceM: routeLength(route),
+    distanceM: route.length >= 2 ? routeLength(route) : Math.round(Number(c.distanceKm) * 1000),
     minutes: c.expectedMinutes ?? Math.round(Number(c.distanceKm) * 6), // 없으면 1km에 6분으로 계산
     region: c.region ?? '',
     features: (c.features ?? []).map((f) => f.name),
@@ -92,13 +104,16 @@ function toCourse(c: ServerCourse): Course | null {
     rating: Number(c.avgRating) || 0,
     reviewCount: c.reviewCount ?? 0,
     saved: c.saved,
+    description: c.description ?? '',
+    mine: c.mine ?? false,
+    reviewed: c.reviewed ?? false,
   };
 }
 
 /** 코스 목록 (한 번에 50개까지. 코스가 그보다 많아지면 "더 보기"를 만들어야 해요) */
 export async function fetchCourses() {
   const page = await api<{ content: ServerCourse[] }>('GET', '/api/courses?size=50');
-  return page.content.map(toCourse).filter((c): c is Course => c !== null);
+  return page.content.map((c) => toCourse(c)).filter((c): c is Course => c !== null);
 }
 
 /** 코스 하나 (상세 · 목표 시간 화면) */
@@ -106,12 +121,29 @@ export async function fetchCourse(id: number) {
   return toCourse(await api<ServerCourse>('GET', `/api/courses/${id}`));
 }
 
+/** 코스 하나, 경로 없이 등록한 코스도 받아요 (코스 상세 · 코스 후기 화면) */
+export async function fetchCourseInfo(id: number) {
+  return toCourse(await api<ServerCourse>('GET', `/api/courses/${id}`), false);
+}
+
+// 코스 상세에서 코스를 지우고 돌아갈 때, 코스 추천 탭이 띄울 안내 ("… 코스를 지웠어요")
+let courseNotice = '';
+export function setCourseNotice(message: string) {
+  courseNotice = message;
+}
+/** 안내를 꺼내고 비워요 (한 번만 뜨게) */
+export function takeCourseNotice() {
+  const message = courseNotice;
+  courseNotice = '';
+  return message;
+}
+
 // ───────── 저장한 코스 (내 정보 → 저장한 코스) ─────────
 
 /** 내가 저장한 코스 (최근에 저장한 것부터, 50개까지) */
 export async function fetchSavedCourses() {
   const page = await api<{ content: ServerCourse[] }>('GET', '/api/courses/saved?size=50');
-  return page.content.map(toCourse).filter((c): c is Course => c !== null);
+  return page.content.map((c) => toCourse(c)).filter((c): c is Course => c !== null);
 }
 
 /** 코스 저장하기(true) · 저장 취소(false) */

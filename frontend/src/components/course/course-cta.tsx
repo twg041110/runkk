@@ -25,6 +25,8 @@ export function CourseCta({ course }: { course: Course }) {
           <FriendsIcon color="#FFFFFF" size={20} />
           <Text style={styles.ctaDarkLabel}>친구와 함께</Text>
         </Pressable>
+        {/* 경로 없이 등록한 코스는 따라 달릴 길이 없어서 달리기 버튼을 숨겨요 */}
+        {course.route.length >= 2 && (
         <Pressable
           style={[styles.ctaButton, styles.ctaMain]}
           onPress={() => router.push({ pathname: '/run/course-detail', params: { id: String(course.id) } })}
@@ -32,6 +34,7 @@ export function CourseCta({ course }: { course: Course }) {
           <PlayIcon color={Palette.ink} size={16} />
           <Text style={styles.ctaMainLabel}>이 코스로 달리기</Text>
         </Pressable>
+        )}
       </View>
       <FriendInviteSheet
         visible={inviteOpen}

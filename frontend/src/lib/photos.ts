@@ -31,6 +31,19 @@ export async function pickPhotos(limit: number): Promise<{ uri: string; width: n
   return result.canceled ? [] : result.assets.slice(0, limit).map((a) => ({ uri: a.uri, width: a.width, height: a.height }));
 }
 
+/** 프로필 사진 한 장 고르기: 고른 뒤 정사각형으로 자르는 창이 떠요 (취소하면 null) */
+export async function pickProfilePhoto(): Promise<{ uri: string; width: number; height: number } | null> {
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    aspect: [1, 1],
+    quality: 1,
+  });
+  if (result.canceled) return null;
+  const a = result.assets[0];
+  return { uri: a.uri, width: a.width, height: a.height };
+}
+
 /** 이미 서버에 올라간 사진인지 ("/uploads/…") */
 export function isUploaded(photo: string) {
   return photo.startsWith('/uploads/');
@@ -41,12 +54,12 @@ export function photoUrl(photo: string) {
   return isUploaded(photo) ? `${API_URL}${photo}` : photo;
 }
 
-/** 폰 안 사진을 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요 */
-export async function uploadPhoto(photo: { uri: string; width: number; height: number }): Promise<string> {
+/** 폰 안 사진을 줄여서 서버에 올리고 "/uploads/…" 주소를 돌려줘요. longSide: 줄인 사진의 긴 쪽 (프로필 사진은 작게 올려요) */
+export async function uploadPhoto(photo: { uri: string; width: number; height: number }, longSide = LONG_SIDE): Promise<string> {
   const context = ImageManipulator.manipulate(photo.uri);
   // 긴 쪽만 정해 주면 다른 쪽은 비율대로 맞춰져요. 크기를 모르거나(0) 이미 작으면 그대로 둬요
-  if (Math.max(photo.width, photo.height) > LONG_SIDE) {
-    context.resize(photo.width >= photo.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
+  if (Math.max(photo.width, photo.height) > longSide) {
+    context.resize(photo.width >= photo.height ? { width: longSide } : { height: longSide });
   }
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });

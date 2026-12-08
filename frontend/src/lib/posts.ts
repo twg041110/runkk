@@ -45,6 +45,7 @@ type ServerDetail = ServerSummary & {
   imageUrls: string[];
   record: RunSummary | null;
   mine: boolean;
+  crewId: number | null;
 };
 
 type ServerComment = {
@@ -65,6 +66,7 @@ export type Post = {
   preview: string; // 목록에 보이는 본문 앞부분
   author: string;
   authorId: number;
+  authorPhoto: string | null; // 글쓴이 프로필 사진 (없으면 첫 글자 동그라미)
   place: string | null; // 달린 곳
   ago: string; // "10분 전"
   likes: number;
@@ -78,6 +80,7 @@ export type PostDetail = Post & {
   photos: string[]; // 사진 주소들 ("/uploads/…", 올린 순서)
   liked: boolean;
   mine: boolean; // 내가 쓴 글이면 ··· 메뉴에 수정 · 삭제
+  crewId: number | null; // 크루 모집 글이면 글쓴이의 크루 번호 (크루가 없거나 해체됐으면 null)
   record: RunSummary | null;
 };
 
@@ -86,6 +89,7 @@ export type Comment = {
   parentId: number | null; // 답글이면 원래 댓글 번호
   author: string; // 지운 댓글이면 빈 글자
   authorId: number | null; // 지운 댓글이면 null (프로필 보기에 써요)
+  authorPhoto: string | null;
   ago: string;
   text: string;
   deleted: boolean;
@@ -100,6 +104,7 @@ function toPost(s: ServerSummary): Post {
     preview: s.preview,
     author: s.author.nickname,
     authorId: s.author.memberId,
+    authorPhoto: s.author.profileImageUrl,
     place: s.runLocation,
     ago: timeAgo(s.createdAt),
     likes: s.likeCount,
@@ -130,7 +135,7 @@ export async function fetchPostPage(path: string, page: number, size: number): P
 
 export async function fetchPost(id: number): Promise<PostDetail> {
   const d = await api<ServerDetail>('GET', `/api/posts/${id}`);
-  return { ...toPost(d), content: d.content, photos: d.imageUrls ?? [], liked: d.liked, mine: d.mine, record: d.record };
+  return { ...toPost(d), content: d.content, photos: d.imageUrls ?? [], liked: d.liked, mine: d.mine, crewId: d.crewId ?? null, record: d.record };
 }
 
 export async function fetchComments(postId: number): Promise<Comment[]> {
@@ -144,6 +149,7 @@ export function toComment(c: ServerComment): Comment {
     parentId: c.parentId,
     author: c.author?.nickname ?? '',
     authorId: c.author?.memberId ?? null,
+    authorPhoto: c.author?.profileImageUrl ?? null,
     ago: timeAgo(c.createdAt),
     text: c.content,
     deleted: c.deleted,

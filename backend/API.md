@@ -158,7 +158,7 @@ cd backend
 | 방법 | 주소 | 설명 |
 |---|---|---|
 | GET | `/?board=&keyword=&sort=latest\|popular&period=today\|week\|all` 🔓 | 글 목록입니다. `popular`는 좋아요가 많은 순서입니다. `period`는 쓴 시각으로 거릅니다(`today` 오늘, `week` 이번 주 월요일부터, 없거나 `all`이면 전체. HOT 게시글에 씀). 내가 차단한 사람의 글은 빠집니다. |
-| GET | `/{postId}` 🔓 | 글 상세입니다. 부를 때마다 조회수가 1 오릅니다. |
+| GET | `/{postId}` 🔓 | 글 상세입니다. 부를 때마다 조회수가 1 오릅니다. 크루 모집 글(CREW_RECRUIT)이면 글쓴이가 글을 쓸 때 가입해 있던 크루 번호가 `crewId`로 옵니다(크루가 없었거나 해체됐으면 null). |
 | GET | `/me` | 내가 쓴 글입니다. |
 | POST | `/` | 글을 씁니다. 본문은 `{ boardType, title, content, runLocation?, recordId?, imageUrls? }`입니다. |
 | PUT / DELETE | `/{postId}` | 글을 고치거나 지웁니다. 쓴 사람만 할 수 있습니다. |

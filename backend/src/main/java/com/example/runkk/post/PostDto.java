@@ -23,7 +23,8 @@ public final class PostDto {
 
     public record Detail(Long postId, Post.BoardType boardType, String title, String content, List<String> imageUrls,
             String runLocation, MemberDto.Simple author, RunDto.Summary record, int viewCount, long likeCount,
-            long commentCount, boolean liked, boolean mine, LocalDateTime createdAt, LocalDateTime updatedAt) {
+            long commentCount, boolean liked, boolean mine, Long crewId, LocalDateTime createdAt,
+            LocalDateTime updatedAt) {
     }
 
     public record PostRequest(

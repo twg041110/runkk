@@ -2,7 +2,8 @@
  * 코스 추천 탭: 서버 요청 모음 (backend/API.md의 /api/courses)
  *
  * 러닝 시작 > 코스 정하기 화면이 쓰는 lib/courses.ts와 같은 서버 코스를 받아요.
- * 이 탭은 지도 경로 대신 별점 · 후기 · 저장 여부를 보여 줘서, 필요한 값이 달라 파일을 나눴어요.
+ * 이 탭 목록은 지도 경로 대신 별점 · 후기 수 · 저장 여부를 보여 줘서, 필요한 값이 달라 파일을 나눴어요.
+ * 코스 하나를 자세히 보는 화면(app/saved-courses/[id].tsx)은 lib/courses.ts로 받아요.
  *
  * 코스는 두 가지예요: 운영자가 backend의 courses.json에 적어 둔 코스(지도 경로 있음)와,
  * 회원이 이 탭에서 등록한 코스. 등록할 때 "내가 뛴 코스"를 고르면 그 길이 지도 경로로 같이 저장돼요.
@@ -31,53 +32,10 @@ export type CourseItem = {
   mine: boolean; // 내가 등록한 코스인지 (내 코스만 지울 수 있어요)
 };
 
-export type CourseReview = {
-  reviewId: number;
-  member: { nickname: string } | null;
-  rating: number;
-  content: string | null;
-  createdAt: number;
-  mine: boolean; // 내가 쓴 후기인지 (내 후기만 지울 수 있어요)
-};
-
-/** 상세 시트에서 더 받는 값 */
-export type CourseExtra = {
-  description: string | null;
-  beginnerTip: string | null;
-  reviewed: boolean;
-  reviews: CourseReview[];
-  route: { lat: number; lng: number }[]; // 지도에 그릴 길. 경로 없이 등록한 코스는 빈 목록
-};
-
-/** 서버 경로 글자 "[[위도, 경도], ...]" → 점 목록. 비어 있거나 모양이 이상하면 빈 목록 */
-function parseRoute(routeData: string | null) {
-  try {
-    const points = JSON.parse(routeData ?? '[]') as [number, number][];
-    return points.filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([lat, lng]) => ({ lat, lng }));
-  } catch {
-    return [];
-  }
-}
-
 /** 코스 목록 (한 번에 50개까지) */
 export async function fetchCourseItems() {
   const page = await api<{ content: CourseItem[] }>('GET', '/api/courses?size=50');
   return page.content;
-}
-
-/** 코스 하나의 설명 · 팁 · 후기 */
-export async function fetchCourseExtra(courseId: number): Promise<CourseExtra> {
-  const [detail, reviews] = await Promise.all([
-    api<{ description: string | null; beginnerTip: string | null; reviewed: boolean; routeData: string | null }>('GET', `/api/courses/${courseId}`),
-    api<{ content: (Omit<CourseReview, 'createdAt'> & { createdAt: string })[] }>('GET', `/api/courses/${courseId}/reviews?size=30`),
-  ]);
-  return {
-    description: detail.description,
-    beginnerTip: detail.beginnerTip,
-    reviewed: detail.reviewed,
-    route: parseRoute(detail.routeData),
-    reviews: reviews.content.map((r) => ({ ...r, createdAt: new Date(r.createdAt).getTime() })),
-  };
 }
 
 /** 코스 등록할 때 적는 값 */
@@ -120,9 +78,6 @@ export const addCourse = (form: NewCourse) =>
 
 /** 내가 등록한 코스 지우기 (후기 · 저장도 같이 지워져요) */
 export const removeCourse = (courseId: number) => api('DELETE', `/api/courses/${courseId}`);
-
-/** 저장 / 저장 취소 */
-export const setCourseSaved = (courseId: number, saved: boolean) => api(saved ? 'POST' : 'DELETE', `/api/courses/${courseId}/save`);
 
 /** 후기 쓰기 (한 코스에 한 번만. 글은 없어도 돼요) */
 export const addCourseReview = (courseId: number, rating: number, content: string) =>

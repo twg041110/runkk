@@ -214,10 +214,12 @@ export function PostPages({
   );
 }
 
-export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+/** 프로필 동그라미: 사진이 있으면 사진, 없으면 닉네임 첫 글자 */
+export function Avatar({ name, size = 36, photo }: { name: string; size?: number; photo?: string | null }) {
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: avatarColor(name) }]}>
       <Text style={[styles.avatarText, { fontSize: size * 0.4 }]}>{name.slice(0, 1)}</Text>
+      {photo ? <Image source={{ uri: photoUrl(photo) }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
     </View>
   );
 }
@@ -490,6 +492,7 @@ const styles = StyleSheet.create({
     color: Palette.alert,
   },
   avatar: {
+    overflow: 'hidden', // 프로필 사진이 동그라미 밖으로 나가지 않게
     alignItems: 'center',
     justifyContent: 'center',
   },
