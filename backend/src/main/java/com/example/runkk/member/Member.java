@@ -96,6 +96,10 @@ public class Member {
 
     private LocalDateTime lastLoginAt;
 
+    /** 푸시 알림을 받을 폰 주소 (Expo 푸시 토큰). 로그인한 폰이 알려 주고, 로그아웃하면 지운다 */
+    @Column(length = 200)
+    private String pushToken;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime createdAt;

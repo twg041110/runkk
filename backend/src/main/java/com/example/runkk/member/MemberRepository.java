@@ -19,5 +19,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     boolean existsByProfileImageUrl(String profileImageUrl);
 
+    List<Member> findByPushToken(String pushToken);
+
     List<Member> findTop20ByNicknameContainingAndStatusOrderByNicknameAsc(String nickname, Member.Status status);
 }

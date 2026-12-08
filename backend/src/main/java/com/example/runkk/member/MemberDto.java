@@ -98,4 +98,8 @@ public final class MemberDto {
             LocalTime quietStart, LocalTime quietEnd, Boolean quietTimeOff, MemberSettings.DistanceUnit distanceUnit,
             Boolean voiceGuide, Boolean autoPause, Boolean keepScreenOn, Boolean shareRunLocation) {
     }
+
+    /** 푸시 토큰 저장 (예: ExponentPushToken[xxxx]) */
+    public record PushTokenRequest(@NotBlank @Size(max = 200) String token) {
+    }
 }
