@@ -5,7 +5,7 @@
  * - 위: 뒤로 · "코스 후기"
  * - 요약 카드: 별점 평균 · 별 5개 · "후기 N개" + 별점별(5~1점) 막대와 개수
  * - 정렬: 최신순 · 별점 높은순 · 별점 낮은순 (별점이 같으면 최근 후기 먼저)
- * - 후기 목록: 첫 글자 동그라미 · 닉네임 · 별점 · "4일 전" · 글
+ * - 후기 목록: 첫 글자 동그라미 · 닉네임 · 별점 · "4일 전" · 글. 남의 후기는 오른쪽 "신고"(이유 고르기, 로그인한 사람만)
  *   별점만 남긴 후기(글 없음)는 평균 · 막대 · 개수에는 넣고, 목록에는 안 보여요 (코스 상세와 같은 기준)
  *   Figma의 레벨 배지(초급 러너 등)는 서버가 후기에 레벨을 주지 않고, 거의 모두 초급이라 뺐어요
  * - 아래: [친구와 함께] · [이 코스로 달리기] (components/course/course-cta.tsx)
@@ -20,6 +20,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChevronLeftIcon, StarIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
+import { useLoginGate } from '@/components/common/login-sheet';
+import { useReport } from '@/components/common/report-sheet';
+import { Toast } from '@/components/common/toast';
 import { Chips } from '@/components/community/parts';
 import { CourseCta } from '@/components/course/course-cta';
 import { avatarColor } from '@/constants/community';
@@ -67,6 +70,9 @@ export default function CourseReviewsScreen() {
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
   const [sort, setSort] = useState<Sort>('latest');
+  const [notice, setNotice] = useState(''); // 아래 안내 (신고 결과)
+  const gate = useLoginGate();
+  const report = useReport(setNotice); // 후기 신고 (이유 고르기 시트)
 
   useEffect(() => {
     let cancelled = false;
@@ -144,6 +150,16 @@ export default function CourseReviewsScreen() {
                       <Text style={styles.reviewName}>{r.member.nickname}</Text>
                       <Stars rating={r.rating} size={11} />
                       <Text style={styles.reviewAgo}>{ago(r.createdAt)}</Text>
+                      {!r.mine && (
+                        <Pressable
+                          style={styles.reportButton}
+                          onPress={() => gate.check() && report.open('COURSE_REVIEW', r.reviewId)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${r.member.nickname}님 후기 신고`}>
+                          <Text style={styles.reportText}>신고</Text>
+                        </Pressable>
+                      )}
                     </View>
                     <Text style={styles.reviewText}>{r.content}</Text>
                   </View>
@@ -155,6 +171,9 @@ export default function CourseReviewsScreen() {
       )}
 
       {course && <CourseCta course={course} />}
+      {report.sheet}
+      {gate.sheet}
+      <Toast message={notice} onHide={() => setNotice('')} bottom={insets.bottom + 100} />
     </View>
   );
 }
@@ -298,6 +317,14 @@ const styles = StyleSheet.create({
   },
   reviewAgo: {
     fontSize: 11,
+    color: Palette.hint,
+  },
+  reportButton: {
+    marginLeft: 'auto',
+  },
+  reportText: {
+    fontSize: 11,
+    fontWeight: '600',
     color: Palette.hint,
   },
   reviewText: {

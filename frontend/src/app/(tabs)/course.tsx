@@ -28,6 +28,7 @@ import { Choice, EmptyState, Field, FormSheet, PrimaryButton, SectionHeader, Sma
 import { Palette } from '@/constants/theme';
 import { useServerData } from '@/hooks/use-server-data';
 import { errorMessage } from '@/lib/api';
+import { CONTENT_REPORT_REASONS, sendReport } from '@/lib/report';
 import {
   addCourse,
   addCourseReview,
@@ -361,6 +362,18 @@ function CourseDetail({ course, onToast, onChanged, needLogin, onClose }: Detail
   const [rating, setRating] = useState(0); // 0이면 아직 안 고름
   const [content, setContent] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false); // "코스 지우기"를 한 번 눌렀는지
+  const [reportFor, setReportFor] = useState<number | null>(null); // 신고 이유를 고르는 중인 후기 번호
+
+  // 후기 신고: 이유를 누르면 바로 보내요. 같은 후기를 또 신고하면 서버가 알려 줘요
+  const reportReview = async (reviewId: number, reason: string) => {
+    setReportFor(null);
+    try {
+      await sendReport('COURSE_REVIEW', reviewId, reason);
+      onToast('신고했어요. 확인 후 조치할게요.');
+    } catch (e) {
+      onToast(errorMessage(e));
+    }
+  };
 
   const loadExtra = () =>
     fetchCourseExtra(course.courseId)
@@ -505,7 +518,28 @@ function CourseDetail({ course, onToast, onChanged, needLogin, onClose }: Detail
                     accessibilityLabel="내 후기 지우기">
                     <Text style={styles.deleteText}>지우기</Text>
                   </Pressable>
-                ) : null}
+                ) : reportFor === r.reviewId ? (
+                  // 시트 안이라 창을 하나 더 띄우지 않고, 후기 바로 아래에 이유를 펼쳐요
+                  <View style={styles.reportReasons}>
+                    {CONTENT_REPORT_REASONS.map((reason) => (
+                      <Pressable key={reason} onPress={() => reportReview(r.reviewId, reason)} hitSlop={4} accessibilityRole="button">
+                        <Text style={styles.reportReason}>{reason}</Text>
+                      </Pressable>
+                    ))}
+                    <Pressable onPress={() => setReportFor(null)} hitSlop={4} accessibilityRole="button">
+                      <Text style={styles.deleteText}>취소</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={() => needLogin() && setReportFor(r.reviewId)}
+                    hitSlop={8}
+                    style={styles.reviewDelete}
+                    accessibilityRole="button"
+                    accessibilityLabel="후기 신고">
+                    <Text style={styles.deleteText}>신고</Text>
+                  </Pressable>
+                )}
               </View>
             ))
           )}
@@ -773,6 +807,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: Palette.hint,
+  },
+  reportReasons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    columnGap: 14,
+    rowGap: 8,
+  },
+  reportReason: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Palette.ink,
+    textDecorationLine: 'underline',
   },
   errorText: {
     fontSize: 13,

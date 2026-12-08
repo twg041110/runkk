@@ -94,6 +94,11 @@ public final class CrewRepositories {
         @Modifying(flushAutomatically = true, clearAutomatically = true)
         @Query("delete from MeetupAttendance a where a.meetup.meetupId in :ids")
         void deleteByMeetups(@Param("ids") Collection<Long> meetupIds);
+
+        /** 크루에서 나간(내보낸) 사람의 참석 표시 지우기 */
+        @Modifying
+        @Query("delete from MeetupAttendance a where a.meetup.meetupId in :ids and a.member.memberId = :memberId")
+        void deleteByMeetupsAndMember(@Param("ids") Collection<Long> meetupIds, @Param("memberId") Long memberId);
     }
 
     public interface CrewNoticeRepository extends JpaRepository<CrewNotice, Long> {

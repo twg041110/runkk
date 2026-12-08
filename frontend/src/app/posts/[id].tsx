@@ -5,7 +5,8 @@
  * - 사진은 옆으로 밀어서 한 장씩 봐요. 오른쪽 위에 "1/3" (PhotoPager)
  * - 하트를 누르면 좋아요 / 취소
  * - 크루 모집 글이면 본문 아래 "크루 가입하러 가기" (크루 탭으로)
- * - 댓글 목록: 답글은 원래 댓글 아래에 들여 써요. 댓글의 "답글"을 누르면 그 댓글에 답글을 달고, 내 댓글은 "삭제"할 수 있어요
+ * - 댓글 목록: 답글은 원래 댓글 아래에 들여 써요. 댓글의 "답글"을 누르면 그 댓글에 답글을 달고, 내 댓글은 "삭제", 남의 댓글은 "신고"할 수 있어요
+ * - 글쓴이 · 댓글 쓴 사람의 사진이나 이름을 누르면 그 사람 프로필(app/member/[id].tsx)
  * - 오른쪽 위 ··· 메뉴: 내 글이면 수정 · 삭제, 다른 사람 글이면 신고 · 차단
  * - 계정 없이 들어왔으면 읽기만 돼요. 좋아요 · 댓글 · 메뉴를 누르면 "로그인이 필요해요" 시트가 떠요
  * - 키보드가 올라오면 아래 댓글 입력칸이 키보드 바로 위로 올라와요 (useKeyboardBottom)
@@ -15,7 +16,7 @@
  *   글 삭제 DELETE /api/posts/{id}, 신고 POST /api/reports, 차단 POST /api/blocks/{회원 번호}
  */
 import { Image } from 'expo-image';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +26,7 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ArrowRightIcon, CloseIcon, HeartIcon, MoreIcon } from '@/components/common/icons';
 import { LoadState } from '@/components/common/load-state';
 import { useLoginGate } from '@/components/common/login-sheet';
+import { useReport } from '@/components/common/report-sheet';
 import { Toast } from '@/components/common/toast';
 import { Avatar, TopBar } from '@/components/community/parts';
 import { findBoard } from '@/constants/community';
@@ -61,6 +63,10 @@ export default function PostScreen() {
   const [reportSheet, setReportSheet] = useState(false);
   const [confirm, setConfirm] = useState<'deletePost' | 'block' | Comment | null>(null); // 확인 팝업
   const [notice, setNotice] = useState(''); // 아래 안내 (Toast)
+  const commentReport = useReport(setNotice); // 댓글 신고 (이유 고르기 시트)
+
+  // 글쓴이 · 댓글 쓴 사람 프로필 열기
+  const openProfile = (memberId: number) => router.push(`/member/${memberId}` as Href);
 
   // 화면이 보일 때마다 (처음 + 수정하고 돌아왔을 때) 글과 댓글을 받아요
   useFocusEffect(
@@ -169,11 +175,17 @@ export default function PostScreen() {
 
   const renderComment = (c: Comment, reply: boolean) => (
     <View key={c.id} style={[styles.comment, reply && styles.reply]}>
-      {c.deleted ? <View style={styles.deletedAvatar} /> : <Avatar name={c.author} size={reply ? 28 : 32} />}
+      {c.deleted ? (
+        <View style={styles.deletedAvatar} />
+      ) : (
+        <Pressable onPress={() => c.authorId !== null && openProfile(c.authorId)} accessibilityRole="button" accessibilityLabel={`${c.author} 프로필 보기`}>
+          <Avatar name={c.author} size={reply ? 28 : 32} />
+        </Pressable>
+      )}
       <View style={styles.commentText}>
         {!c.deleted && (
           <Text style={styles.commentAuthor}>
-            {c.author} <Text style={styles.commentAgo}>{c.ago}</Text>
+            <Text onPress={() => c.authorId !== null && openProfile(c.authorId)}>{c.author}</Text> <Text style={styles.commentAgo}>{c.ago}</Text>
           </Text>
         )}
         <Text style={[styles.commentBody, c.deleted && styles.deletedText]}>{c.text}</Text>
@@ -188,6 +200,11 @@ export default function PostScreen() {
             {c.mine && (
               <Pressable onPress={() => setConfirm(c)} hitSlop={6} accessibilityRole="button" accessibilityLabel="내 댓글 삭제">
                 <Text style={styles.commentAction}>삭제</Text>
+              </Pressable>
+            )}
+            {!c.mine && (
+              <Pressable onPress={() => gate.check() && commentReport.open('COMMENT', c.id)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${c.author}님 댓글 신고`}>
+                <Text style={styles.commentAction}>신고</Text>
               </Pressable>
             )}
           </View>
@@ -209,13 +226,13 @@ export default function PostScreen() {
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
-          <View style={styles.author}>
+          <Pressable style={styles.author} onPress={() => openProfile(post.authorId)} accessibilityRole="button" accessibilityLabel={`${post.author} 프로필 보기`}>
             <Avatar name={post.author} />
             <View style={styles.authorText}>
               <Text style={styles.authorName}>{post.author}</Text>
               <Text style={styles.authorMeta}>{[post.place, post.ago].filter(Boolean).join(' · ')}</Text>
             </View>
-          </View>
+          </Pressable>
           <Text style={styles.title}>{post.title}</Text>
           <Text style={styles.body}>{post.content}</Text>
           {post.photos.length > 0 && <PhotoPager photos={post.photos} />}
@@ -290,6 +307,8 @@ export default function PostScreen() {
           </Pressable>
         </View>
       </View>
+
+      {commentReport.sheet}
 
       {/* ··· 메뉴 */}
       <BottomSheet visible={menu} onClose={() => setMenu(false)}>

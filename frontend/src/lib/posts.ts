@@ -85,6 +85,7 @@ export type Comment = {
   id: number;
   parentId: number | null; // 답글이면 원래 댓글 번호
   author: string; // 지운 댓글이면 빈 글자
+  authorId: number | null; // 지운 댓글이면 null (프로필 보기에 써요)
   ago: string;
   text: string;
   deleted: boolean;
@@ -142,6 +143,7 @@ export function toComment(c: ServerComment): Comment {
     id: c.commentId,
     parentId: c.parentId,
     author: c.author?.nickname ?? '',
+    authorId: c.author?.memberId ?? null,
     ago: timeAgo(c.createdAt),
     text: c.content,
     deleted: c.deleted,

@@ -1,35 +1,53 @@
 /**
- * 크루 상세 — 크루 탭 맨 위 검은 크루 칸을 누르면 열려요 (주소: /crew/info)
+ * 크루 상세 (주소: /crew/info)
  *
  * 파일 이름을 index.tsx로 하면 주소가 /crew가 돼서 크루 탭((tabs)/crew.tsx)과 겹쳐요. 그래서 info.tsx예요
  *
- * 내가 가입한 크루의 정보를 자세히 보여 줘요.
+ * 두 군데에서 열려요.
+ * 1. 내 크루: 크루 탭 맨 위 검은 크루 칸을 누르면 (주소에 번호 없음)
+ * 2. 가입 전 크루: 크루 탭 "멤버를 모집하는 크루" 줄을 누르면 (/crew/info?id=크루번호). 아래에 가입 버튼이 붙어요
+ *
  * - 검은 칸: 이름 · 인원 · 소개 · 태그
  * - 정보: 지역, 가입 방식, 크루장, 모이는 요일 · 시간 · 곳, 평균 페이스 (크루가 정해 둔 것만)
- * - 멤버 목록: 크루장이 맨 위
+ * - 멤버 목록: 크루장이 맨 위. 줄을 누르면 그 사람 프로필(app/member/[id].tsx)
+ * - 크루장에게만: 멤버 줄 오른쪽 "관리" → 크루장 넘기기 · 내보내기
  *
  * 정보 수정 · 해체 · 탈퇴는 크루 탭에서 해요.
  */
 import { Image } from 'expo-image';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BottomSheet } from '@/components/common/bottom-sheet';
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { ScreenHeader } from '@/components/common/screen-header';
+import { Toast } from '@/components/common/toast';
 import { DetailState, InfoRow } from '@/components/crew/detail-parts';
 import { Palette } from '@/constants/theme';
 import { useServerData } from '@/hooks/use-server-data';
-import { fetchCrewMembers, type CrewMemberItem } from '@/lib/crew-detail';
-import { fetchCrewScreen } from '@/lib/crews';
+import { errorMessage } from '@/lib/api';
+import {
+  fetchCrewInfo,
+  fetchCrewMembers,
+  handOverLeader,
+  kickMember,
+  setCrewNotice,
+  type CrewMemberItem,
+} from '@/lib/crew-detail';
+import { joinCrew } from '@/lib/crews';
 
 export default function CrewDetailScreen() {
   const insets = useSafeAreaInsets();
-  const { data, loading, error } = useServerData(fetchCrewScreen);
-  const detail = data && data.state !== 'none' ? data.crew : null;
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  // 주소에 번호가 있으면 그 크루(가입 전에 둘러보기), 없으면 내 크루
+  const { data: detail, loading, error, reload } = useServerData(() => fetchCrewInfo(id ? Number(id) : undefined));
   const crewId = detail?.crew.crewId;
 
   // 멤버 목록은 크루 번호를 알고 난 뒤에 따로 받아요. null이면 아직 못 받은 것
   const [members, setMembers] = useState<CrewMemberItem[] | null>(null);
+  const [membersTick, setMembersTick] = useState(0); // 내보내기 · 넘기기 뒤에 1씩 늘려서 다시 받아요
   useEffect(() => {
     if (crewId == null) return;
     let alive = true; // 화면을 떠난 뒤에 도착한 결과는 버려요
@@ -39,7 +57,12 @@ export default function CrewDetailScreen() {
     return () => {
       alive = false;
     };
-  }, [crewId]);
+  }, [crewId, membersTick]);
+
+  const [toast, setToast] = useState('');
+  const [busy, setBusy] = useState(false); // 가입 · 내보내기 · 넘기기를 보내는 중 (두 번 눌리지 않게)
+  const [managing, setManaging] = useState<CrewMemberItem | null>(null); // "관리" 시트를 연 멤버
+  const [confirm, setConfirm] = useState<{ kind: 'kick' | 'handOver'; target: CrewMemberItem } | null>(null);
 
   if (!detail) {
     return (
@@ -54,10 +77,56 @@ export default function CrewDetailScreen() {
   const pace = crew.avgPaceSec ? `${Math.floor(crew.avgPaceSec / 60)}'${String(crew.avgPaceSec % 60).padStart(2, '0')}"/km` : '';
   const when = [crew.meetingDays, crew.meetingTime?.slice(0, 5)].filter(Boolean).join(' ');
 
+  // 아직 이 크루 사람이 아니면(가입도 신청도 안 함) 아래에 가입 버튼을 붙여요
+  const outsider = detail.myStatus !== 'JOINED' && detail.myStatus !== 'PENDING';
+  const full = crew.memberCount >= crew.maxMembers;
+  const joinLabel = !crew.recruiting ? '지금은 모집하지 않아요' : full ? '정원이 다 찼어요' : crew.joinType === 'AUTO' ? '가입하기' : '가입 신청하기';
+  const canJoin = crew.recruiting && !full;
+
+  // 가입하기: 성공하면 크루 탭으로 돌아가서 안내를 띄워요. 조건(러닝 5번 등)이 안 맞으면 서버가 준 이유를 보여 줘요
+  const join = async () => {
+    if (busy || !canJoin) return;
+    setBusy(true);
+    try {
+      await joinCrew(crew.crewId);
+      setCrewNotice(crew.joinType === 'AUTO' ? `${crew.name}에 가입했어요` : `${crew.name}에 가입을 신청했어요`);
+      router.back();
+    } catch (e) {
+      setToast(errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  // 크루장이 하는 일: 내보내기 · 크루장 넘기기. 끝나면 크루 정보와 멤버 목록을 다시 받아요
+  const manage = async () => {
+    if (!confirm || busy) return;
+    const { kind, target } = confirm;
+    setConfirm(null);
+    setBusy(true);
+    try {
+      if (kind === 'kick') await kickMember(crew.crewId, target.crewMemberId);
+      else await handOverLeader(crew.crewId, target.crewMemberId);
+      setToast(kind === 'kick' ? `${target.member.nickname} 님을 내보냈어요` : `${target.member.nickname} 님이 크루장이 됐어요`);
+      await reload();
+      setMembersTick((n) => n + 1);
+    } catch (e) {
+      setToast(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 시트를 닫고 확인 팝업을 띄워요
+  const ask = (kind: 'kick' | 'handOver') => {
+    if (!managing) return;
+    setConfirm({ kind, target: managing });
+    setManaging(null);
+  };
+
   return (
     <View style={styles.screen}>
       <ScreenHeader title="크루 정보" />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + (outsider ? 0 : insets.bottom) }]}>
         <View style={styles.banner}>
           <Text style={styles.name}>{crew.name}</Text>
           <View style={styles.countRow}>
@@ -87,20 +156,76 @@ export default function CrewDetailScreen() {
           ) : (
             members.map((m) => (
               <View key={m.crewMemberId} style={styles.member}>
-                <View style={styles.avatar}>
-                  {m.member.profileImageUrl ? (
-                    <Image source={m.member.profileImageUrl} style={StyleSheet.absoluteFill} contentFit="cover" />
-                  ) : (
-                    <Text style={styles.avatarText}>{m.member.nickname.slice(0, 1)}</Text>
-                  )}
-                </View>
-                <Text style={styles.memberName}>{m.member.nickname}</Text>
-                {m.role === 'LEADER' ? <Text style={styles.leader}>크루장</Text> : null}
+                {/* 사진 · 이름 쪽을 누르면 그 사람 프로필 */}
+                <Pressable
+                  style={styles.memberWho}
+                  onPress={() => router.push(`/member/${m.member.memberId}` as Href)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${m.member.nickname} 프로필 보기`}>
+                  <View style={styles.avatar}>
+                    {m.member.profileImageUrl ? (
+                      <Image source={m.member.profileImageUrl} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    ) : (
+                      <Text style={styles.avatarText}>{m.member.nickname.slice(0, 1)}</Text>
+                    )}
+                  </View>
+                  <Text style={styles.memberName}>{m.member.nickname}</Text>
+                </Pressable>
+                {m.role === 'LEADER' ? (
+                  <Text style={styles.leader}>크루장</Text>
+                ) : detail.iAmLeader ? (
+                  <Pressable onPress={() => setManaging(m)} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${m.member.nickname} 관리`}>
+                    <Text style={styles.manage}>관리</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ))
           )}
         </View>
       </ScrollView>
+
+      {outsider ? (
+        <View style={[styles.footer, { paddingBottom: 12 + insets.bottom }]}>
+          <Pressable
+            style={[styles.join, !canJoin && styles.joinOff]}
+            onPress={join}
+            disabled={!canJoin}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canJoin }}>
+            <Text style={[styles.joinText, !canJoin && styles.joinTextOff]}>{joinLabel}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* 크루장이 멤버 줄의 "관리"를 누르면 */}
+      <BottomSheet visible={managing !== null} onClose={() => setManaging(null)}>
+        <Text style={styles.sheetTitle}>{managing?.member.nickname ?? ''} 님</Text>
+        <Pressable style={styles.sheetRow} onPress={() => ask('handOver')} accessibilityRole="button">
+          <Text style={styles.sheetLabel}>크루장 넘기기</Text>
+        </Pressable>
+        <Pressable style={styles.sheetRow} onPress={() => ask('kick')} accessibilityRole="button">
+          <Text style={[styles.sheetLabel, styles.danger]}>크루에서 내보내기</Text>
+        </Pressable>
+      </BottomSheet>
+
+      <ConfirmDialog
+        visible={confirm !== null}
+        title={
+          confirm?.kind === 'kick'
+            ? `${confirm.target.member.nickname} 님을 내보낼까요?`
+            : `${confirm?.target.member.nickname ?? ''} 님에게 크루장을 넘길까요?`
+        }
+        message={
+          confirm?.kind === 'kick'
+            ? '모임 참석 표시도 함께 지워져요. 다시 들어오려면 가입을 새로 해야 해요.'
+            : '넘기고 나면 나는 일반 멤버가 되고, 모임 · 공지 관리와 가입 승인은 새 크루장이 해요.'
+        }
+        confirmLabel={confirm?.kind === 'kick' ? '내보내기' : '넘기기'}
+        danger={confirm?.kind === 'kick'}
+        onConfirm={manage}
+        onCancel={() => setConfirm(null)}
+      />
+      <Toast message={toast} onHide={() => setToast('')} bottom={(outsider ? 88 : 24) + insets.bottom} />
     </View>
   );
 }
@@ -170,6 +295,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  memberWho: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     paddingVertical: 10,
   },
   avatar: {
@@ -196,5 +327,52 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Palette.muted,
+  },
+  manage: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Palette.muted,
+    textDecorationLine: 'underline',
+  },
+  footer: {
+    paddingTop: 12,
+    paddingHorizontal: 20,
+    borderTopWidth: 1,
+    borderTopColor: Palette.border,
+    backgroundColor: Palette.background,
+  },
+  join: {
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderRadius: 14,
+    backgroundColor: Palette.ink,
+  },
+  joinOff: {
+    backgroundColor: Palette.border,
+  },
+  joinText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Palette.surface,
+  },
+  joinTextOff: {
+    color: Palette.muted,
+  },
+  sheetTitle: {
+    marginBottom: 4,
+    fontSize: 18,
+    fontWeight: '700',
+    color: Palette.ink,
+  },
+  sheetRow: {
+    paddingVertical: 16,
+  },
+  sheetLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Palette.ink,
+  },
+  danger: {
+    color: Palette.alert,
   },
 });

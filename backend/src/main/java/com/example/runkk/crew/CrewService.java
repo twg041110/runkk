@@ -215,6 +215,36 @@ public class CrewService {
         cm.setJoinStatus(CrewMember.JoinStatus.LEFT);
     }
 
+    /** 멤버 내보내기 (크루장만). 크루장 자신은 내보낼 수 없다. 그 사람의 참석 표시도 같이 지운다 */
+    @Transactional
+    public void removeMember(Long me, Long crewId, Long crewMemberId) {
+        get(crewId);
+        requireLeader(me, crewId);
+        CrewMember cm = joinedMember(crewId, crewMemberId);
+        if (cm.isLeader()) {
+            throw ApiException.badRequest("크루장은 내보낼 수 없어요.");
+        }
+        List<Long> meetupIds = meetups.findIdsByCrew(crewId);
+        if (!meetupIds.isEmpty()) {
+            attendances.deleteByMeetupsAndMember(meetupIds, cm.getMember().getMemberId());
+        }
+        cm.setJoinStatus(CrewMember.JoinStatus.LEFT);
+    }
+
+    /** 크루장 넘기기 (크루장만). 넘겨받는 사람이 크루장이 되고, 나는 일반 멤버가 된다 */
+    @Transactional
+    public CrewDto.MemberItem handOver(Long me, Long crewId, Long crewMemberId) {
+        get(crewId);
+        CrewMember mine = requireLeader(me, crewId);
+        CrewMember next = joinedMember(crewId, crewMemberId);
+        if (next.isLeader()) {
+            throw ApiException.badRequest("이미 크루장이에요.");
+        }
+        mine.setRole(CrewMember.Role.MEMBER);
+        next.setRole(CrewMember.Role.LEADER);
+        return CrewDto.MemberItem.of(next);
+    }
+
     @Transactional
     public CrewDto.MemberItem approve(Long me, Long crewId, Long crewMemberId) {
         Crew c = get(crewId);
@@ -282,6 +312,33 @@ public class CrewService {
         return toMeetups(me, List.of(m)).get(0);
     }
 
+    /** 모임 고치기 (크루장만): 시간 · 장소 · 이름 */
+    @Transactional
+    public CrewDto.Meetup updateMeetup(Long me, Long meetupId, CrewDto.MeetupRequest req) {
+        CrewMeetup m = meetups.findById(meetupId).orElseThrow(() -> ApiException.notFound("모임을 찾을 수 없어요."));
+        requireLeader(me, m.getCrew().getCrewId());
+        m.setRunAt(req.runAt());
+        m.setMeetingPlace(blankToNull(req.meetingPlace()));
+        if (req.meetingLat() != null && req.meetingLng() != null) {
+            m.setMeetingLat(req.meetingLat());
+            m.setMeetingLng(req.meetingLng());
+        }
+        m.setDescription(req.description());
+        return toMeetups(me, List.of(m)).get(0);
+    }
+
+    /** 모임에 참석 / 불참을 표시한 사람들 (크루 멤버만 본다). 참석이 먼저, 그다음 닉네임 순 */
+    public List<CrewDto.Attendee> attendees(Long me, Long meetupId) {
+        CrewMeetup m = meetups.findById(meetupId).orElseThrow(() -> ApiException.notFound("모임을 찾을 수 없어요."));
+        requireJoined(me, m.getCrew().getCrewId());
+        return attendances.findByMeetups(List.of(meetupId)).stream()
+                .filter(a -> a.getMember().isActive())
+                .sorted(java.util.Comparator.comparing((MeetupAttendance a) -> a.getStatus() != MeetupAttendance.Status.ATTENDING)
+                        .thenComparing(a -> a.getMember().getNickname()))
+                .map(a -> new CrewDto.Attendee(MemberDto.Simple.of(a.getMember()), a.getStatus()))
+                .toList();
+    }
+
     /** 모임 지우기 (크루장만). 참석 표시를 같이 지우고, 이 모임에 이어 둔 러닝 기록은 남기고 연결만 끊는다 */
     @Transactional
     public void deleteMeetup(Long me, Long meetupId) {
@@ -311,6 +368,16 @@ public class CrewService {
         n.setContent(req.content().trim());
         notices.save(n);
         notifyMembers(crewId, me, Notification.Type.CREW_NOTICE, c.getName() + " 공지", n.getTitle(), crewId);
+        return CrewDto.Notice.of(n);
+    }
+
+    /** 공지 고치기 (크루장만) */
+    @Transactional
+    public CrewDto.Notice updateNotice(Long me, Long noticeId, CrewDto.NoticeRequest req) {
+        CrewNotice n = notices.findById(noticeId).orElseThrow(() -> ApiException.notFound("공지를 찾을 수 없어요."));
+        requireLeader(me, n.getCrew().getCrewId());
+        n.setTitle(req.title().trim());
+        n.setContent(req.content().trim());
         return CrewDto.Notice.of(n);
     }
 
@@ -374,6 +441,14 @@ public class CrewService {
         return crewMembers.findByCrewCrewIdAndMemberMemberId(crewId, me)
                 .filter(cm -> cm.getJoinStatus() == CrewMember.JoinStatus.JOINED)
                 .orElseThrow(() -> ApiException.forbidden("크루 멤버만 할 수 있어요."));
+    }
+
+    /** 이 크루에 가입해 있는 멤버 한 명 */
+    private CrewMember joinedMember(Long crewId, Long crewMemberId) {
+        return crewMembers.findById(crewMemberId)
+                .filter(found -> found.getCrew().getCrewId().equals(crewId))
+                .filter(found -> found.getJoinStatus() == CrewMember.JoinStatus.JOINED)
+                .orElseThrow(() -> ApiException.notFound("크루 멤버를 찾을 수 없어요."));
     }
 
     private CrewMember pendingRequest(Long crewId, Long crewMemberId) {

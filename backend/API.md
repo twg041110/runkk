@@ -140,10 +140,15 @@ cd backend
 | DELETE | `/{crewId}/members/me` | 크루를 탈퇴하거나 가입 신청을 취소합니다. 크루장은 탈퇴할 수 없습니다. |
 | GET | `/{crewId}/members?status=PENDING` | 멤버 목록입니다. `status=PENDING`을 붙이면 가입 신청 목록이 오고, 이건 크루장만 볼 수 있습니다. |
 | PATCH | `/{crewId}/members/{crewMemberId}/approve`, `/reject` | 가입 신청을 승인하거나 거절합니다. 크루장만 할 수 있습니다. |
+| DELETE | `/{crewId}/members/{crewMemberId}` | 멤버를 내보냅니다. 크루장만 할 수 있고 크루장 자신은 안 됩니다. 그 사람의 참석 표시도 지워집니다. |
+| PATCH | `/{crewId}/members/{crewMemberId}/leader` | 크루장을 넘깁니다. 넘겨받은 사람이 크루장이 되고 나는 일반 멤버가 됩니다(그 뒤에는 탈퇴할 수 있습니다). |
 | GET / POST | `/{crewId}/meetups` | 다가오는 모임을 보거나 모임을 만듭니다. 만드는 건 크루장만 할 수 있습니다. |
+| PUT | `/meetups/{meetupId}` | 모임을 고칩니다(본문은 만들 때와 같음). 크루장만 할 수 있습니다. |
+| GET | `/meetups/{meetupId}/attendees` | 참석 / 불참을 표시한 사람들입니다(`[{ member, status }]`, 참석이 먼저). 크루 멤버만 볼 수 있습니다. |
 | DELETE | `/meetups/{meetupId}` | 모임을 지웁니다. 크루장만 할 수 있습니다. 참석 표시도 같이 지워지고, 그 모임에 이어 둔 러닝 기록은 남습니다. |
 | PUT | `/meetups/{meetupId}/attendance` | 참석 여부를 정합니다. 본문은 `{ status: ATTENDING\|ABSENT }`입니다. |
 | GET / POST | `/{crewId}/notices` | 공지를 보거나 씁니다. 쓰는 건 크루장만 할 수 있습니다. |
+| PUT | `/notices/{noticeId}` | 공지를 고칩니다(본문은 쓸 때와 같음). 크루장만 할 수 있습니다. |
 | DELETE | `/notices/{noticeId}` | 공지를 지웁니다. 크루장만 할 수 있습니다. |
 
 ## 커뮤니티 `/api/posts`
