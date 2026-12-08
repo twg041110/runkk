@@ -58,7 +58,8 @@ export type Meetup = {
   attending: boolean | null; // 내 참석 여부. null이면 아직 안 정함
 };
 
-export type CrewNotice = { noticeId: number; title: string; content: string; createdAt: number };
+/** writer: 공지를 쓴 사람 (공지 상세에서 보여 줘요) */
+export type CrewNotice = { noticeId: number; title: string; content: string; createdAt: number; writer?: MemberSimple | null };
 
 /** 가입 신청한 사람 (크루장만 봐요) */
 export type CrewApplicant = { crewMemberId: number; member: MemberSimple };
@@ -87,7 +88,7 @@ export async function fetchCrewScreen(): Promise<CrewScreenData> {
   const id = my.crew.crew.crewId;
   const [meetups, notices, applicants] = await Promise.all([
     api<ServerMeetup[]>('GET', `/api/crews/${id}/meetups`),
-    api<{ content: { noticeId: number; title: string; content: string; createdAt: string }[] }>('GET', `/api/crews/${id}/notices?size=30`),
+    api<{ content: { noticeId: number; title: string; content: string; createdAt: string; writer?: MemberSimple | null }[] }>('GET', `/api/crews/${id}/notices?size=30`),
     // 가입 신청 목록은 크루장만 볼 수 있어요
     my.crew.iAmLeader ? api<CrewApplicant[]>('GET', `/api/crews/${id}/members?status=PENDING`) : Promise.resolve([]),
   ]);

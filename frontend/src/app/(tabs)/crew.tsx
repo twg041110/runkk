@@ -6,16 +6,17 @@
  *    - 남의 크루에 가입하려면 1km 이상 러닝 기록이 5번 필요해요 (서버 규칙). 모자라면 몇 번 남았는지 알려 줘요
  * 2. 가입 신청을 보내고 기다리는 중: 신청한 크루와 "신청 취소"
  * 3. 가입한 크루가 있을 때
- *    - 맨 위 검정 칸: 크루 이름, 지역, 가입 방식, 인원, 소개, 태그
- *    - 다가오는 모임: 모임마다 참석 / 불참을 골라요
- *    - 공지: 최근에 쓴 공지가 위에 와요
+ *    - 맨 위 검정 칸: 크루 이름, 지역, 가입 방식, 인원, 소개, 태그. 누르면 크루 상세(app/crew/index.tsx)
+ *    - 다가오는 모임: 모임마다 참석 / 불참을 골라요. 모임 줄을 누르면 모임 상세(app/crew/meetup/[id].tsx)
+ *    - 공지: 최근에 쓴 공지가 위에 와요. 글은 두 줄까지만 보이고, 누르면 공지 상세(app/crew/notice/[id].tsx)
  *    - 크루장만: 정보 수정, 가입 신청 승인 · 거절, 모임 추가, 공지 쓰기 · 지우기, 크루 해체
  *    - 크루원: 크루 탈퇴
  *
  * 모임 지우기는 서버에 기능이 없어서 뺐어요. 지난 모임은 서버가 주지 않아서 다가오는 모임만 보여요.
  * 계정 없이 들어오면 로그인 안내만 보여요.
  */
-import { useState } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useTabBarSpace } from '@/components/common/tab-bar-space';
@@ -35,6 +36,7 @@ import {
 import { Palette } from '@/constants/theme';
 import { useServerData } from '@/hooks/use-server-data';
 import { errorMessage, hasToken } from '@/lib/api';
+import { takeCrewNotice } from '@/lib/crew-detail';
 import {
   addMeetup,
   addNotice,
@@ -77,6 +79,17 @@ export default function CrewScreen() {
   const [noticeSheet, setNoticeSheet] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false); // 해체 · 탈퇴를 한 번 눌렀는지
   const [toast, setToast] = useState('');
+
+  // 상세 화면 열기. as Href: 새 화면 주소는 npx expo start가 주소 목록을 다시 만들기 전까지 타입 검사가 몰라서 알려 줘요
+  const open = (path: string) => router.push(path as Href);
+
+  // 공지 상세에서 공지를 지우고 돌아오면, 거기서 맡겨 둔 안내를 띄워요
+  useFocusEffect(
+    useCallback(() => {
+      const notice = takeCrewNotice();
+      if (notice) setToast(notice);
+    }, []),
+  );
 
   /** 서버에 무언가 바꾸고 → 안내를 띄우고 → 화면을 다시 받아요. 실패하면 서버가 준 이유를 보여 줘요 */
   const run: Run = async (action, done) => {
@@ -162,7 +175,7 @@ export default function CrewScreen() {
           </>
         ) : (
           <>
-            <CrewBanner crew={data.crew} onEdit={isLeader ? () => setCrewSheet(true) : undefined} />
+            <CrewBanner crew={data.crew} onOpen={() => open('/crew')} onEdit={isLeader ? () => setCrewSheet(true) : undefined} />
 
             {/* 가입 신청: 크루장에게만, 신청이 있을 때만 보여요 */}
             {data.applicants.length > 0 ? (
@@ -200,6 +213,7 @@ export default function CrewScreen() {
                   <MeetupRow
                     key={m.meetupId}
                     meetup={m}
+                    onOpen={() => open(`/crew/meetup/${m.meetupId}`)}
                     onAttend={(v) => run(() => setAttendance(m.meetupId, v), v ? '참석으로 표시했어요' : '불참으로 표시했어요')}
                   />
                 ))
@@ -210,9 +224,16 @@ export default function CrewScreen() {
               <Text style={styles.muted}>{isLeader ? '아직 공지가 없어요. 모임 규칙을 남겨 보세요.' : '아직 공지가 없어요.'}</Text>
             ) : (
               data.notices.map((n) => (
-                <View key={n.noticeId} style={styles.notice}>
+                // 칸을 누르면 공지 상세. 안쪽 "지우기"는 따로 눌려요
+                <Pressable
+                  key={n.noticeId}
+                  style={styles.notice}
+                  onPress={() => open(`/crew/notice/${n.noticeId}`)}
+                  accessibilityLabel={`공지 ${n.title} 자세히 보기`}>
                   <Text style={styles.noticeTitle}>{n.title}</Text>
-                  <Text style={styles.noticeText}>{n.content}</Text>
+                  <Text style={styles.noticeText} numberOfLines={2}>
+                    {n.content}
+                  </Text>
                   <View style={styles.noticeFoot}>
                     <Text style={styles.noticeDate}>{formatAgo(n.createdAt)}</Text>
                     {isLeader ? (
@@ -225,7 +246,7 @@ export default function CrewScreen() {
                       </Pressable>
                     ) : null}
                   </View>
-                </View>
+                </Pressable>
               ))
             )}
 
@@ -286,10 +307,11 @@ function joinLabel(joinType: JoinType) {
   return joinType === 'AUTO' ? '바로 가입' : '승인 후 가입';
 }
 
-function CrewBanner({ crew: detail, onEdit }: { crew: CrewDetail; onEdit?: () => void }) {
+function CrewBanner({ crew: detail, onOpen, onEdit }: { crew: CrewDetail; onOpen?: () => void; onEdit?: () => void }) {
   const crew = detail.crew;
   return (
-    <View style={styles.banner}>
+    // 칸을 누르면 크루 상세. 안쪽 "정보 수정"은 따로 눌려요. 가입 신청 중일 때는 onOpen이 없어서 안 눌려요
+    <Pressable style={styles.banner} onPress={onOpen} disabled={!onOpen} accessibilityLabel={`${crew.name} 크루 정보 보기`}>
       <View style={styles.bannerTop}>
         <View style={styles.bannerTitle}>
           <Text style={styles.crewName}>{crew.name}</Text>
@@ -312,7 +334,7 @@ function CrewBanner({ crew: detail, onEdit }: { crew: CrewDetail; onEdit?: () =>
 
       {crew.intro ? <Text style={styles.description}>{crew.intro}</Text> : null}
       {crew.tags.length > 0 ? <Text style={styles.tags}>{crew.tags.map((t) => `#${t}`).join('  ')}</Text> : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -341,10 +363,11 @@ function CrewRow({ crew, onJoin }: { crew: CrewSummary; onJoin: () => void }) {
 
 // ───────────────────────── 모임 한 줄 ─────────────────────────
 
-function MeetupRow({ meetup, onAttend }: { meetup: Meetup; onAttend: (v: boolean) => void }) {
+function MeetupRow({ meetup, onOpen, onAttend }: { meetup: Meetup; onOpen: () => void; onAttend: (v: boolean) => void }) {
   const d = new Date(meetup.meetAt);
   return (
-    <View style={styles.meetup}>
+    // 줄을 누르면 모임 상세. 안쪽 참석 / 불참 버튼은 따로 눌려요
+    <Pressable style={styles.meetup} onPress={onOpen} accessibilityLabel={`${meetup.title} 모임 자세히 보기`}>
       {/* 왼쪽 날짜: 달력처럼 일(숫자)을 크게 */}
       <View style={styles.dateBlock}>
         <Text style={styles.dateMonth}>{d.getMonth() + 1}월</Text>
@@ -361,7 +384,7 @@ function MeetupRow({ meetup, onAttend }: { meetup: Meetup; onAttend: (v: boolean
           <Text style={[styles.endedText, styles.meetupDelete]}>{meetup.attendingCount}명 참석</Text>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
