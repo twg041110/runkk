@@ -124,9 +124,9 @@ function RunButton({ isFocused, onPress, ...props }: TriggerProps) {
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 - 0.08 * runButtonPulse.get() }] }));
 
   const openRun = () => {
-    // 버튼 칸의 화면 위치를 재서 원의 가운데를 구해요 (원은 칸 위쪽으로 13 튀어나와 있고 지름 70)
+    // 버튼 칸의 화면 위치를 재서 원의 가운데를 구해요 (원은 칸 위쪽으로 15 튀어나와 있고 지름 74)
     cellRef.current?.measureInWindow((x, y, width) => {
-      const center = { x: x + width / 2, y: y - 13 + 35 };
+      const center = { x: x + width / 2, y: y - 15 + 37 };
       runButtonCenter.current = center; // 닫을 때 원이 이 자리로 줄어들어요 (run-close.tsx)
       router.push({ pathname: '/run', params: { rx: String(center.x), ry: String(center.y) } });
     });
@@ -213,22 +213,22 @@ const styles = StyleSheet.create({
   },
   // 가운데 버튼의 바깥 원: 화면 배경색 테두리(두께 5)라서 띠에서 살짝 떨어져 보여요
   // 옆 탭의 검은 사각형과 겹치지 않으려면: 지름 <= 탭 한 칸 너비 + 사각형 양옆 여백(6 x 2).
-  // 화면 너비 326부터 안 겹쳐요 (요즘 폰은 360 이상)
+  // 화면 너비 346부터 안 겹쳐요 (요즘 폰은 360 이상)
   runButton: {
-    width: 70,
-    height: 70,
-    marginTop: -13,
-    borderRadius: 35,
+    width: 74,
+    height: 74,
+    marginTop: -15,
+    borderRadius: 37,
     backgroundColor: Palette.background,
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: '0px 12px 20px -10px rgba(31, 36, 48, 0.5)',
   },
-  // 가운데 버튼의 안쪽 원 (지름 60)
+  // 가운데 버튼의 안쪽 원 (지름 64)
   runCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: Palette.ink,
     alignItems: 'center',
     justifyContent: 'center',
