@@ -40,7 +40,7 @@ class LocalSeedDataTest {
     void onlyRealCourses() throws Exception {
         mvc.perform(get("/api/courses"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(6)) // courses.json에 적힌 코스 수
+                .andExpect(jsonPath("$.totalElements").value(11)) // courses.json에 적힌 코스 수
                 .andExpect(jsonPath("$.content[0].name").value("암사동 한강 편의점 왕복"));
     }
 
