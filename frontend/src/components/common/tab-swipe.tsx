@@ -9,8 +9,10 @@
  * - <NoTabSwipe>: 지도나 가로로 넘기는 목록처럼 그 안에서 손가락을 좌우로 움직여야 하는 곳을 감싸요.
  *   이 안에서 시작한 손짓으로는 탭이 넘어가지 않아요
  *
- * 밀어서 넘기기는 탭 맨 처음 화면에서만 돼요. 커뮤니티의 게시판 글 목록처럼 탭 안에서 더 들어간
- * 화면에서는 넘어가지 않아요 (아이폰의 "왼쪽 끝에서 밀어 뒤로 가기"와 헷갈리지 않게).
+ * 밀어서 넘기기는 탭 맨 처음 화면과 커뮤니티 안 화면(게시판 · HOT · 내가 쓴 글)에서 돼요.
+ * 커뮤니티 안 화면에서는 왼쪽 끝(BACK_EDGE_PX)에서 시작한 손짓은 넘기지 않아요
+ * (아이폰의 "왼쪽 끝에서 밀어 뒤로 가기"와 헷갈리지 않게).
+ * 다른 탭에 다녀오면 커뮤니티는 메인 화면부터 보여요 (밀어서 돌아와도, 탭 바를 눌러 돌아와도. resetOnFocus)
  *
  * 알아 둘 점: 옆 화면을 미리 보여 줘야 해서, 앱을 켜고 조금 뒤에 다섯 탭 화면을 모두 만들어 둬요
  * (전에는 처음 들어갈 때 만들었어요). 화면에 "보일 때마다 새로 받기"(useFocusEffect)는 전처럼
@@ -35,6 +37,8 @@ const TAB_ORDER = ['community', 'crew', 'index', 'friends', 'course'];
 /** 밀어서 넘길 수 있는 화면 주소 (각 탭의 맨 처음 화면) */
 const SWIPE_PATHS = ['/', '/community', '/course', '/friends', '/crew'];
 
+/** 커뮤니티 안 화면에서는 왼쪽 끝 이만큼은 아이폰 "뒤로 가기" 손짓에 맡겨요 */
+const BACK_EDGE_PX = 40;
 /** 이만큼 옆으로 움직여야 "옆으로 미는 중"으로 봐요 (살짝 스친 건 무시) */
 const START_PX = 24;
 /** 손을 뗐을 때 이만큼 넘게 밀었으면 탭을 넘겨요 */
@@ -61,6 +65,7 @@ export function TabPager() {
   const grabX = useRef(0); // 탭 넘기기로 손짓을 가져온 순간의 손가락 자리
 
   const canSwipe = SWIPE_PATHS.includes(pathname);
+  const inCommunity = pathname.startsWith('/community/'); // 커뮤니티 안 화면 (게시판 · HOT · 내가 쓴 글)
   /** 지금 보고 있는 탭이 탭 바에서 몇 번째인지 */
   const found = TAB_ORDER.findIndex((name) => getTrigger(name)?.isFocused);
   const now = found < 0 ? TAB_ORDER.indexOf('index') : found;
@@ -88,7 +93,8 @@ export function TabPager() {
         // 손가락이 움직일 때마다 "이 손짓을 탭 넘기기로 가져올까?"를 물어봐요.
         // 위아래보다 옆으로 2배 넘게 움직였을 때만 가져와서, 위아래로 굴리는 건 그대로 돼요
         onMoveShouldSetResponderCapture={(e) => {
-          if (!canSwipe || blocked || e.nativeEvent.touches.length > 1) return false;
+          const allowed = canSwipe || (inCommunity && start.current.x > BACK_EDGE_PX);
+          if (!allowed || blocked || e.nativeEvent.touches.length > 1) return false;
           const dx = Math.abs(e.nativeEvent.pageX - start.current.x);
           const dy = Math.abs(e.nativeEvent.pageY - start.current.y);
           return dx > START_PX && dx > dy * 2;
@@ -108,7 +114,7 @@ export function TabPager() {
           const next = TAB_ORDER[now + step];
           if (step === 0 || !next) return slideTo(now); // 덜 밀었거나 넘어갈 탭이 없으면 제자리로
           slideTo(now + step);
-          switchTab(next, {});
+          switchTab(next, { resetOnFocus: next === 'community' }); // 커뮤니티로 돌아오면 메인 화면부터
         }}
         onResponderTerminate={() => slideTo(now)}>
         {/* 탭 화면들을 숨기지 않고 모두 그려 두고(detachInactiveScreens 끔), 한 화면씩 자리를 잡아 줘요 */}
