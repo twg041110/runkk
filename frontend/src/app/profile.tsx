@@ -272,7 +272,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/records' as any)}
+            onPress={() => router.push('/schedule' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>일정</Text>
             <View style={styles.menuRight}>
