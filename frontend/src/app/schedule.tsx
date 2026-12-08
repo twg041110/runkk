@@ -277,6 +277,8 @@ export default function ScheduleScreen() {
         course: item.course,
         targetPace: item.targetPace,
         inviter: item.inviter,
+        // 아직 답하지 않은 약속인지 (일정 상세가 받은 약속에 수락 · 거절 버튼을 보여 줄 때 써요)
+        status: item.badgeType,
         friendsJson: JSON.stringify(item.friends),
       },
     });

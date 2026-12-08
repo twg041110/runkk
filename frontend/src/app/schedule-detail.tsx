@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { cancelRunInvite } from '../lib/friends';
+import { errorMessage } from '../lib/api';
+import { acceptRunInvite, cancelRunInvite, rejectRunInvite } from '../lib/friends';
 import { setAttendance } from '../lib/crews';
 
 type FriendMember = {
@@ -34,6 +35,7 @@ export default function ScheduleDetailScreen() {
     course?: string;
     targetPace?: string;
     inviter?: string;
+    status?: string;
     friendsJson?: string;
   }>();
 
@@ -52,6 +54,25 @@ export default function ScheduleDetailScreen() {
       friends = JSON.parse(params.friendsJson);
     } catch {}
   }
+
+  // 친구가 보낸 약속인지. 서버는 약속을 "보낸 사람"만 취소할 수 있어서, 받은 약속에는 취소 대신 수락 · 거절을 보여 줘요
+  const received = params.kind !== 'crew' && inviter !== '' && inviter !== '나';
+  const waiting = received && params.status === 'pending'; // 아직 답하지 않은 받은 약속
+
+  // 받은 약속에 답하기. 실패하면 서버가 알려 준 이유를 보여 주고 화면에 남아요
+  const answer = async (accept: boolean) => {
+    const idNum = Number(params.rawId);
+    if (!idNum || submitting) return;
+    try {
+      setSubmitting(true);
+      await (accept ? acceptRunInvite(idNum) : rejectRunInvite(idNum));
+      router.back();
+    } catch (e) {
+      Alert.alert(accept ? '수락하지 못했어요' : '거절하지 못했어요', errorMessage(e));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleCancelSchedule = () => {
     Alert.alert('일정 취소', '이 러닝 일정을 취소할까요?', [
@@ -72,10 +93,12 @@ export default function ScheduleDetailScreen() {
             } else {
               await cancelRunInvite(idNum);
             }
-          } catch {
+            router.back();
+          } catch (e) {
+            // 실패를 숨기지 않아요. 취소가 안 됐는데 된 것처럼 보이면 약속이 그대로 남아요
+            Alert.alert('취소하지 못했어요', errorMessage(e));
           } finally {
             setSubmitting(false);
-            router.back();
           }
         },
       },
@@ -162,14 +185,29 @@ export default function ScheduleDetailScreen() {
         <View style={styles.disabledStartBtn}>
           <Text style={styles.disabledStartText}>같이 달리기 시작</Text>
         </View>
-        <TouchableOpacity
-          style={styles.cancelBtn}
-          onPress={handleCancelSchedule}
-          disabled={submitting}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.cancelBtnText}>일정 취소</Text>
-        </TouchableOpacity>
+        {waiting ? (
+          // 받은 약속(아직 답 안 함): 거절 / 수락
+          <View style={styles.answerRow}>
+            <TouchableOpacity style={[styles.answerBtn, styles.rejectBtn]} onPress={() => answer(false)} disabled={submitting} activeOpacity={0.7}>
+              <Text style={styles.rejectText}>거절</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.answerBtn, styles.acceptBtn]} onPress={() => answer(true)} disabled={submitting} activeOpacity={0.7}>
+              <Text style={styles.acceptText}>수락</Text>
+            </TouchableOpacity>
+          </View>
+        ) : received ? (
+          // 받은 약속(이미 수락함): 취소는 보낸 사람만 할 수 있어요
+          <Text style={styles.cancelHint}>약속 취소는 약속을 보낸 친구만 할 수 있어요.</Text>
+        ) : (
+          <TouchableOpacity
+            style={styles.cancelBtn}
+            onPress={handleCancelSchedule}
+            disabled={submitting}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.cancelBtnText}>일정 취소</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -323,6 +361,42 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#9CA3AF',
+  },
+  answerRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 10,
+  },
+  answerBtn: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 15,
+    borderRadius: 16,
+  },
+  rejectBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DFE1E7',
+  },
+  acceptBtn: {
+    backgroundColor: '#17191C',
+  },
+  rejectText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#17191C',
+  },
+  acceptText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  cancelHint: {
+    marginTop: 4,
+    paddingVertical: 14,
+    textAlign: 'center',
+    fontSize: 13.5,
+    color: '#6E737D',
   },
   cancelBtn: {
     alignItems: 'center',

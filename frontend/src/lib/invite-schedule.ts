@@ -35,6 +35,8 @@ export function inviteScheduleParams(invite: RunInvite) {
     course: place,
     targetPace: pace,
     inviter: invite.mine ? '나' : name,
+    // 아직 답하지 않은 약속이면 'pending' (일정 상세가 받은 약속에 수락 · 거절 버튼을 보여 줘요)
+    status: invite.status === 'ACCEPTED' ? 'friend' : 'pending',
     friendsJson: JSON.stringify([
       { initial: '나', name: '나', isMe: true },
       { initial: name.slice(0, 1), name },

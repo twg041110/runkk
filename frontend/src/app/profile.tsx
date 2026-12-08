@@ -29,7 +29,6 @@ const COLORS = {
 
 const SAVED_COURSES_KEY = '@runkk_saved_courses';
 const MY_POSTS_KEY = '@runkk_my_posts';
-const FRIEND_CODE = 'RKK-4821';
 
 function getRunnerLevel(totalKm: number): string {
   if (totalKm >= 100) return '상급';
@@ -45,6 +44,8 @@ export default function ProfileScreen() {
   const [goalKm, setGoalKm] = useState(10);
   const [nickname, setNickname] = useState("");
   const [bio, setBio] = useState("");
+  // 내 친구 코드: 서버 내 정보(GET /api/members/me)에서 받아요. 계정 없이 들어왔으면 빈 값이라 코드 칸을 숨겨요
+  const [friendCode, setFriendCode] = useState("");
   const [savedCourseCount, setSavedCourseCount] = useState(0);
   const [myPostCount, setMyPostCount] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -55,6 +56,7 @@ export default function ProfileScreen() {
       if (meData) {
         setNickname(meData.nickname || "");
         setBio(meData.bio ?? "");
+        setFriendCode(meData.friendCode ?? "");
       }
       const [runs, goal, coursesRaw, postsRaw] = await Promise.all([
         fetchMyRuns().catch(() => [] as RunItem[]),
@@ -90,7 +92,7 @@ export default function ProfileScreen() {
 
   const handleCopyCode = async () => {
     try {
-      await Clipboard.setStringAsync(FRIEND_CODE);
+      await Clipboard.setStringAsync(friendCode);
     } catch {
       // 클립보드 미지원 환경 대비
     }
@@ -154,13 +156,15 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
 
+          {friendCode ? (
           <View style={styles.friendCodeBox}>
             <Text style={styles.friendCodeLabel}>내 친구 코드</Text>
-            <Text style={styles.friendCodeValue}>{FRIEND_CODE}</Text>
+            <Text style={styles.friendCodeValue}>{friendCode}</Text>
             <Pressable onPress={handleCopyCode} hitSlop={8}>
               <Text style={styles.copyText}>{copied ? '복사됨' : '복사'}</Text>
             </Pressable>
           </View>
+          ) : null}
         </View>
 
         {/* 2. 검정 3단 요약 카드 (전체 누적 러닝 데이터 연동) */}
