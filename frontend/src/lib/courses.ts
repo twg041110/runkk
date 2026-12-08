@@ -6,8 +6,8 @@
  *
  * 서버 값 → 앱 값
  * - routeData("[[위도, 경도], ...]" 글자) → route
- * - 왕복 / 순환: 경로가 갔다가 같은 길로 그대로 돌아오면(앞뒤가 대칭) 왕복, 출발점으로 돌아오기만 하면 순환,
- *   출발점으로 안 돌아오는 코스(loop = false)는 배지 없음(null)
+ * - 왕복 / 순환: 서버 loop 값이 아니라 경로 모양으로 정해요. 갔다가 같은 길로 그대로 돌아오면(앞뒤가 대칭) 왕복,
+ *   출발점으로 돌아오기만 하면 순환, 출발점으로 안 돌아오는 코스는 배지 없음(null)
  * - 특징 · 초보 팁 · 고도 · 별점 · 저장 여부는 저장한 코스 화면(saved-courses/)에서 써요
  * - difficulty(BEGINNER 등) → 초급 · 중급 · 상급
  * - recommendedMonth("4,5,9,10") → 이번 달이 들어 있으면 "추천" 배지
@@ -45,7 +45,6 @@ type ServerCourse = {
   difficulty: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
   distanceKm: number;
   expectedMinutes: number | null;
-  loop: boolean;
   routeData: string | null;
   recommendedMonth: string | null;
   region: string | null;
@@ -61,6 +60,13 @@ type ServerCourse = {
 };
 
 const LEVEL = { BEGINNER: '초급', INTERMEDIATE: '중급', ADVANCED: '상급' } as const;
+
+/** 경로가 출발점으로 돌아오는지 (첫 점 = 마지막 점) */
+function returnsToStart(route: LatLng[]) {
+  const first = route[0];
+  const last = route[route.length - 1];
+  return first.lat === last.lat && first.lng === last.lng;
+}
 
 /** 경로가 갔다가 같은 길로 돌아오는지 (앞에서 i번째 점 = 뒤에서 i번째 점) */
 function isOutAndBack(route: LatLng[]) {
@@ -91,7 +97,7 @@ function toCourse(c: ServerCourse, needRoute = true): Course | null {
     name: c.name,
     place: c.startPlace ?? '',
     level: LEVEL[c.difficulty] ?? '초급',
-    shape: !c.loop || route.length < 2 ? null : isOutAndBack(route) ? '왕복' : '순환',
+    shape: route.length < 2 || !returnsToStart(route) ? null : isOutAndBack(route) ? '왕복' : '순환',
     recommended: (c.recommendedMonth ?? '').split(',').map(Number).includes(thisMonth),
     route,
     // 서버 distanceKm(예: 3.18)는 반올림한 값이라, 경로를 그대로 다 달려도 몇 m 모자랄 수 있어요. 경로로 직접 재요

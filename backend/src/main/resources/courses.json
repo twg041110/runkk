@@ -8,7 +8,7 @@
     "distanceKm": 3.18,
     "expectedMinutes": 25,
     "elevationM": null,
-    "loop": true,
+    "loop": false,
     "beginnerTip": "편의점에서 물 한 모금 마시고 쉬었다가 돌아오세요. 쉬는 동안 일시정지를 눌러 두면 기록이 정확해요.",
     "recommendedMonth": "4,5,9,10",
     "features": [
