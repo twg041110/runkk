@@ -5,10 +5,15 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Palette } from '@/constants/theme';
-import { STORAGE_KEYS } from '@/utils/runStorage';
+const COLORS = {
+  background: '#F4F5F7',
+  surface: '#FFFFFF',
+  ink: '#17191C',
+  muted: '#6E737D',
+};
 
 const NOTI_PREFS_KEY = '@runkk_notification_prefs';
+const UNREAD_NOTI_KEY = '@runkk_unread_notifications';
 
 interface NotificationPrefs {
   runReminder: boolean;
@@ -30,7 +35,7 @@ export default function NotificationsScreen() {
     try {
       const [savedRaw] = await Promise.all([
         AsyncStorage.getItem(NOTI_PREFS_KEY),
-        AsyncStorage.setItem(STORAGE_KEYS.UNREAD_NOTI, 'false'),
+        AsyncStorage.setItem(UNREAD_NOTI_KEY, 'false'),
       ]);
       if (savedRaw) {
         setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(savedRaw) });
@@ -67,7 +72,7 @@ export default function NotificationsScreen() {
           <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
             <Path
               d="M15 18L9 12L15 6"
-              stroke={Palette.ink}
+              stroke={COLORS.ink}
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -88,8 +93,8 @@ export default function NotificationsScreen() {
             <Switch
               value={prefs.runReminder}
               onValueChange={() => togglePref('runReminder')}
-              trackColor={{ false: '#D1D5DB', true: Palette.ink }}
-              thumbColor={Palette.surface}
+              trackColor={{ false: '#D1D5DB', true: COLORS.ink }}
+              thumbColor={COLORS.surface}
             />
           </View>
 
@@ -103,8 +108,8 @@ export default function NotificationsScreen() {
             <Switch
               value={prefs.challengeAlert}
               onValueChange={() => togglePref('challengeAlert')}
-              trackColor={{ false: '#D1D5DB', true: Palette.ink }}
-              thumbColor={Palette.surface}
+              trackColor={{ false: '#D1D5DB', true: COLORS.ink }}
+              thumbColor={COLORS.surface}
             />
           </View>
 
@@ -118,8 +123,8 @@ export default function NotificationsScreen() {
             <Switch
               value={prefs.communityAlert}
               onValueChange={() => togglePref('communityAlert')}
-              trackColor={{ false: '#D1D5DB', true: Palette.ink }}
-              thumbColor={Palette.surface}
+              trackColor={{ false: '#D1D5DB', true: COLORS.ink }}
+              thumbColor={COLORS.surface}
             />
           </View>
         </View>
@@ -131,7 +136,7 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Palette.background,
+    backgroundColor: COLORS.background,
   },
   header: {
     flexDirection: 'row',
@@ -149,7 +154,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: Palette.ink,
+    color: COLORS.ink,
   },
   content: {
     paddingHorizontal: 20,
@@ -158,7 +163,7 @@ const styles = StyleSheet.create({
   },
   card: {
     borderRadius: 20,
-    backgroundColor: Palette.surface,
+    backgroundColor: COLORS.surface,
     overflow: 'hidden',
   },
   row: {
@@ -176,11 +181,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '700',
-    color: Palette.ink,
+    color: COLORS.ink,
   },
   desc: {
     fontSize: 13,
-    color: Palette.muted,
+    color: COLORS.muted,
   },
   divider: {
     height: 1,

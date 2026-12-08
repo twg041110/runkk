@@ -1,57 +1,69 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { Palette } from '@/constants/theme';
-import {
-  clearAllRunRecords,
-  formatDuration,
-  formatPace,
-  getRunRecords,
-  STORAGE_KEYS,
-} from '@/utils/runStorage';
+import { hasToken } from '@/lib/api';
+import { fetchMe } from '@/lib/me';
+import { fetchMyRuns, type RunItem } from '@/lib/runs';
+import { formatPace } from '@/utils/run-format';
+import { STORAGE_KEYS } from '@/utils/runStorage';
+
+const COLORS = {
+  background: '#F4F5F7',
+  surface: '#FFFFFF',
+  ink: '#17191C',
+  muted: '#8A8F99',
+  subInk: '#4B5058',
+  border: '#ECEEF1',
+  accent: '#E6F500',
+  badgeBg: '#E6F7E8',
+  badgeText: '#2E9E44',
+  chipBg: '#F4F5F7',
+};
 
 const SAVED_COURSES_KEY = '@runkk_saved_courses';
 const MY_POSTS_KEY = '@runkk_my_posts';
+const FRIEND_CODE = 'RKK-4821';
+
+function getRunnerLevel(totalKm: number): string {
+  if (totalKm >= 100) return '상급';
+  if (totalKm >= 30) return '중급';
+  return '초급';
+}
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const [totalKm, setTotalKm] = useState(0);
   const [totalRuns, setTotalRuns] = useState(0);
-  const [totalDurationSec, setTotalDurationSec] = useState(0);
-  const [avgPaceSec, setAvgPaceSec] = useState(0);
-  const [goalKm, setGoalKm] = useState(15);
-  const [bestWeekKm, setBestWeekKm] = useState(0);
+  const [totalSec, setTotalSec] = useState(0);
+  const [goalKm, setGoalKm] = useState(10);
   const [savedCourseCount, setSavedCourseCount] = useState(0);
   const [myPostCount, setMyPostCount] = useState(0);
+  const [copied, setCopied] = useState(false);
 
   const loadProfileData = useCallback(async () => {
     try {
-      const [records, goalRaw, bestRaw, coursesRaw, postsRaw] = await Promise.all([
-        getRunRecords(),
-        AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM),
-        AsyncStorage.getItem(STORAGE_KEYS.BEST_WEEK_KM),
+      const [runs, goal, coursesRaw, postsRaw] = await Promise.all([
+        fetchMyRuns().catch(() => [] as RunItem[]),
+        (hasToken()
+          ? fetchMe().then((me) => (me.weeklyGoalKm == null ? 10 : Number(me.weeklyGoalKm)))
+          : AsyncStorage.getItem(STORAGE_KEYS.GOAL_KM).then((v) => (v ? Number(v) : 10))
+        ).catch(() => 10),
         AsyncStorage.getItem(SAVED_COURSES_KEY),
         AsyncStorage.getItem(MY_POSTS_KEY),
       ]);
 
-      let distanceSum = 0;
-      let durationSum = 0;
-
-      for (const rec of records) {
-        distanceSum += Number(rec.distanceKm) || 0;
-        durationSum += Number(rec.durationSec) || 0;
-      }
+      const distanceSum = runs.reduce((sum, r) => sum + (Number(r.distanceKm) || 0), 0);
+      const durationSum = runs.reduce((sum, r) => sum + (Number(r.durationSec) || 0), 0);
 
       setTotalKm(distanceSum);
-      setTotalRuns(records.length);
-      setTotalDurationSec(durationSum);
-      setAvgPaceSec(distanceSum > 0 ? durationSum / distanceSum : 0);
-      setGoalKm(goalRaw ? Number(goalRaw) : 15);
-      setBestWeekKm(bestRaw ? Number(bestRaw) : 0);
+      setTotalRuns(runs.length);
+      setTotalSec(durationSum);
+      setGoalKm(goal);
 
       const courses = coursesRaw ? JSON.parse(coursesRaw) : [];
       const posts = postsRaw ? JSON.parse(postsRaw) : [];
@@ -68,35 +80,56 @@ export default function ProfileScreen() {
     }, [loadProfileData])
   );
 
-  const handleResetRecords = () => {
-    Alert.alert(
-      '러닝 기록 초기화',
-      '저장된 모든 러닝 기록과 주간 최고기록을 0으로 초기화할까요?',
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '초기화',
-          style: 'destructive',
-          onPress: async () => {
-            await clearAllRunRecords();
-            await loadProfileData();
-          },
-        },
-      ]
-    );
+  const handleCopyCode = async () => {
+    try {
+      await Clipboard.setStringAsync(FRIEND_CODE);
+    } catch {
+      // 클립보드 미지원 환경 대비
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleClearUserContent = async () => {
-    await AsyncStorage.multiSet([
-      [SAVED_COURSES_KEY, JSON.stringify([])],
-      [MY_POSTS_KEY, JSON.stringify([])],
+  const handleEditGoal = () => {
+    Alert.alert('주간 목표 설정', '매주 달릴 목표 거리를 선택하세요', [
+      {
+        text: '10 km',
+        onPress: async () => {
+          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '10');
+          setGoalKm(10);
+        },
+      },
+      {
+        text: '15 km',
+        onPress: async () => {
+          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '15');
+          setGoalKm(15);
+        },
+      },
+      {
+        text: '20 km',
+        onPress: async () => {
+          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '20');
+          setGoalKm(20);
+        },
+      },
+      {
+        text: '30 km',
+        onPress: async () => {
+          await AsyncStorage.setItem(STORAGE_KEYS.GOAL_KM, '30');
+          setGoalKm(30);
+        },
+      },
+      { text: '취소', style: 'cancel' },
     ]);
-    setSavedCourseCount(0);
-    setMyPostCount(0);
   };
+
+  const avgPaceText =
+    totalKm > 0 && totalSec > 0 ? formatPace(totalKm * 1000, totalSec, 'km') : `0'00"`;
 
   return (
     <View style={styles.screen}>
+      {/* 상단 헤더 */}
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Pressable
           style={styles.backButton}
@@ -106,7 +139,7 @@ export default function ProfileScreen() {
           <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
             <Path
               d="M15 18L9 12L15 6"
-              stroke={Palette.ink}
+              stroke={COLORS.ink}
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -118,84 +151,158 @@ export default function ProfileScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* 1. 흰색 프로필 카드 */}
         <View style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>나</Text>
+          <View style={styles.profileTopRow}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>진</Text>
+            </View>
+
+            <View style={styles.profileInfo}>
+              <View style={styles.nameRow}>
+                <Text style={styles.nickname}>진환</Text>
+                <View style={styles.levelBadge}>
+                  <Text style={styles.levelBadgeText}>{getRunnerLevel(totalKm)}</Text>
+                </View>
+              </View>
+              <Text style={styles.bioText}>주 3회 달리는 러너</Text>
+            </View>
+
+            <Pressable
+              style={styles.editButton}
+              onPress={() => router.push('/settings/account' as any)}
+              accessibilityRole="button">
+              <Text style={styles.editButtonText}>프로필 수정</Text>
+            </Pressable>
           </View>
-          <View style={styles.profileMeta}>
-            <Text style={styles.nickname}>런크크 러너</Text>
-            <Text style={styles.subMeta}>
-              주간 목표 {goalKm} km · 주간 최고 {bestWeekKm.toFixed(1)} km
+
+          <View style={styles.friendCodeBox}>
+            <Text style={styles.friendCodeLabel}>내 친구 코드</Text>
+            <Text style={styles.friendCodeValue}>{FRIEND_CODE}</Text>
+            <Pressable onPress={handleCopyCode} hitSlop={8}>
+              <Text style={styles.copyText}>{copied ? '복사됨' : '복사'}</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* 2. 검정 3단 요약 카드 (전체 누적 러닝 데이터 연동) */}
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>총 거리</Text>
+            <View style={styles.summaryValueRow}>
+              <Text style={styles.summaryValue}>{totalKm.toFixed(1)}</Text>
+              <Text style={styles.summaryUnit}> km</Text>
+            </View>
+          </View>
+
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>러닝 횟수</Text>
+            <View style={styles.summaryValueRow}>
+              <Text style={styles.summaryValue}>{totalRuns}</Text>
+              <Text style={styles.summaryUnit}> 회</Text>
+            </View>
+          </View>
+
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>평균 페이스</Text>
+            <View style={styles.summaryValueRow}>
+              <Text style={styles.summaryValue}>{avgPaceText}</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* 3. 주간 목표 카드 */}
+        <Pressable
+          style={styles.goalCard}
+          onPress={handleEditGoal}
+          accessibilityRole="button">
+          <View style={styles.goalTextWrap}>
+            <Text style={styles.goalTitle}>주간 목표</Text>
+            <Text style={styles.goalSub}>매주 달릴 거리를 정해요</Text>
+          </View>
+          <View style={styles.goalRight}>
+            <Text style={styles.goalValue}>
+              {goalKm}
+              <Text style={styles.goalUnit}> km</Text>
             </Text>
+            <ChevronRight />
           </View>
-        </View>
+        </Pressable>
 
-        <View style={styles.statsGrid}>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>총 누적 거리</Text>
-            <Text style={styles.statValue}>{totalKm.toFixed(1)} km</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>총 러닝 횟수</Text>
-            <Text style={styles.statValue}>{totalRuns}회</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>총 러닝 시간</Text>
-            <Text style={styles.statValue}>{formatDuration(totalDurationSec)}</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>평균 페이스</Text>
-            <Text style={styles.statValue}>{formatPace(avgPaceSec)}</Text>
-          </View>
-        </View>
-
+        {/* 4. 6개 메뉴 리스트 카드 */}
         <View style={styles.menuCard}>
-          <Pressable
-            style={styles.menuRow}
-            onPress={() => router.push('/record-stats' as any)}
-            accessibilityRole="button">
-            <Text style={styles.menuTitle}>기록 통계 보기</Text>
-            <Text style={styles.menuArrow}>›</Text>
-          </Pressable>
-          <View style={styles.divider} />
           <Pressable
             style={styles.menuRow}
             onPress={() => router.push('/my-records' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>내 러닝 기록</Text>
-            <Text style={styles.menuSub}>{totalRuns}개 ›</Text>
+            <View style={styles.menuRight}>
+              <Text style={styles.menuSub}>{totalRuns}개</Text>
+              <ChevronRight />
+            </View>
           </Pressable>
-          <View style={styles.divider} />
-          <Pressable
-            style={styles.menuRow}
-            onPress={() => router.push('/settings/notifications')}
-            accessibilityRole="button">
-            <Text style={styles.menuTitle}>알림 설정</Text>
-            <Text style={styles.menuArrow}>›</Text>
-          </Pressable>
-        </View>
 
-        <View style={styles.menuCard}>
-          <View style={styles.menuRow}>
-            <Text style={styles.menuTitle}>저장한 코스 / 내 게시글</Text>
-            <Text style={styles.menuSub}>
-              {savedCourseCount}개 / {myPostCount}개
-            </Text>
-          </View>
           <View style={styles.divider} />
+
           <Pressable
             style={styles.menuRow}
-            onPress={handleClearUserContent}
+            onPress={() => router.push('/record-stats' as any)}
             accessibilityRole="button">
-            <Text style={styles.menuTitle}>저장한 코스 · 게시글 비우기</Text>
-            <Text style={styles.menuArrow}>›</Text>
+            <Text style={styles.menuTitle}>기록 통계</Text>
+            <View style={styles.menuRight}>
+              <Text style={styles.menuSub}>주간 · 월간</Text>
+              <ChevronRight />
+            </View>
           </Pressable>
+
           <View style={styles.divider} />
+
           <Pressable
             style={styles.menuRow}
-            onPress={handleResetRecords}
+            onPress={() => router.push('/saved-courses' as any)}
             accessibilityRole="button">
-            <Text style={styles.dangerText}>러닝 기록 전체 초기화</Text>
+            <Text style={styles.menuTitle}>저장한 코스</Text>
+            <View style={styles.menuRight}>
+              <Text style={styles.menuSub}>{savedCourseCount}개</Text>
+              <ChevronRight />
+            </View>
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            style={styles.menuRow}
+            onPress={() => router.push('/records' as any)}
+            accessibilityRole="button">
+            <Text style={styles.menuTitle}>일정</Text>
+            <View style={styles.menuRight}>
+              <ChevronRight />
+            </View>
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            style={styles.menuRow}
+            onPress={() => router.push('/posts' as any)}
+            accessibilityRole="button">
+            <Text style={styles.menuTitle}>내가 쓴 글</Text>
+            <View style={styles.menuRight}>
+              <Text style={styles.menuSub}>{myPostCount}개</Text>
+              <ChevronRight />
+            </View>
+          </Pressable>
+
+          <View style={styles.divider} />
+
+          <Pressable
+            style={styles.menuRow}
+            onPress={() => router.push('/settings' as any)}
+            accessibilityRole="button">
+            <Text style={styles.menuTitle}>설정</Text>
+            <View style={styles.menuRight}>
+              <ChevronRight />
+            </View>
           </Pressable>
         </View>
       </ScrollView>
@@ -203,10 +310,24 @@ export default function ProfileScreen() {
   );
 }
 
+function ChevronRight() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M9 18L15 12L9 6"
+        stroke="#A0A5B1"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Palette.background,
+    backgroundColor: COLORS.background,
   },
   header: {
     flexDirection: 'row',
@@ -224,72 +345,181 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: Palette.ink,
+    color: COLORS.ink,
   },
   content: {
     paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 32,
-    gap: 14,
+    paddingTop: 6,
+    paddingBottom: 36,
+    gap: 12,
   },
   profileCard: {
+    padding: 18,
+    borderRadius: 22,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: 16,
+  },
+  profileTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    padding: 20,
-    borderRadius: 20,
-    backgroundColor: Palette.ink,
   },
   avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: Palette.accent,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORS.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
     fontSize: 22,
-    fontWeight: '900',
-    color: Palette.ink,
+    fontWeight: '800',
+    color: COLORS.accent,
   },
-  profileMeta: {
-    gap: 4,
+  profileInfo: {
     flex: 1,
+    gap: 4,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   nickname: {
     fontSize: 19,
     fontWeight: '800',
-    color: Palette.surface,
+    color: COLORS.ink,
   },
-  subMeta: {
+  levelBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: COLORS.badgeBg,
+  },
+  levelBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.badgeText,
+  },
+  bioText: {
     fontSize: 13,
-    color: '#C9CBD1',
+    color: COLORS.muted,
   },
-  statsGrid: {
+  editButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#E1E4E8',
+    backgroundColor: COLORS.surface,
+  },
+  editButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.subInk,
+  },
+  friendCodeBox: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: COLORS.chipBg,
     gap: 10,
   },
-  statBox: {
-    width: '48.5%',
-    padding: 16,
-    borderRadius: 18,
-    backgroundColor: Palette.surface,
+  friendCodeLabel: {
+    fontSize: 12,
+    color: COLORS.muted,
+  },
+  friendCodeValue: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.ink,
+    letterSpacing: 0.4,
+  },
+  copyText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.subInk,
+  },
+  summaryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    backgroundColor: COLORS.ink,
+  },
+  summaryItem: {
+    flex: 1,
+    alignItems: 'center',
     gap: 6,
   },
-  statLabel: {
+  summaryLabel: {
     fontSize: 12,
-    color: Palette.muted,
+    color: '#A1A5AE',
   },
-  statValue: {
-    fontSize: 20,
+  summaryValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  summaryValue: {
+    fontSize: 22,
     fontWeight: '800',
-    color: Palette.ink,
+    color: COLORS.surface,
+  },
+  summaryUnit: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#C9CBD1',
+  },
+  goalCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  goalTextWrap: {
+    gap: 3,
+  },
+  goalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.ink,
+  },
+  goalSub: {
+    fontSize: 12,
+    color: COLORS.muted,
+  },
+  goalRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  goalValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.ink,
+  },
+  goalUnit: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.subInk,
   },
   menuCard: {
     borderRadius: 20,
-    backgroundColor: Palette.surface,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
     overflow: 'hidden',
   },
   menuRow: {
@@ -297,28 +527,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 16,
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
   },
   menuTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: Palette.ink,
+    color: COLORS.ink,
+  },
+  menuRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   menuSub: {
     fontSize: 13,
-    color: Palette.muted,
-  },
-  menuArrow: {
-    fontSize: 20,
-    color: Palette.muted,
+    color: COLORS.muted,
   },
   divider: {
     height: 1,
-    backgroundColor: '#F0F1F4',
-  },
-  dangerText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: Palette.alert,
+    backgroundColor: '#F2F3F5',
+    marginHorizontal: 16,
   },
 });
