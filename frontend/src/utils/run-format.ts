@@ -45,20 +45,11 @@ export function toServerTime(date: Date) {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
 }
 
-// 칼로리 계산에 쓰는 몸무게. 프로필에 몸무게를 적은 사람은 그 값, 안 적었거나 계정 없이 들어왔으면 65kg
-const DEFAULT_WEIGHT_KG = 65;
-let runnerWeightKg = DEFAULT_WEIGHT_KG;
-
-/** 내 몸무게를 알려 둬요 (러닝 화면이 서버 내 정보를 받아서 넣어요). null이면 기본 65kg */
-export function setRunnerWeight(weightKg: number | null) {
-  runnerWeightKg = weightKg && weightKg > 0 ? weightKg : DEFAULT_WEIGHT_KG;
-}
-
 /**
  * 소모 칼로리 (대략값): 1km 달릴 때마다 몸무게(kg) × 1.036 kcal
- * 서버도 기록을 저장할 때 같은 식(프로필 몸무게, 없으면 65kg)으로 계산해요
+ * 러닝 화면에서는 몸무게를 65kg으로 놓고 계산해요 (프로필 몸무게를 쓰지 않기로 함, 2026-12-08 결정)
  */
-export function estimateCalories(meters: number, weightKg = runnerWeightKg) {
+export function estimateCalories(meters: number, weightKg = 65) {
   return Math.round((meters / 1000) * weightKg * 1.036);
 }
 

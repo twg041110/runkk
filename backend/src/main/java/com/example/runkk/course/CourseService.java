@@ -32,6 +32,8 @@ import com.example.runkk.member.MemberDto;
 import com.example.runkk.member.MemberService;
 import com.example.runkk.run.RunRepositories.RunInviteRepository;
 import com.example.runkk.safety.BlockRepository;
+import com.example.runkk.safety.Report;
+import com.example.runkk.safety.ReportedContent;
 import com.example.runkk.run.RunRepositories.RunRecordRepository;
 
 import jakarta.validation.constraints.DecimalMax;
@@ -54,10 +56,12 @@ public class CourseService {
     private final RunInviteRepository invites;
     private final MemberService memberService;
     private final BlockRepository blocks;
+    private final ReportedContent reported;
 
     public CourseService(CourseRepository courses, CourseFeatureRepository features, CourseReviewRepository reviews,
             SavedCourseRepository saved, RunRecordRepository runs, RunInviteRepository invites,
-            MemberService memberService, BlockRepository blocks) {
+            MemberService memberService, BlockRepository blocks, ReportedContent reported) {
+        this.reported = reported;
         this.blocks = blocks;
         this.courses = courses;
         this.features = features;
@@ -211,7 +215,9 @@ public class CourseService {
         if (hidden.isEmpty()) {
             hidden.add(-1L); // 'not in'에 빈 목록을 넣으면 DB마다 동작이 달라요
         }
-        return PageResponse.of(reviews.findByCourse(courseId, hidden, PageRequest.of(page, size)),
+        // 서로 다른 사람 4명에게 신고된 후기도 빼요
+        List<Long> reportedIds = reported.hiddenIds(Report.TargetType.COURSE_REVIEW);
+        return PageResponse.of(reviews.findByCourse(courseId, hidden, reportedIds, PageRequest.of(page, size)),
                 r -> toReview(r, me));
     }
 

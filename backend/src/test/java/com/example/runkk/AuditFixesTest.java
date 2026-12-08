@@ -40,6 +40,9 @@ class AuditFixesTest {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    com.example.runkk.run.RunRepositories.RunRecordRepository runRecords;
+
     private String signup(String name) throws Exception {
         String res = mvc.perform(post("/api/auth/signup").contentType(MediaType.APPLICATION_JSON).content("""
                 {"email":"%s@runkk.app","password":"audit1234","nickname":"%s","agreedTerms":["SERVICE","PRIVACY","LOCATION","AGE14"]}
@@ -131,15 +134,63 @@ class AuditFixesTest {
     }
 
     @Test
-    @DisplayName("1km를 2분보다 빨리 달린 기록은 저장하지 않는다")
+    @DisplayName("1km를 30초보다 빨리 달린 기록은 저장하지 않는다")
     void rejectsImpossibleRun() throws Exception {
         String token = signup("auditra");
-        // 10km를 10분에 (1km 1분)
+        // 10km를 4분에 (1km 24초)
         mvc.perform(post("/api/runs").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"distanceKm\":10.0,\"durationSec\":600,\"startedAt\":\"2026-11-01T07:00:00\"}"))
+                .content("{\"distanceKm\":10.0,\"durationSec\":240,\"startedAt\":\"2026-11-01T07:00:00\"}"))
                 .andExpect(status().isBadRequest());
         // 10km를 40분에 (1km 4분)은 된다
         run(token, "10.0", 2400, 1);
+    }
+
+    @Test
+    @DisplayName("탈퇴하면 러닝 기록이 지워지고, 기록을 붙인 글은 남는다")
+    void withdrawDeletesRuns() throws Exception {
+        String token = signup("auditwd");
+        String reader = signup("auditwr");
+        String runBody = mvc.perform(post("/api/runs").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"distanceKm\":3.0,\"durationSec\":1200,\"startedAt\":\"2026-11-02T07:00:00\","
+                        + "\"routePoints\":[{\"lat\":37.5,\"lng\":127.0,\"recordedAt\":\"2026-11-02T07:00:00\"}]}"))
+                .andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString();
+        String recordId = first(Pattern.compile("\"recordId\":([0-9]+)"), runBody);
+        String postId = first(Pattern.compile("\"postId\":([0-9]+)"), mvc.perform(post("/api/posts")
+                .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"boardType\":\"FREE\",\"title\":\"탈퇴 전 글\",\"content\":\"기록 첨부\",\"recordId\":" + recordId + "}"))
+                .andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString());
+        long before = runRecords.count();
+
+        mvc.perform(delete("/api/members/me").header("Authorization", token)).andExpect(status().is2xxSuccessful());
+
+        org.junit.jupiter.api.Assertions.assertEquals(before - 1, runRecords.count());
+        org.junit.jupiter.api.Assertions.assertFalse(runRecords.existsById(Long.valueOf(recordId)));
+        mvc.perform(get("/api/posts/" + postId).header("Authorization", reader)).andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("서로 다른 4명에게 신고된 글은 목록에서 빠지고 쓴 사람만 열 수 있다")
+    void hidesPostAfterFourReports() throws Exception {
+        String writer = signup("auditrw");
+        String postId = first(Pattern.compile("\"postId\":([0-9]+)"), mvc.perform(post("/api/posts")
+                .header("Authorization", writer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"boardType\":\"FREE\",\"title\":\"신고숨김확인글\",\"content\":\"내용\"}"))
+                .andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString());
+        String report = "{\"targetType\":\"POST\",\"targetId\":" + postId + ",\"reason\":\"스팸이에요\"}";
+        String last = null;
+        for (int i = 1; i <= 4; i++) {
+            if (i == 4) {
+                // 3명까지는 그대로 보인다
+                mvc.perform(get("/api/posts?keyword=신고숨김확인글")).andExpect(jsonPath("$.content.length()").value(1));
+            }
+            last = signup("auditr" + i);
+            mvc.perform(post("/api/reports").header("Authorization", last).contentType(MediaType.APPLICATION_JSON)
+                    .content(report)).andExpect(status().is2xxSuccessful());
+        }
+        mvc.perform(get("/api/posts?keyword=신고숨김확인글")).andExpect(jsonPath("$.content.length()").value(0));
+        mvc.perform(get("/api/posts/" + postId).header("Authorization", last)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/posts/" + postId).header("Authorization", writer)).andExpect(status().isOk());
     }
 
     @Test

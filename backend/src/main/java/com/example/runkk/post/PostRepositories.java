@@ -25,21 +25,22 @@ public final class PostRepositories {
                 where (:board is null or p.boardType = :board)
                   and (:keyword is null or p.title like concat('%', :keyword, '%') or p.content like concat('%', :keyword, '%'))
                   and p.member.memberId not in :hidden
+                  and p.postId not in :reported
                   and (:since is null or p.createdAt >= :since)
                 """;
 
         @Query(value = "select p " + FILTER + " order by p.createdAt desc", countQuery = "select count(p) " + FILTER)
         Page<Post> latest(@Param("board") Post.BoardType board, @Param("keyword") String keyword,
-                @Param("hidden") Collection<Long> hiddenMemberIds, @Param("since") LocalDateTime since,
-                Pageable pageable);
+                @Param("hidden") Collection<Long> hiddenMemberIds, @Param("reported") Collection<Long> reportedPostIds,
+                @Param("since") LocalDateTime since, Pageable pageable);
 
         /** 인기순: 좋아요 수가 많은 순, 같으면 최신순 */
         @Query(value = "select p " + FILTER
                 + " order by (select count(l) from PostLike l where l.post = p) desc, p.createdAt desc",
                 countQuery = "select count(p) " + FILTER)
         Page<Post> popular(@Param("board") Post.BoardType board, @Param("keyword") String keyword,
-                @Param("hidden") Collection<Long> hiddenMemberIds, @Param("since") LocalDateTime since,
-                Pageable pageable);
+                @Param("hidden") Collection<Long> hiddenMemberIds, @Param("reported") Collection<Long> reportedPostIds,
+                @Param("since") LocalDateTime since, Pageable pageable);
 
         Page<Post> findByMemberMemberIdOrderByCreatedAtDesc(Long memberId, Pageable pageable);
 
@@ -50,6 +51,11 @@ public final class PostRepositories {
         @Modifying
         @Query("update Post p set p.record = null where p.record.recordId = :recordId")
         void detachRecord(@Param("recordId") Long recordId);
+
+        /** 회원 탈퇴: 그 회원의 러닝 기록을 붙여 둔 글에서 기록만 떼요 (글은 남아요) */
+        @Modifying
+        @Query("update Post p set p.record = null where p.record.recordId in (select r.recordId from RunRecord r where r.member.memberId = :memberId)")
+        void detachRecordsOf(@Param("memberId") Long memberId);
     }
 
     public interface CommentRepository extends JpaRepository<Comment, Long> {

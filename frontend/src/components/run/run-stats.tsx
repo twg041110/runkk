@@ -11,14 +11,12 @@
  * - 'time': 큰 숫자 = 시간, 카드 = 거리 · 평균 페이스 · 칼로리 (시간 목표 러닝, 목표 결과 "기록")
  * remainingM: 있으면 칼로리 카드 대신 "남은 거리" 카드를 보여 줘요 (코스 러닝 중)
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Palette } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
-import { hasToken } from '@/lib/api';
-import { fetchMe } from '@/lib/me';
-import { estimateCalories, formatDistance, formatDuration, formatPace, setRunnerWeight } from '@/utils/run-format';
+import { estimateCalories, formatDistance, formatDuration, formatPace } from '@/utils/run-format';
 
 type Props = {
   distanceM: number;
@@ -35,26 +33,6 @@ export function RunStats({ distanceM, elapsedSec, label, primary = 'distance', b
   const { settings } = useSettings();
   const unit = settings.distanceUnit; // 설정 → 거리 단위 (km / mi)
   const isTime = primary === 'time';
-
-  // 칼로리는 프로필에 적은 몸무게로 계산해요. 받아 오면 화면을 한 번 다시 그려요
-  // (계정 없이 들어왔거나 몸무게를 안 적었으면 65kg)
-  const [, setWeightReady] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    if (!hasToken()) {
-      setRunnerWeight(null);
-      return;
-    }
-    fetchMe()
-      .then((me) => {
-        setRunnerWeight(me.weightKg);
-        if (alive) setWeightReady((n) => n + 1);
-      })
-      .catch(() => {}); // 못 받으면 지금 값 그대로
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   return (
     <View style={styles.wrap}>
