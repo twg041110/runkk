@@ -13,6 +13,7 @@ import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { NoTabSwipe } from '@/components/common/tab-swipe';
 import { RunMap } from '@/components/run/run-map';
 import { Palette } from '@/constants/theme';
 import { errorMessage } from '@/lib/api';
@@ -88,7 +89,9 @@ export function MyRunPicker({ selectedId, onSelect }: { selectedId: string | nul
       ) : runs.length === 0 ? (
         <Text style={styles.muted}>아직 지도에 남은 러닝 기록이 없어요. 한 번 달리고 오면 여기에서 고를 수 있어요.</Text>
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.list}>
+        // 가로로 넘기는 목록이라 여기서는 탭이 넘어가지 않게 해요 (components/common/tab-swipe.tsx)
+        <NoTabSwipe>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.list}>
           {runs.map((run) => {
             const selected = run.id === selectedId;
             return (
@@ -113,6 +116,7 @@ export function MyRunPicker({ selectedId, onSelect }: { selectedId: string | nul
             );
           })}
         </ScrollView>
+        </NoTabSwipe>
       )}
     </View>
   );

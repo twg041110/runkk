@@ -8,12 +8,13 @@ import {
 } from 'expo-router/ui';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useRef, type ComponentRef, type ComponentType, type Ref } from 'react';
+import { useEffect, useRef, type ComponentRef, type ComponentType, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CommunityIcon, CourseIcon, FlagIcon, FriendsIcon, PlayIcon } from '@/components/common/icons';
+import { TabSwipeArea } from '@/components/common/tab-swipe';
 import { runButtonCenter, runButtonPulse } from '@/components/run/run-close';
 import { Palette } from '@/constants/theme';
 
@@ -23,7 +24,10 @@ export default function AppTabs() {
       {/* 화면 배경이 항상 밝은색이라 다크 모드에서도 상태바 글자를 어둡게 둔다 */}
       <StatusBar style="dark" />
       <Tabs>
-        <TabSlot />
+        {/* 화면을 좌우로 밀면 옆 탭으로 넘어가요 (components/common/tab-swipe.tsx) */}
+        <TabSwipeArea>
+          <TabSlot />
+        </TabSwipeArea>
         <TabList asChild>
           <TabBar>
             <TabTrigger name="community" href="/community" asChild>
@@ -68,16 +72,42 @@ type TabButtonProps = TriggerProps & {
   Icon: ComponentType<{ color: string }>;
 };
 
+// 탭 버튼: 회색 아이콘 + 글씨 위에, 보고 있는 탭이면 검은 사각형(밝은 아이콘 + 글씨)이 덮여요
+// 다른 탭으로 가면 이 사각형이 작아지며 사라지고, 새 탭의 사각형이 조금 뒤에 커지며 나타나요
 function TabButton({ label, Icon, isFocused, ...props }: TabButtonProps) {
-  // 지금 보고 있는 탭은 검은색 + 굵은 글씨로 표시해요
-  const color = isFocused ? Palette.ink : Palette.muted;
+  // 0이면 사각형이 없고 1이면 다 덮인 상태예요
+  const on = useSharedValue(isFocused ? 1 : 0);
+  useEffect(() => {
+    on.set(
+      isFocused
+        ? // 앞 탭의 사각형이 작아진 다음에 커지도록 조금 기다렸다 시작해요
+          withDelay(110, withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }))
+        : withTiming(0, { duration: 130, easing: Easing.in(Easing.cubic) }),
+    );
+  }, [isFocused, on]);
+  const coverStyle = useAnimatedStyle(() => ({
+    opacity: on.get(),
+    transform: [{ scale: 0.4 + 0.6 * on.get() }],
+  }));
+
   return (
     <Pressable {...props} style={styles.cell}>
       <View style={styles.tab}>
-        <Icon color={color} />
-        <Text style={[styles.tabLabel, { color }, isFocused && styles.tabLabelFocused]} numberOfLines={1}>
+        <Icon color={Palette.muted} />
+        <Text style={[styles.tabLabel, { color: Palette.muted }]} numberOfLines={1}>
           {label}
         </Text>
+        {/* 덮는 사각형. 같은 내용을 한 번 더 그린 것이라 화면 읽어 주기에는 숨겨요 */}
+        <Animated.View
+          style={[styles.tabCover, coverStyle]}
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants">
+          <Icon color={Palette.background} />
+          <Text style={[styles.tabLabel, styles.tabLabelFocused]} numberOfLines={1}>
+            {label}
+          </Text>
+        </Animated.View>
       </View>
     </Pressable>
   );
@@ -154,15 +184,29 @@ const styles = StyleSheet.create({
   tab: {
     alignItems: 'center',
     gap: 3,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+  },
+  // 보고 있는 탭을 덮는 검은 사각형 (tab과 같은 자리 · 같은 배치라서 아이콘과 글씨가 딱 겹쳐요)
+  tabCover: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    borderRadius: 12,
+    backgroundColor: Palette.ink,
   },
   tabLabel: {
     fontSize: 11,
     fontWeight: '500',
   },
   tabLabelFocused: {
-    fontWeight: '800',
+    fontWeight: '700',
+    color: Palette.background,
   },
   // 가운데 버튼의 바깥 원: 화면 배경색 테두리(두께 5)라서 띠에서 살짝 떨어져 보여요
   runButton: {
