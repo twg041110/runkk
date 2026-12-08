@@ -157,9 +157,9 @@ function minutesOf(c: { distanceKm: number; expectedMinutes?: number | null }) {
 }
 
 function courseMeta(c: CourseItem) {
-  // 출발하는 곳 · 난이도 · 코스 특징 두 개까지 · 순환 여부
+  // 출발하는 곳 · 난이도 · 코스 특징 두 개까지 · 순환 / 왕복
   const features = c.features.slice(0, 2).map((f) => f.name);
-  return [c.startPlace || c.region, DIFFICULTY_LABEL[c.difficulty], ...features, c.loop ? '순환' : null].filter(Boolean).join(' · ');
+  return [c.startPlace || c.region, DIFFICULTY_LABEL[c.difficulty], ...features, c.loop ? '순환' : '왕복'].filter(Boolean).join(' · ');
 }
 
 function ratingLabel(c: CourseItem) {
