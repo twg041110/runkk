@@ -284,7 +284,7 @@ export default function ProfileScreen() {
 
           <Pressable
             style={styles.menuRow}
-            onPress={() => router.push('/posts' as any)}
+            onPress={() => router.push('/my-posts' as any)}
             accessibilityRole="button">
             <Text style={styles.menuTitle}>내가 쓴 글</Text>
             <View style={styles.menuRight}>
