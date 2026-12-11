@@ -38,6 +38,7 @@ import { addComment, fetchComments, fetchPost, toggleLike, type Comment, type Po
 
 // 신고 이유 (하나를 누르면 바로 신고해요)
 const REPORT_REASONS = ['스팸 · 광고', '욕설 · 비방', '음란 · 불쾌한 내용', '개인정보 노출', '기타'];
+const SHEET_CLOSE_MS = 400; // 메뉴 시트가 다 내려간 뒤에 다음 창을 열어요 (아이폰은 창 두 개가 겹치면 안 열려요)
 
 /** 평균 페이스(초) → 5'40"/km */
 function paceLabel(sec: number) {
@@ -167,7 +168,7 @@ export default function PostScreen() {
   // 메뉴 한 줄을 누르면: 시트를 닫고 할 일
   const menuAction = (action: () => void) => () => {
     setMenu(false);
-    action();
+    setTimeout(action, SHEET_CLOSE_MS);
   };
 
   // 댓글은 작성 순서대로 와요. 답글은 원래 댓글 바로 아래로 모아요
