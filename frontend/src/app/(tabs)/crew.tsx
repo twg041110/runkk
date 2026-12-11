@@ -10,8 +10,8 @@
  *    - 다가오는 모임: 모임마다 참석 / 불참을 골라요. 모임 줄을 누르면 모임 상세(app/crew/meetup/[id].tsx)
  *    - 공지: 최근에 쓴 공지가 위에 와요. 글은 두 줄까지만 보이고, 누르면 공지 상세(app/crew/notice/[id].tsx)
  *    - 모임 · 공지 제목 줄의 화살표(> 접힘, ∨ 펼침)를 누르면 접었다 펴요. 접으면 가장 가까운 모임 · 가장 최근 공지 하나만 보여요 (처음엔 접혀 있어요)
- *    - 크루장만: 정보 수정, 가입 신청 승인 · 거절, 모임 추가, 공지 쓰기, 크루 해체. 모임 · 공지 지우기는 각 상세 화면에서 해요
- *    - 크루원: 크루 탈퇴
+ *    - 크루장만: 정보 수정, 가입 신청 승인 · 거절, 모임 추가, 공지 쓰기. 모임 · 공지 지우기는 각 상세 화면에서 해요
+ *    - 크루 해체(크루장) · 탈퇴(크루원)는 맨 위 크루 칸을 누르면 나오는 크루 정보 화면 맨 아래에서 해요
  *
  * 지난 모임은 서버가 주지 않아서 다가오는 모임만 보여요.
  * 계정 없이 들어오면 로그인 안내만 보여요.
@@ -43,7 +43,6 @@ import {
   addMeetup,
   addNotice,
   approveApplicant,
-  disbandCrew,
   fetchCrewScreen,
   joinCrew,
   leaveCrew,
@@ -78,7 +77,6 @@ export default function CrewScreen() {
   const [crewSheet, setCrewSheet] = useState(false); // 크루 만들기 / 정보 수정 시트
   const [meetupSheet, setMeetupSheet] = useState(false);
   const [noticeSheet, setNoticeSheet] = useState(false);
-  const [confirmLeave, setConfirmLeave] = useState(false); // 해체 · 탈퇴를 한 번 눌렀는지
   const [toast, setToast] = useState('');
   // 모임 · 공지 목록을 펼쳤는지. 처음엔 접혀 있어서 하나씩만 보여요
   const [meetupsOpen, setMeetupsOpen] = useState(false);
@@ -259,35 +257,6 @@ export default function CrewScreen() {
                   </Pressable>
                 ))
             )}
-
-            {/* 크루 해체(크루장) / 탈퇴(크루원): 실수로 누르지 않게 한 번 더 확인해요 */}
-            <View style={styles.dangerArea}>
-              {confirmLeave ? (
-                <>
-                  <Text style={styles.muted}>
-                    {isLeader ? '크루를 해체하면 모임과 공지도 모두 사라지고 되돌릴 수 없어요.' : '크루를 탈퇴하면 모임과 공지를 볼 수 없어요.'}
-                  </Text>
-                  <View style={styles.dangerButtons}>
-                    <SmallButton label="그대로 두기" onPress={() => setConfirmLeave(false)} />
-                    <SmallButton
-                      label={isLeader ? '해체하기' : '탈퇴하기'}
-                      tone="danger"
-                      onPress={async () => {
-                        const id = data.crew.crew.crewId;
-                        const ok = isLeader
-                          ? await run(() => disbandCrew(id), '크루를 해체했어요')
-                          : await run(() => leaveCrew(id), '크루를 탈퇴했어요');
-                        if (ok) setConfirmLeave(false);
-                      }}
-                    />
-                  </View>
-                </>
-              ) : (
-                <Pressable onPress={() => setConfirmLeave(true)} hitSlop={8} accessibilityRole="button">
-                  <Text style={styles.dangerText}>{isLeader ? '크루 해체하기' : '크루 탈퇴하기'}</Text>
-                </Pressable>
-              )}
-            </View>
           </>
         )}
       </ScrollView>
@@ -849,21 +818,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Palette.hint,
   },
-  dangerArea: {
-    gap: 10,
-    marginTop: 24,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: Palette.border,
-  },
   dangerButtons: {
     flexDirection: 'row',
     gap: 8,
-  },
-  dangerText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Palette.alert,
   },
   warn: {
     marginTop: -10,

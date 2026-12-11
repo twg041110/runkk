@@ -12,7 +12,9 @@
  * - 멤버 목록: 크루장이 맨 위. 줄을 누르면 그 사람 프로필(app/member/[id].tsx)
  * - 크루장에게만: 멤버 줄 오른쪽 "관리" → 크루장 넘기기 · 내보내기
  *
- * 정보 수정 · 해체 · 탈퇴는 크루 탭에서 해요.
+ * - 내 크루면 맨 아래: 크루 해체하기(크루장) / 크루 탈퇴하기(크루원). 한 번 더 물어본 뒤에 해요
+ *
+ * 정보 수정은 크루 탭에서 해요.
  */
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -36,7 +38,7 @@ import {
   setCrewNotice,
   type CrewMemberItem,
 } from '@/lib/crew-detail';
-import { joinCrew } from '@/lib/crews';
+import { disbandCrew, joinCrew, leaveCrew } from '@/lib/crews';
 import { photoUrl } from '@/lib/photos';
 
 export default function CrewDetailScreen() {
@@ -64,6 +66,8 @@ export default function CrewDetailScreen() {
   const [busy, setBusy] = useState(false); // 가입 · 내보내기 · 넘기기를 보내는 중 (두 번 눌리지 않게)
   const [managing, setManaging] = useState<CrewMemberItem | null>(null); // "관리" 시트를 연 멤버
   const [confirm, setConfirm] = useState<{ kind: 'kick' | 'handOver'; target: CrewMemberItem } | null>(null);
+
+  const [confirmLeave, setConfirmLeave] = useState(false); // 해체 · 탈퇴 확인 팝업을 띄웠는지
 
   if (!detail) {
     return (
@@ -113,6 +117,22 @@ export default function CrewDetailScreen() {
     } catch (e) {
       setToast(errorMessage(e));
     } finally {
+      setBusy(false);
+    }
+  };
+
+  // 크루 해체(크루장) · 탈퇴(크루원): 끝나면 크루 탭으로 돌아가서 안내를 띄워요
+  const leave = async () => {
+    setConfirmLeave(false);
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (detail.iAmLeader) await disbandCrew(crew.crewId);
+      else await leaveCrew(crew.crewId);
+      setCrewNotice(detail.iAmLeader ? '크루를 해체했어요' : '크루를 탈퇴했어요');
+      router.back();
+    } catch (e) {
+      setToast(errorMessage(e));
       setBusy(false);
     }
   };
@@ -183,6 +203,13 @@ export default function CrewDetailScreen() {
             ))
           )}
         </View>
+
+        {/* 내 크루일 때만: 크루장은 해체, 크루원은 탈퇴 */}
+        {detail.myStatus === 'JOINED' ? (
+          <Pressable style={styles.leave} onPress={() => setConfirmLeave(true)} disabled={busy} accessibilityRole="button">
+            <Text style={styles.leaveText}>{detail.iAmLeader ? '크루 해체하기' : '크루 탈퇴하기'}</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       {outsider ? (
@@ -226,12 +253,35 @@ export default function CrewDetailScreen() {
         onConfirm={manage}
         onCancel={() => setConfirm(null)}
       />
+      <ConfirmDialog
+        visible={confirmLeave}
+        title={detail.iAmLeader ? '크루를 해체할까요?' : '크루를 탈퇴할까요?'}
+        message={detail.iAmLeader ? '모임과 공지도 모두 사라지고 되돌릴 수 없어요.' : '탈퇴하면 이 크루의 모임과 공지를 볼 수 없어요.'}
+        confirmLabel={detail.iAmLeader ? '해체하기' : '탈퇴하기'}
+        danger
+        onConfirm={leave}
+        onCancel={() => setConfirmLeave(false)}
+      />
       <Toast message={toast} onHide={() => setToast('')} bottom={(outsider ? 88 : 24) + insets.bottom} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  leave: {
+    height: 48,
+    marginTop: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Palette.alert,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  leaveText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Palette.alert,
+  },
   screen: {
     flex: 1,
     backgroundColor: Palette.background,
