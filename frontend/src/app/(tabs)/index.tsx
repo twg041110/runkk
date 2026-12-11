@@ -80,6 +80,8 @@ export default function HomeScreen() {
 
   // 실제 GPS 위치 및 주소 상태
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
+  // 지도가 알려 주는 지금 내 위치 (움직이면 계속 바뀌어요). 파란 점 둘레의 옅은 원을 여기에 그려요
+  const [livePos, setLivePos] = useState<{ latitude: number; longitude: number } | null>(null);
   const [placeName, setPlaceName] = useState('현재 위치 확인 중...');
   const [placeAddress, setPlaceAddress] = useState('GPS 신호를 수신하고 있습니다');
   // 지금 날씨 (lib/weather.ts). 위치를 모르거나 못 받았으면 null → 카드에서 날씨 칸을 숨겨요
@@ -365,6 +367,10 @@ export default function HomeScreen() {
                 provider={PROVIDER_DEFAULT}
                 showsUserLocation
                 showsMyLocationButton={false}
+                onUserLocationChange={(e) => {
+                  const c = e.nativeEvent.coordinate;
+                  if (c) setLivePos({ latitude: c.latitude, longitude: c.longitude });
+                }}
                 region={
                   coords
                     ? {
@@ -380,11 +386,12 @@ export default function HomeScreen() {
                         longitudeDelta: 0.02,
                       }
                 }>
-                {coords && (
-                  <Marker coordinate={coords} title="내 위치">
-                    <View style={styles.myDotOuter}>
-                      <View style={styles.myDotInner} />
-                    </View>
+                {/* 내 위치 점은 지도 기본 파란 점(showsUserLocation) 하나만 써요.
+                    여기서는 그 둘레의 옅은 원만 그리고, 지도가 알려 주는 위치를 따라가게 해요
+                    (예전엔 점까지 따로 그렸는데 처음 위치에 멈춰 있어서 점이 두 개로 보였어요) */}
+                {(livePos ?? coords) && (
+                  <Marker coordinate={(livePos ?? coords)!} anchor={{ x: 0.5, y: 0.5 }} tappable={false} zIndex={0}>
+                    <View style={styles.myHalo} />
                   </Marker>
                 )}
                 {/* 달리는 중이고 위치 공개를 켠 친구 (components/home/friend-markers.tsx) */}
@@ -647,21 +654,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  myDotOuter: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0, 143, 255, 0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  myDotInner: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#008FFF',
+  myHalo: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0, 143, 255, 0.18)',
   },
   placeCard: {
     position: 'absolute',

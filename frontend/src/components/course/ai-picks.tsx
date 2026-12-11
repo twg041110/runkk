@@ -3,7 +3,7 @@
  *
  * - 로그인했으면: 내 기록에 맞는 코스 3개 + 이유 한 줄. 누르면 그 코스 상세 화면이 열려요 (onOpen)
  * - 고르는 동안(10초쯤)은 "AI가 코스를 고르고 있어요"
- * - AI가 바빠서 기본 추천이 오면 "지금은 AI가 바빠서 내 기록으로 골랐어요" 한 줄을 붙여요
+ * - AI가 바빠서 서버가 기본 추천을 줘도 따로 표시하지 않고 똑같이 보여 줘요
  * - 계정 없이 들어오면: 안내 + "로그인하기"(로그인 시트)
  */
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -24,7 +24,7 @@ export function AiPicks({ onOpen }: { onOpen: (courseId: number) => void }) {
     <View style={styles.card}>
       <View style={styles.titleRow}>
         <Text style={styles.badge}>AI</Text>
-        <Text style={styles.title}>나에게 맞는 코스</Text>
+        <Text style={styles.title}>코스추천</Text>
       </View>
 
       {!loggedIn ? (
@@ -70,7 +70,6 @@ export function AiPicks({ onOpen }: { onOpen: (courseId: number) => void }) {
               </View>
             </Pressable>
           ))}
-          {data.source === 'BASIC' && <Text style={styles.note}>지금은 AI가 바빠서 내 기록으로 골랐어요</Text>}
         </>
       ) : (
         <Text style={styles.muted}>추천할 코스가 아직 없어요.</Text>
@@ -176,9 +175,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: Palette.ink,
-  },
-  note: {
-    fontSize: 12,
-    color: Palette.hint,
   },
 });
