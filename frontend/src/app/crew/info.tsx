@@ -41,6 +41,8 @@ import {
 import { disbandCrew, joinCrew, leaveCrew } from '@/lib/crews';
 import { photoUrl } from '@/lib/photos';
 
+const SHEET_CLOSE_MS = 400; // 관리 시트가 다 내려간 뒤에 확인 창을 열어요
+
 export default function CrewDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -140,8 +142,10 @@ export default function CrewDetailScreen() {
   // 시트를 닫고 확인 팝업을 띄워요
   const ask = (kind: 'kick' | 'handOver') => {
     if (!managing) return;
-    setConfirm({ kind, target: managing });
+    const target = managing;
     setManaging(null);
+    // 시트가 다 내려간 뒤에 확인 창을 열어요 (아이폰은 창 두 개가 겹치면 안 열려요)
+    setTimeout(() => setConfirm({ kind, target }), SHEET_CLOSE_MS);
   };
 
   return (
