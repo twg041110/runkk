@@ -23,7 +23,7 @@ runkk/
 └─ .github/workflows/deploy.yml   # main에 푸시하면 AWS 서버에 자동 배포
 ```
 
-- 저장소 루트에는 README가 없습니다. 백엔드 실행법과 API는 `backend/API.md`에 있습니다.
+- 저장소 소개 · 실행법은 루트 `README.md`(2026-12-15에 다시 만듦. 예전에 `README.md` · `Readme.md`가 같이 생겨서 둘 다 지웠던 적이 있어 대문자 `README.md` 하나만 둠), 백엔드 실행법과 API는 `backend/API.md`에 있습니다.
 
 ---
 
